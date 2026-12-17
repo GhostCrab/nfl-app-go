@@ -26,13 +26,17 @@ trap 'rm -rf "$out_dir"' EXIT
 go build -o "$out_dir/nfl-app" . || fail=1
 
 step "test (every package with tests; cmd/, scripts/, interfaces/ are permanently broken and skipped)"
+# Database-backed tests run against the local test Mongo (README "Running tests")
+# and skip themselves when it is down.
+test_mongo_default='mongodb://localhost:27019/?directConnection=true'
+export NFL_TEST_MONGO_URI="${NFL_TEST_MONGO_URI:-$test_mongo_default}"
 test_pkgs=$(echo "$test_files" | xargs -r -n1 dirname | sort -u \
   | grep -v -E '^(cmd|scripts|interfaces)(/|$)' | sed 's|^|./|')
 if [[ -n "$test_pkgs" ]]; then
   # shellcheck disable=SC2086
   go test $test_pkgs || fail=1
-  if [[ -z "${NFL_TEST_MONGO_URI:-}" ]]; then
-    echo "NOTE: NFL_TEST_MONGO_URI unset, database-backed tests skipped (see README \"Running tests\")"
+  if [[ "$NFL_TEST_MONGO_URI" == "$test_mongo_default" ]] && ! (exec 3<>/dev/tcp/localhost/27019) 2>/dev/null; then
+    echo "NOTE: test Mongo not reachable on localhost:27019, database-backed tests skipped (see README \"Running tests\")"
   fi
 else
   echo "no test packages"
@@ -68,11 +72,19 @@ while IFS= read -r doc; do
     [[ -z "$target" || "$target" =~ ^[a-z]+: ]] && continue
     [[ -e "$dir/$target" ]] || broken+="$doc -> $target"$'\n'
   done < <(grep -o '](\([^)]*\))' "$doc" | sed -E 's/^\]\((.*)\)$/\1/')
-done < <(git ls-files --cached --others --exclude-standard -- CLAUDE.md CODING_STANDARDS.md GLOSSARY.md 'docs/**.md')
+done < <(git ls-files --cached --others --exclude-standard -- CLAUDE.md CODING_STANDARDS.md GLOSSARY.md 'docs/**.md' '.scratch/**.md')
 if [[ -n "$broken" ]]; then
   echo "broken links (fix the doc that points at a moved or deleted file):"; printf '%s' "$broken"; fail=1
 else
   echo "ok"
+fi
+
+step "the test Mongo's docker command matches in the README and the harness's skip message"
+docker_cmd() { grep -o 'docker run -d --name nfl-test-mongo.*--bind_ip_all' "$1" | sort -u; }
+if [[ "$(docker_cmd README.md)" == "$(docker_cmd database/mongotest/mongotest.go)" && -n "$(docker_cmd README.md)" ]]; then
+  echo "ok"
+else
+  echo "README.md and database/mongotest/mongotest.go (startHint) carry different docker commands; make them identical"; fail=1
 fi
 
 if [[ $fail -ne 0 ]]; then
