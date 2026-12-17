@@ -18,7 +18,8 @@ See [spec.md](../spec.md): Writes go through the existing path, Schema changes, 
 - [ ] At most one spread pick and one over/under pick per game per member. Setting an existing type switches it. Repeating a request returns `unchanged`
 - [ ] Kickoff lock: set or remove on a non-scheduled game is refused, with the reason in both structured and text output
 - [ ] An unknown game, a game outside the current season, or an invalid side (a team not in the game, or over/under on a spread pick) returns a clear error
-- [ ] The legacy team-ID encoding (98/99 for under/over) stays the storage format, decoded only through the existing helper
+- [ ] The legacy team-ID encoding (98/99 for under/over) stays the storage format, decoded only through the existing helpers (`DeterminePickTypeFromLegacyTeamID`, `OverUnderSideFromLegacyTeamID`)
+- [ ] Team abbreviation ↔ ESPN team ID lives in one `models` function, with the WAS/WSH alias, used by `mcpserver` in both directions (`get_today`'s side decoding switches to it). Moving the four older private copies onto it is out of scope
 - [ ] Pick gains `source`. The site submission path sets `web`, the MCP path sets `agent`, and a missing field reads as `web`. It isn't rendered anywhere or returned by `get_club_picks`
 - [ ] `set_pick` is annotated non-read-only and idempotent. `remove_pick` is annotated non-read-only
 - [ ] Seam 1 tests cover created/changed/unchanged/removed/not_found, kickoff refusals, the one-per-type rule, line lock status in the response, and that writes carry `agent`

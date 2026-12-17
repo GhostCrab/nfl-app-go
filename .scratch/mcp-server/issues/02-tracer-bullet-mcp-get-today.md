@@ -20,7 +20,7 @@ See [spec.md](../spec.md): Shape, Tools (`get_today`), Pick Alert rule, Server i
 
 - [x] The official Go MCP SDK is added, and `/mcp` is served over Streamable HTTP on the normal startup path only. It isn't registered in demo mode
 - [x] The club data port is defined in the MCP package (not in the dead `interfaces/` package), and the adapter implementing it over existing services is wired in `main.go` after the existing two-phase service wiring
-- [ ] The current week comes from the schedule index. "Today" is the Pacific-time date
+- [x] The current week comes from the schedule index. "Today" is the Pacific-time date
 - [x] Pick Alert: active when there are fewer than two picks on today's Game Day **and** at least one of today's games is still scheduled. A spread pick plus an over/under pick on one game counts as two. Tested at Seam 1, including "all games started → no alert" and "two picks on one game → no alert"
 - [x] No-games day returns `has_games: false` plus `next_game_day`. Tested at Seam 1
 - [x] Pacific-date boundary cases are tested (for example, a late kickoff that's a different UTC date)
@@ -62,3 +62,16 @@ What was built:
 9. **`go get` raised minimums.** `golang-jwt/jwt/v5` went from 5.3.0 to 5.3.1 and `golang.org/x/sync` to 0.20.0, and `go.mod` now says `go 1.25.0`. The SDK requires these, and the JWT change is a patch release.
 10. **The team-ID map now has five copies.** `mcpserver` reuses `services.GetESPNTeamID` rather than adding another, and maps WAS to WSH itself. Ticket 06 needs the reverse direction. A single canonical map in `models` would let the four existing copies go, which could be its own small ticket.
 11. **`scripts/check.sh` skips untracked files.** Its test and gofmt steps discover files through git, so a new test file or package is skipped until it's staged. The pre-commit hook still covers it. This is worth raising at retro.
+
+**Open decisions settled 2026-12-16** (grilling, owner said yes to all):
+
+1. Week from the Game Day's games satisfies the checkbox. The spec now says week-scoped tools default to `models.CurrentWeek` and `get_today` takes its week from today's games.
+2. `push` stays as a Daily Parlay status. It's in the spec's status lists, and **Push** is in the glossary.
+3. Daily Parlay status is computed live from pick results, now stated in the spec for `get_my_picks` too.
+4. "Not kicked off" means state `scheduled`, matching the site's kickoff lock. Recorded in the spec.
+5. Reads go to the repositories and writes through `PickService`. The spec's adapter bullet is reworded.
+6. Ticket 07 gains a checkbox for `DisableLocalhostProtection` behind the proxy. Checked on the Pi: cloudflared runs on the same host and forwards `nfl-parlay.pielow.io` to `localhost:8080` with the public Host header, which the SDK would refuse with 403.
+7. Ticket 06 gains a checkbox for one team abbreviation ↔ ESPN ID function in `models`. Moving the four older copies onto it is out of scope.
+8. Port size, per-session servers and the `go.mod` bumps stay as they are.
+
+Item 11 (`check.sh` skips untracked files) goes to retro.

@@ -19,6 +19,7 @@ See [spec.md](../spec.md): Auth, Schema changes (OAuth clients, agent connection
 - [ ] Tokens are bound to the `/mcp` resource (resource indicator). A token for another audience is rejected
 - [ ] Access tokens are opaque and short-lived, stored hashed, and checked per request. Each tool acts only as the token's member
 - [ ] Dev access from ticket 02 still works locally and is still refused behind the proxy or with TLS on
+- [ ] Behind the proxy, the MCP handler sets the SDK's `DisableLocalhostProtection`, because cloudflared on the Pi forwards to `localhost:8080` with the public Host header, which the SDK otherwise refuses with 403. Locally it stays on, guarding dev access against DNS rebinding. Manual check by the owner: a request through the tunnel isn't refused with 403
 - [ ] Seam 2 (`httptest`, faked stores) covers metadata, 401, registration, the authorize → login → consent → code flow, PKCE failures, and the token exchange
 - [ ] Seam 3 (test harness) covers no raw token being stored in the connections collection
 - [ ] Manual check by the owner: connecting from claude.ai as a custom connector works and `get_today` answers for the signed-in member

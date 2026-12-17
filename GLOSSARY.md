@@ -25,6 +25,10 @@ _Avoid_: Totals pick, O/U (in prose)
 The spread and total a week's picks are graded against, frozen at a set time before that week's first game so every club member is graded on the same numbers. Making a pick does not lock a line.
 _Avoid_: Final line, closing line
 
+**Push**:
+A pick whose game lands exactly on the Locked Line, so it neither wins nor loses. It counts toward a Daily Parlay's two-pick minimum but earns no point.
+_Avoid_: Tie
+
 **Game Day**:
 The set of games that kick off on the same Pacific-time calendar date. The unit a Daily Parlay is scored over.
 _Avoid_: Slate, matchday
