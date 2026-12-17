@@ -1,0 +1,40 @@
+# NFL Parlay Club
+
+A pick'em pool where club members pick NFL games against the spread or the total, and each game day's picks must win together as a parlay to score.
+
+## Language
+
+### Picks and scoring
+
+**Club Member**:
+A person in the pool who makes picks and is scored on them. "Player" is an accepted synonym; the app never deals with NFL players.
+_Avoid_: Account, user (in domain prose)
+
+**Pick**:
+A club member's prediction on one game: either a Spread Pick or an Over/Under Pick. A single game can carry one of each.
+_Avoid_: Bet, selection
+
+**Spread Pick**:
+A pick of one team to cover the game's point spread.
+
+**Over/Under Pick**:
+A pick that the game's combined score lands over or under the posted total.
+_Avoid_: Totals pick, O/U (in prose)
+
+**Locked Line**:
+The spread and total a week's picks are graded against, frozen at a set time before that week's first game so every club member is graded on the same numbers. Making a pick does not lock a line.
+_Avoid_: Final line, closing line
+
+**Game Day**:
+The set of games that kick off on the same Pacific-time calendar date. The unit a Daily Parlay is scored over.
+_Avoid_: Slate, matchday
+
+**Daily Parlay**:
+All of a club member's picks on one game day, which score only if none lose and none are pending, and require at least two picks.
+_Avoid_: Weekly parlay (legacy only)
+
+### Reminders
+
+**Pick Alert**:
+A notice that a club member has fewer than two picks on today's game day while at least one of today's games has yet to kick off. Two picks on a single game satisfy it.
+_Avoid_: Missing picks

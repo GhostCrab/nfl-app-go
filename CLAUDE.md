@@ -122,6 +122,18 @@ JWT in an `auth_token` cookie, verified by [middleware/auth.go](middleware/auth.
 
 The README's "Annual Season Updates" section has the full checklist and current line numbers.
 
+## Ticket workflow
+
+Tickets under `.scratch/<feature>/issues/` are worked one per session in a fixed **loop**. Open every message during the loop with the step marker, for example `📍 Ticket 02 · Step 3/5: grill open decisions`.
+
+1. **Clear.** The owner runs `/clear`.
+2. **Implement.** The owner runs `/implement <ticket path>`. Build it test-first and run `/code-review`. Then append a `## Comments` entry to the ticket listing what was built and every **open decision** (judgement calls the ticket or spec left unsettled, deviations, follow-ups), set `Status: resolved`, and commit.
+3. **Grill open decisions.** Start this step yourself the moment step 2 commits: run the `grilling` and `domain-modeling` skills on the open decisions, updating `GLOSSARY.md`, ADRs, the spec and later tickets as answers land. Commit when the frontier is empty. With no open decisions, say so and move on.
+4. **Retro.** Prompt the owner to run `/retro`. Apply the changes they accept, then commit.
+5. **Next.** Name the next frontier ticket (its blockers all `resolved`) and give the owner the exact commands: `/clear`, then `/implement <path>`.
+
+Commits go on the effort's feature branch, one per step. Pushing and merging belong to the owner.
+
 ## Agent skills
 
 ### Issue tracker
