@@ -59,22 +59,27 @@ func TestMCPWithDevAccessActsAsTheConfiguredClubMember(t *testing.T) {
 		club.addPick(member+1, 16, thuLARatSEA, team("LAR"), models.PickResultPending) // LAR, someone else's
 		srv := serveMCP(t, club, &member)
 
-		if picks := todaysPicksOverHTTP(t, srv); len(picks) != 1 || picks[0].Side != "SEA" {
+		if picks := todaysPicksOverHTTP(t, srv.URL); len(picks) != 1 || picks[0].Side != "SEA" {
 			t.Errorf("member %d: want only their SEA pick, got %+v", member, picks)
 		}
 	}
 }
 
-func todaysPicksOverHTTP(t *testing.T, srv *httptest.Server) []pickOut {
+func todaysPicksOverHTTP(t *testing.T, endpoint string) []pickOut {
 	t.Helper()
 
 	client := mcp.NewClient(&mcp.Implementation{Name: "test-agent", Version: "v0"}, nil)
-	session, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{Endpoint: srv.URL}, nil)
+	session, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{Endpoint: endpoint}, nil)
 	if err != nil {
 		t.Fatalf("connect over HTTP: %v", err)
 	}
 	t.Cleanup(func() { _ = session.Close() })
+	return todaysPicks(t, session)
+}
 
+// todaysPicks calls get_today and returns the acting member's picks today.
+func todaysPicks(t *testing.T, session *mcp.ClientSession) []pickOut {
+	t.Helper()
 	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "get_today"})
 	if err != nil || res.IsError {
 		t.Fatalf("get_today: err %v, result %v", err, res)

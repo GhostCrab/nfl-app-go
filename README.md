@@ -409,9 +409,21 @@ docker run -d --name nfl-test-mongo --restart unless-stopped --hostname nfl-test
 
 The health check initiates the replica set a few seconds after the first start. Tests find the test Mongo at `mongodb://localhost:27019/?directConnection=true`, or at whatever `NFL_TEST_MONGO_URI` names, never through `DB_*` settings or `.env`. Each test gets its own `nfltest_<random>` database and drops it afterwards, and the harness refuses any other name. Any `go test` run uses it, including a single test; `scripts/check.sh` also prints a `NOTE` when the container isn't reachable. With the container stopped, those tests skip with these instructions, and everything else still passes. No test contacts ESPN or the ops database.
 
+### Connecting an agent
+
+`/mcp` serves club members' agents over MCP (Streamable HTTP). A club member adds `https://<the site's public host>/mcp` as a custom connector in claude.ai, or in any MCP host. The host finds the sign-in server through `/mcp`'s 401, registers itself, and opens the site's login page and then a consent screen naming the agent. Once the member approves, the agent acts as that member, and only that member.
+
+The app is its own OAuth 2.1 server ([agentauth/](agentauth/), [ADR 0001](docs/adr/0001-mcp-served-from-the-app-with-its-own-oauth.md)):
+
+- **Discovery.** Metadata lives at `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`.
+- **Sign-in flow.** Dynamic client registration is at `/register`, and the consent screen at `/authorize`. `/token` takes an authorization code with PKCE S256, bound to the `/mcp` resource.
+- **Tokens.** Access tokens are opaque and last an hour. They are stored only as hashes in `agent_connections`, and registered hosts live in `oauth_clients`.
+
+URLs are built from the request's Host header. Behind the proxy (`BEHIND_PROXY=true`), `X-Forwarded-Proto: https` makes them https, and `/mcp` turns off the SDK's DNS-rebinding check, which would otherwise refuse cloudflared's localhost requests that carry the public Host header.
+
 ### Trying the MCP server locally
 
-`/mcp` serves club members' agents over MCP (Streamable HTTP). Until OAuth sign-in exists it rejects every request, unless dev access is on. To call its tools from Claude Code as one club member:
+Without a token, `/mcp` answers 401 unless dev access is on. To call its tools from Claude Code as one club member without signing in:
 
 ```bash
 # .env (local only): the server refuses to start with dev access behind the proxy or with TLS

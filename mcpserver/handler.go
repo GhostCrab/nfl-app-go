@@ -16,10 +16,22 @@ type HandlerOptions struct {
 	Season int
 	Now    func() time.Time // defaults to time.Now
 
-	// DevAccess makes every request act as the club member DevMemberID
-	// without OAuth. For local development only; config refuses it behind the
-	// proxy or with TLS on. Off, every request is rejected until OAuth
-	// sign-in exists.
+	// Verify checks an OAuth access token and names the club member it acts
+	// for (agentauth.Server.VerifyAccessToken). Nil rejects every token.
+	Verify auth.TokenVerifier
+	// ResourceMetadataURL names /mcp's protected-resource metadata in the
+	// WWW-Authenticate challenge of a 401, so an agent host can find sign-in.
+	ResourceMetadataURL func(r *http.Request) string
+
+	// BehindProxy turns off the SDK's DNS-rebinding protection. cloudflared
+	// reaches the app on localhost with the public Host header, which the
+	// protection would refuse with 403. Locally it stays on, guarding dev
+	// access.
+	BehindProxy bool
+
+	// DevAccess makes requests that carry no Authorization header act as the
+	// club member DevMemberID, without OAuth. For local development only;
+	// config refuses it behind the proxy or with TLS on.
 	DevAccess   bool
 	DevMemberID int
 }
@@ -42,18 +54,29 @@ func NewHandler(opts HandlerOptions) http.Handler {
 			return nil
 		}
 		return NewServer(Options{Club: opts.Club, Season: opts.Season, MemberID: member, Now: opts.Now})
-	}, nil)
+	}, &mcp.StreamableHTTPOptions{DisableLocalhostProtection: opts.BehindProxy})
 
-	verify := func(ctx context.Context, token string, _ *http.Request) (*auth.TokenInfo, error) {
-		if !opts.DevAccess || token != devAccessToken {
+	verify := func(ctx context.Context, token string, r *http.Request) (*auth.TokenInfo, error) {
+		if opts.DevAccess && token == devAccessToken {
+			return &auth.TokenInfo{
+				UserID:     strconv.Itoa(opts.DevMemberID),
+				Expiration: time.Now().Add(time.Hour),
+			}, nil
+		}
+		if opts.Verify == nil {
 			return nil, auth.ErrInvalidToken
 		}
-		return &auth.TokenInfo{
-			UserID:     strconv.Itoa(opts.DevMemberID),
-			Expiration: time.Now().Add(time.Hour),
-		}, nil
+		return opts.Verify(ctx, token, r)
 	}
-	handler := auth.RequireBearerToken(verify, nil)(streamable)
+	// Built per request, because the challenge names the metadata at the
+	// public URL this request reached.
+	var handler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var challenge *auth.RequireBearerTokenOptions
+		if opts.ResourceMetadataURL != nil {
+			challenge = &auth.RequireBearerTokenOptions{ResourceMetadataURL: opts.ResourceMetadataURL(r)}
+		}
+		auth.RequireBearerToken(verify, challenge)(streamable).ServeHTTP(w, r)
+	})
 
 	if opts.DevAccess {
 		handler = withDevAccessToken(handler)

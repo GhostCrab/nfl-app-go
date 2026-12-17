@@ -110,6 +110,19 @@ print(json.dumps(json.loads(lines[0] if lines else body).get("result",{})))'
   fi
 fi
 
+# Agent sign-in: the metadata an agent host discovers, and a 401 pointing at it
+# for a token the app never issued (dev access only covers requests without one).
+issuer=$(curl -s "http://localhost:$port/.well-known/oauth-authorization-server" \
+  | sed -n 's/.*"issuer":"\([^"]*\)".*/\1/p')
+echo "sign-in metadata issuer: ${issuer:-<none>}"
+[[ "$issuer" == "http://localhost:$port" ]] || unanswered+="authorization server metadata missing or wrong issuer"$'\n'
+challenge=$(curl -s -D - -o /dev/null "${hdr[@]}" -H "Authorization: Bearer not-a-real-token" -X POST "$url" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}' \
+  | tr -d '\r' | sed -n 's/^[Ww]ww-[Aa]uthenticate: //p')
+echo "bogus token challenge: ${challenge:-<none>}"
+[[ "$challenge" == *"resource_metadata=\"http://localhost:$port/.well-known/oauth-protected-resource/mcp\""* ]] \
+  || unanswered+="a bogus token did not get a 401 pointing at the resource metadata"$'\n'
+
 problems=$(grep -E "ERROR|FATAL|panic" "$log" || true)
 echo "== warnings"
 grep "WARN" "$log" || echo "none"

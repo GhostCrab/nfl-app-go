@@ -6,10 +6,12 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"net/url"
 	"nfl-app-go/middleware"
 	"nfl-app-go/models"
 	"nfl-app-go/services"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -38,13 +40,15 @@ func (h *AuthHandler) LoginPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := struct {
-		Title string
-		Error string
+		Title   string
+		Error   string
 		Success string
+		Next    string // where to go after signing in, such as an agent's consent screen
 	}{
-		Title: "Login - NFL Games",
-		Error: r.URL.Query().Get("error"),
+		Title:   "Login - NFL Games",
+		Error:   r.URL.Query().Get("error"),
 		Success: r.URL.Query().Get("success"),
+		Next:    localPath(r.URL.Query().Get("next")),
 	}
 
 	err := h.templates.ExecuteTemplate(w, "login.html", data)
@@ -65,9 +69,17 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	// Parse form data
 	email := r.FormValue("email")
 	password := r.FormValue("password")
+	next := localPath(r.FormValue("next"))
+	loginAgain := func(problem string) {
+		q := url.Values{"error": {problem}}
+		if next != "" {
+			q.Set("next", next)
+		}
+		http.Redirect(w, r, "/login?"+q.Encode(), http.StatusSeeOther)
+	}
 
 	if email == "" || password == "" {
-		http.Redirect(w, r, "/login?error=Please provide both email and password", http.StatusSeeOther)
+		loginAgain("Please provide both email and password")
 		return
 	}
 
@@ -75,7 +87,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	authResponse, err := h.authService.Login(email, password)
 	if err != nil {
 		log.Printf("AuthHandler: Login failed for %s: %v", email, err)
-		http.Redirect(w, r, "/login?error=Invalid email or password", http.StatusSeeOther)
+		loginAgain("Invalid email or password")
 		return
 	}
 
@@ -83,7 +95,25 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	h.setAuthCookie(w, authResponse.Token)
 
 	log.Printf("AuthHandler: User %s (%s) logged in successfully", authResponse.User.Name, authResponse.User.Email)
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	if next == "" {
+		next = "/"
+	}
+	http.Redirect(w, r, next, http.StatusSeeOther)
+}
+
+// localPath returns next when it is a path on this site, and "" otherwise, so
+// the login page's return address can never send a member to another site.
+func localPath(next string) string {
+	// "//host" parses as a host and is refused below; "/\host" doesn't, but
+	// browsers read it as "//host".
+	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "/\\") {
+		return ""
+	}
+	u, err := url.Parse(next)
+	if err != nil || u.Scheme != "" || u.Host != "" {
+		return ""
+	}
+	return next
 }
 
 // LoginAPI handles JSON login requests
@@ -123,7 +153,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	// Check if we're behind a proxy (Cloudflare Tunnel)
 	behindProxy := os.Getenv("BEHIND_PROXY") == "true"
 	secure := !behindProxy // Secure = false if behind proxy, true if direct HTTPS
-	
+
 	// Clear auth cookie
 	http.SetCookie(w, &http.Cookie{
 		Name:     "auth_token",
@@ -143,7 +173,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) ForgotPasswordPage(w http.ResponseWriter, r *http.Request) {
 	success := r.URL.Query().Get("success")
 	resetUrl := r.URL.Query().Get("resetUrl")
-	
+
 	// Handle development reset URL display
 	var successHTML template.HTML
 	if success == "generated" && resetUrl != "" {
@@ -151,14 +181,14 @@ func (h *AuthHandler) ForgotPasswordPage(w http.ResponseWriter, r *http.Request)
 	} else if success != "" {
 		successHTML = template.HTML(success)
 	}
-	
+
 	data := struct {
-		Title string
-		Error string
+		Title   string
+		Error   string
 		Success template.HTML
 	}{
-		Title: "Forgot Password - NFL Games",
-		Error: r.URL.Query().Get("error"),
+		Title:   "Forgot Password - NFL Games",
+		Error:   r.URL.Query().Get("error"),
 		Success: successHTML,
 	}
 
@@ -194,7 +224,7 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 
 	// Try to get user for email sending
 	user, userErr := h.authService.GetUserByEmail(email)
-	
+
 	// If email service is configured and user exists and token was generated, send email
 	if h.emailService.IsConfigured() && userErr == nil && token != "" {
 		baseURL := fmt.Sprintf("http://%s", r.Host)
@@ -207,7 +237,7 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, fmt.Sprintf("/forgot-password?success=generated&resetUrl=%s", resetURL), http.StatusSeeOther)
 			return
 		}
-		
+
 		log.Printf("AuthHandler: Password reset email sent to %s", email)
 		http.Redirect(w, r, "/forgot-password?success=A password reset link has been sent to your email address", http.StatusSeeOther)
 		return
@@ -220,7 +250,7 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/forgot-password?success=If the email exists, a reset link has been sent", http.StatusSeeOther)
 		return
 	}
-	
+
 	// Fall back to development mode (email not configured)
 	resetURL := fmt.Sprintf("http://%s/reset-password?token=%s", r.Host, token)
 	log.Printf("AuthHandler: Email service not configured. Reset URL: %s", resetURL)
@@ -308,7 +338,7 @@ func (h *AuthHandler) setAuthCookie(w http.ResponseWriter, token string) {
 	// Check if we're behind a proxy (Cloudflare Tunnel)
 	behindProxy := os.Getenv("BEHIND_PROXY") == "true"
 	secure := !behindProxy // Secure = false if behind proxy, true if direct HTTPS
-	
+
 	http.SetCookie(w, &http.Cookie{
 		Name:     "auth_token",
 		Value:    token,

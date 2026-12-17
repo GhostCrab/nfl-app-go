@@ -117,7 +117,7 @@ All started from `main` and all optional via env flags:
 
 JWT in an `auth_token` cookie, verified by [middleware/auth.go](middleware/auth.go). Routes are `gorilla/mux`, and the distinction matters: `OptionalAuth` wraps public pages that merely personalize when signed in (`/`, `/games`, `/events`, `/analytics`, `/odds-details`), while `RequireAuth` guards `/pick-picker`, `/submit-picks`, and the `/api` subrouter. Users are seeded on first run by `UserSeeder`.
 
-`/mcp` ([mcpserver/](mcpserver/)) serves club members' agents and authenticates separately: a bearer token rather than the cookie, with each MCP session acting as one club member (`MCP_DEV_ACCESS` stands in for sign-in locally). Design and remaining tickets: [.scratch/mcp-server/spec.md](.scratch/mcp-server/spec.md).
+`/mcp` ([mcpserver/](mcpserver/)) serves club members' agents and authenticates separately: an OAuth access token rather than the cookie, with each MCP session acting as one club member. The app issues those tokens itself ([agentauth/](agentauth/)): agents sign in through the site's login page and a consent screen at `/authorize`. The cookie is `SameSite=Strict`, so `/authorize` first bounces a browser arriving from the agent's site back through itself, where the cookie is sent. `MCP_DEV_ACCESS` stands in for sign-in locally. Design and remaining tickets: [.scratch/mcp-server/spec.md](.scratch/mcp-server/spec.md).
 
 ## Season rollover
 

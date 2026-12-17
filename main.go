@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"mime"
 	"net/http"
+	"nfl-app-go/agentauth"
 	"nfl-app-go/config"
 	"nfl-app-go/database"
 	"nfl-app-go/handlers"
@@ -225,6 +226,19 @@ func main() {
 	pickService.SetBroadcaster(sseHandler)
 	parlayService.SetBroadcaster(sseHandler)
 
+	// Agents sign in to /mcp through the app's own OAuth server, using the
+	// site's login page. Never served in demo mode.
+	agentStore, err := agentauth.NewMongoStore(ctx, db)
+	if err != nil {
+		logging.Fatalf("Agent sign-in store: %v", err)
+	}
+	agentSignIn := agentauth.New(agentauth.Options{
+		Clients:     agentStore,
+		Connections: agentStore,
+		Templates:   templates,
+		BehindProxy: cfg.Server.BehindProxy,
+	})
+
 	// MCP server for club members' agents. Built after the two-phase wiring
 	// above; never served in demo mode. It shares the website's visibility
 	// service and in-memory scorer, so agents see what the site shows.
@@ -237,9 +251,12 @@ func main() {
 			Scores:      memoryScorer,
 			Picks:       pickService,
 		}),
-		Season:      currentSeason,
-		DevAccess:   cfg.IsMCPDevAccessEnabled(),
-		DevMemberID: cfg.MCP.DevMemberID,
+		Season:              currentSeason,
+		Verify:              agentSignIn.VerifyAccessToken,
+		ResourceMetadataURL: agentSignIn.ResourceMetadataURL,
+		BehindProxy:         cfg.Server.BehindProxy,
+		DevAccess:           cfg.IsMCPDevAccessEnabled(),
+		DevMemberID:         cfg.MCP.DevMemberID,
 	})
 	if cfg.IsMCPDevAccessEnabled() {
 		devMember, err := userRepo.GetUserByID(cfg.MCP.DevMemberID)
@@ -369,6 +386,8 @@ func main() {
 	// MCP endpoint for club members' agents (Streamable HTTP: POST, GET and DELETE).
 	// The handler authenticates every request itself.
 	r.Handle("/mcp", mcpHandler)
+	// Agent sign-in: OAuth metadata, /register, /authorize (consent) and /token.
+	agentSignIn.Register(r, authMiddleware)
 
 	// Protected API routes
 	apiRouter := r.PathPrefix("/api").Subrouter()

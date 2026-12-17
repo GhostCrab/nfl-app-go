@@ -1,0 +1,86 @@
+{{/* Pages an agent's sign-in shows the club member (agentauth). */}}
+
+{{define "agent-signin-head"}}
+    <meta charset="UTF-8">
+    {{template "app-head-meta" .}}
+    <title>{{.Title}}</title>
+    <script>
+        // Apply theme before page renders to prevent flash
+        (function() {
+            if (localStorage.getItem('theme') === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    <style>
+        .agent-card {
+            max-width: 440px;
+            margin: 2rem auto;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            color: var(--text-primary);
+        }
+        .agent-card h1 { font-size: 1.4rem; margin-top: 0; }
+        .agent-card ul { padding-left: 1.25rem; }
+        .agent-card li { margin-bottom: 0.4rem; }
+        .agent-note { color: var(--text-secondary); font-size: 0.9rem; }
+        .agent-actions { display: flex; gap: 0.75rem; margin-top: 1.5rem; }
+        .agent-actions button {
+            flex: 1;
+            padding: 0.75rem 1rem;
+            border-radius: 4px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .agent-approve { background: var(--accent-color); color: white; border: none; }
+        .agent-approve:hover { background: var(--accent-hover); }
+        .agent-decline { background: transparent; color: var(--text-primary); border: 1px solid var(--border-color); }
+    </style>
+{{end}}
+
+{{define "agent-consent"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+{{template "agent-signin-head" .}}
+</head>
+<body>
+    <div class="agent-card">
+        <h1>Connect {{.ClientName}} to the NFL Parlay Club?</h1>
+        <p>Signed in as <strong>{{.MemberName}}</strong>.</p>
+        <p>{{.ClientName}} will be able to act for you, and only you:</p>
+        <ul>
+            <li>View your picks, the club's picks when the site would show them to you, games, lines and standings.</li>
+            <li>Make, change and remove your picks on games that haven't kicked off.</li>
+        </ul>
+        <p class="agent-note">It never sees your password, and it can't act as any other club member. Approving sends you back to <strong>{{.ReturnHost}}</strong>.</p>
+        <form method="POST" action="/authorize">
+            {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+            {{end}}
+            <div class="agent-actions">
+                <button type="submit" name="decision" value="deny" class="agent-decline">Decline</button>
+                <button type="submit" name="decision" value="approve" class="agent-approve">Approve</button>
+            </div>
+        </form>
+    </div>
+</body>
+</html>
+{{end}}
+
+{{define "agent-continue"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+{{template "agent-signin-head" .}}
+</head>
+<body>
+    <div class="agent-card">
+        <p>Continuing to the NFL Parlay Club…</p>
+        <p class="agent-note"><a href="{{.URL}}">Continue</a> if nothing happens.</p>
+    </div>
+</body>
+</html>
+{{end}}
