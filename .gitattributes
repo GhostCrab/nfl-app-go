@@ -1,0 +1,5 @@
+# Normalise line endings in the repo; Go and shell files are LF on disk too
+* text=auto
+*.go text eol=lf
+*.sh text eol=lf
+.githooks/* text eol=lf
