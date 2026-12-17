@@ -21,7 +21,9 @@ log="$work/app.log"
 go build -o "$bin" .
 
 # Explicit env wins over .env (godotenv never overrides a variable already set).
-ENVIRONMENT=development DB_PORT=27018 DEVEL_DB_PORT=27018 \
+# SERVER_HOST=127.0.0.1: smoke only calls localhost, and a loopback listener
+# doesn't raise a Windows Firewall prompt for each new temp binary.
+ENVIRONMENT=development DB_PORT=27018 DEVEL_DB_PORT=27018 SERVER_HOST=127.0.0.1 \
   SERVER_PORT="$port" DEVEL_SERVER_PORT="$port" BEHIND_PROXY=false USE_TLS=false \
   BACKGROUND_UPDATER_ENABLED=false MOCK_UPDATER_ENABLED=false BACKUP_ENABLED=false \
   SMTP_HOST= LOG_FILE=false LOG_COLOR=false \
