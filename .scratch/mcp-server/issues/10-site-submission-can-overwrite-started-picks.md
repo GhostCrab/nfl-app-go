@@ -77,3 +77,11 @@ The MCP path is not affected: `mcpserver.ServiceClubData.ReplaceScheduledPicks` 
 
 1. **A postponed game counts as past Kickoff.** `PastKickoff` is "no longer `scheduled`", as this ticket specifies, so a game ESPN reports `postponed` locks on the site and in MCP. The glossary defines Kickoff as the moment a game "is reported as under way", which a postponed game isn't. Before this ticket the site's form used the posted start time, so a postponed game with a future date was pickable there (MCP already refused it). Should a postponed game take picks, and should the glossary say so either way? (Club rule.)
 2. **A correction can now remove picks on started games.** Before, a started game's stored picks survived any admin save that sent no pick for it. Now, unchecking them in admin mode removes them and re-scores the week. The ticket asks for this ("make, change and remove"); it's listed because the admin will notice it. (Club rule, admin override.)
+
+**Open decisions settled 2026-12-17** (grilling, owner said yes to all):
+
+1. `PastKickoff` stays "no longer `scheduled`", and the glossary's **Kickoff** is unchanged. The app never stores `postponed`: `convertGameState` maps ESPN's states to only `scheduled`, `in_play` or `completed`. A postponed game therefore reaches the lock as whatever ESPN's state says.
+2. An Admin Correction can remove picks on games under way or final by leaving them unchecked. The member's week is re-scored.
+3. How ESPN reports postponed and cancelled games, and how picks on them grade, is a follow-up: [13-postponed-and-cancelled-games.md](13-postponed-and-cancelled-games.md) (`needs-triage`).
+
+No glossary or ADR changes.
