@@ -13,7 +13,8 @@ import (
 )
 
 // ClubData is the club data port: everything the MCP tools read about games
-// and picks. ServiceClubData adapts it over the app's existing services.
+// and picks, and the one way they write picks. ServiceClubData adapts it over
+// the app's existing services.
 type ClubData interface {
 	// SeasonGames returns every game in a season, in any order.
 	SeasonGames(ctx context.Context, season int) ([]models.Game, error)
@@ -28,6 +29,11 @@ type ClubData interface {
 	// SeasonScores returns each club member's Daily Parlay points for every
 	// scored week of a season, read from the in-memory parlay scorer.
 	SeasonScores(ctx context.Context, season int) ([]MemberScores, error)
+	// ReplaceScheduledPicks writes a club member's picks for one week through
+	// the site's own pick write path. The member's picks on the week's
+	// scheduled games become exactly the given picks on scheduled games. Picks
+	// on games that have kicked off stay as stored, whatever picks says.
+	ReplaceScheduledPicks(ctx context.Context, memberID, season, week int, picks []models.Pick) error
 }
 
 // MemberPicks is one club member's picks for a week, after visibility filtering.

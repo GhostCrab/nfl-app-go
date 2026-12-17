@@ -235,6 +235,7 @@ func main() {
 			Members:     userRepo,
 			Visibility:  visibilityService,
 			Scores:      memoryScorer,
+			Picks:       pickService,
 		}),
 		Season:      currentSeason,
 		DevAccess:   cfg.IsMCPDevAccessEnabled(),

@@ -17,16 +17,6 @@ import (
 // service and repositories, against a throwaway database from the test harness.
 // Each test seeds its own hand-built games and picks.
 
-// ESPN team IDs for Spread Picks, and the stored ID of an Over pick.
-const (
-	detTeamID  = 8
-	gbTeamID   = 9
-	phiTeamID  = 21
-	larTeamID  = 14
-	kcTeamID   = 12
-	overTeamID = 99
-)
-
 // mongoClub is a ClubData adapter over a fresh throwaway database, plus the
 // repositories used to seed it and the parlay scorer it reads scores from.
 type mongoClub struct {
@@ -36,6 +26,7 @@ type mongoClub struct {
 	members     *database.MongoUserRepository
 	scorer      *services.MemoryParlayScorer
 	visibility  *services.PickVisibilityService
+	picks       *services.PickService
 }
 
 // newMongoClub wires the adapter over real services the way main does,
@@ -63,12 +54,14 @@ func newMongoClub(t *testing.T) mongoClub {
 			Members:     members,
 			Visibility:  visibility,
 			Scores:      scorer,
+			Picks:       pickService,
 		}),
 		games:       games,
 		weeklyPicks: weeklyPicks,
 		members:     members,
 		scorer:      scorer,
 		visibility:  visibility,
+		picks:       pickService,
 	}
 }
 
@@ -96,11 +89,6 @@ func (m mongoClub) seedPicks(t *testing.T, member, week int, picks ...models.Pic
 	if err := m.weeklyPicks.Upsert(context.Background(), weekly); err != nil {
 		t.Fatalf("seed picks: %v", err)
 	}
-}
-
-// pick builds a stored pick, its type decoded from the team ID as the app does.
-func pick(gameID, teamID int, result models.PickResult) models.Pick {
-	return models.Pick{GameID: gameID, TeamID: teamID, PickType: models.DeterminePickTypeFromLegacyTeamID(teamID), Result: result}
 }
 
 func TestServiceClubDataReturnsTheSeasonsGamesFromMongo(t *testing.T) {
@@ -155,9 +143,9 @@ func TestServiceClubDataReturnsOnlyTheMembersPicksForTheWeek(t *testing.T) {
 	m.seedGames(t, week16Games())
 	// Member 0 is a real club member, so the week's picks must not be
 	// confused with "no member".
-	m.seedPicks(t, 0, 16, pick(satDETatGB, detTeamID, models.PickResultPending), pick(satDETatGB, overTeamID, models.PickResultPending), pick(thuLARatSEA, larTeamID, models.PickResultWin))
-	m.seedPicks(t, 0, 17, pick(friDALatPHI, phiTeamID, models.PickResultPending))
-	m.seedPicks(t, 1, 16, pick(satDETatGB, gbTeamID, models.PickResultPending))
+	m.seedPicks(t, 0, 16, pick(satDETatGB, team("DET"), models.PickResultPending), pick(satDETatGB, overID, models.PickResultPending), pick(thuLARatSEA, team("LAR"), models.PickResultWin))
+	m.seedPicks(t, 0, 17, pick(friDALatPHI, team("PHI"), models.PickResultPending))
+	m.seedPicks(t, 1, 16, pick(satDETatGB, team("GB"), models.PickResultPending))
 
 	got, err := m.club.MemberPicks(context.Background(), 0, season, 16)
 	if err != nil {
@@ -180,9 +168,9 @@ func TestServiceClubDataReturnsOnlyTheMembersPicksForTheWeek(t *testing.T) {
 		return gotPicks[i].teamID < gotPicks[j].teamID
 	})
 	want := []stored{
-		{thuLARatSEA, larTeamID, models.PickTypeSpread, models.PickResultWin},
-		{satDETatGB, detTeamID, models.PickTypeSpread, models.PickResultPending},
-		{satDETatGB, overTeamID, models.PickTypeOverUnder, models.PickResultPending},
+		{thuLARatSEA, team("LAR"), models.PickTypeSpread, models.PickResultWin},
+		{satDETatGB, team("DET"), models.PickTypeSpread, models.PickResultPending},
+		{satDETatGB, overID, models.PickTypeOverUnder, models.PickResultPending},
 	}
 	if len(gotPicks) != len(want) {
 		t.Fatalf("member 0's week 16 picks = %+v; want %+v", gotPicks, want)
@@ -197,7 +185,7 @@ func TestServiceClubDataReturnsOnlyTheMembersPicksForTheWeek(t *testing.T) {
 func TestServiceClubDataReturnsAnEmptyWeekWhenTheMemberHasNoPicks(t *testing.T) {
 	m := newMongoClub(t)
 	m.seedGames(t, week16Games())
-	m.seedPicks(t, 1, 16, pick(satDETatGB, gbTeamID, models.PickResultPending))
+	m.seedPicks(t, 1, 16, pick(satDETatGB, team("GB"), models.PickResultPending))
 
 	got, err := m.club.MemberPicks(context.Background(), 0, season, 16)
 	if err != nil {
@@ -211,7 +199,7 @@ func TestServiceClubDataReturnsAnEmptyWeekWhenTheMemberHasNoPicks(t *testing.T) 
 func TestGetTodayOverTheMongoAdapterSeesStoredPicks(t *testing.T) {
 	m := newMongoClub(t)
 	m.seedGames(t, week16Games())
-	m.seedPicks(t, memberID, 16, pick(satDETatGB, detTeamID, models.PickResultPending), pick(satBUFatNE, overTeamID, models.PickResultPending))
+	m.seedPicks(t, memberID, 16, pick(satDETatGB, team("DET"), models.PickResultPending), pick(satBUFatNE, overID, models.PickResultPending))
 
 	out, _ := callToday(t, connect(t, m.club, pt(19, 9, 0)))
 
@@ -236,9 +224,9 @@ func TestServiceClubDataWithholdsPicksTheSiteWouldHide(t *testing.T) {
 	games := week16Games()
 	games[0].State, games[0].AwayScore, games[0].HomeScore = models.GameStateCompleted, 27, 20 // LAR @ SEA
 	m.seedGames(t, games)
-	m.seedPicks(t, 0, 16, pick(thuLARatSEA, larTeamID, models.PickResultWin), pick(satDETatGB, detTeamID, models.PickResultPending), pick(satBUFatNE, overTeamID, models.PickResultPending))
-	m.seedPicks(t, 0, 17, pick(friDALatPHI, phiTeamID, models.PickResultPending))
-	m.seedPicks(t, memberID, 16, pick(satDETatGB, gbTeamID, models.PickResultPending))
+	m.seedPicks(t, 0, 16, pick(thuLARatSEA, team("LAR"), models.PickResultWin), pick(satDETatGB, team("DET"), models.PickResultPending), pick(satBUFatNE, overID, models.PickResultPending))
+	m.seedPicks(t, 0, 17, pick(friDALatPHI, team("PHI"), models.PickResultPending))
+	m.seedPicks(t, memberID, 16, pick(satDETatGB, team("GB"), models.PickResultPending))
 
 	got, err := m.club.VisiblePicks(context.Background(), season, 16, memberID)
 	if err != nil {
@@ -277,9 +265,9 @@ func TestServiceClubDataReadsSeasonScoresFromTheParlayScorer(t *testing.T) {
 	lastSeason := models.Game{ID: 401, Season: season - 1, Week: 16, Away: "KC", Home: "DEN", Date: pt(19, 13, 30).AddDate(-1, 0, 0), State: models.GameStateCompleted}
 	m.seedGames(t, append(games, lastSeason))
 	// Alice wins Thursday's Daily Parlay with two picks; Bob's lone pick isn't eligible.
-	m.seedPicks(t, 0, 16, pick(thuLARatSEA, larTeamID, models.PickResultWin), pick(thuLARatSEA, overTeamID, models.PickResultWin))
-	m.seedPicks(t, 1, 16, pick(thuLARatSEA, larTeamID, models.PickResultWin))
-	lastYear := &models.WeeklyPicks{UserID: 1, Season: season - 1, Week: 16, Picks: []models.Pick{pick(401, kcTeamID, models.PickResultWin), pick(401, overTeamID, models.PickResultWin)}}
+	m.seedPicks(t, 0, 16, pick(thuLARatSEA, team("LAR"), models.PickResultWin), pick(thuLARatSEA, overID, models.PickResultWin))
+	m.seedPicks(t, 1, 16, pick(thuLARatSEA, team("LAR"), models.PickResultWin))
+	lastYear := &models.WeeklyPicks{UserID: 1, Season: season - 1, Week: 16, Picks: []models.Pick{pick(401, team("KC"), models.PickResultWin), pick(401, overID, models.PickResultWin)}}
 	if err := m.weeklyPicks.Upsert(context.Background(), lastYear); err != nil {
 		t.Fatalf("seed last season's picks: %v", err)
 	}

@@ -11,7 +11,8 @@ import (
 // ServiceClubData adapts the app's existing services and repositories to the
 // ClubData port. Reads go straight to the repositories and the game service;
 // other members' picks go through the site's visibility filter, and scores
-// come from the in-memory parlay scorer.
+// come from the in-memory parlay scorer. Writes go through the pick service's
+// UpdateUserPicksForScheduledGames, as the site's pick submission does.
 type ServiceClubData struct {
 	s ClubServices
 }
@@ -25,6 +26,7 @@ type ClubServices struct {
 	Members     *database.MongoUserRepository
 	Visibility  *services.PickVisibilityService
 	Scores      *services.MemoryParlayScorer
+	Picks       *services.PickService
 }
 
 // NewServiceClubData builds the ClubData adapter used on the normal startup path.
@@ -115,4 +117,30 @@ func (d *ServiceClubData) SeasonScores(_ context.Context, season int) ([]MemberS
 		out = append(out, MemberScores{MemberID: id, Name: name, WeekPoints: points[id]})
 	}
 	return out, nil
+}
+
+// ReplaceScheduledPicks writes a club member's picks on the week's scheduled
+// games through UpdateUserPicksForScheduledGames, the site's own write path,
+// so the change reaches open dashboards through the change stream. The game
+// states are read fresh here: a pick on a game that has kicked off since the
+// tool looked is dropped, so the stored pick on that game stays as it was.
+func (d *ServiceClubData) ReplaceScheduledPicks(ctx context.Context, memberID, season, week int, picks []models.Pick) error {
+	games, err := d.s.Games.GetGamesBySeason(season)
+	if err != nil {
+		return err
+	}
+	weekGames := make(map[int]models.Game)
+	for _, g := range games {
+		if g.Week == week {
+			weekGames[g.ID] = g
+		}
+	}
+	scheduled := make([]*models.Pick, 0, len(picks))
+	for i := range picks {
+		if g, ok := weekGames[picks[i].GameID]; ok && g.State == models.GameStateScheduled {
+			p := picks[i]
+			scheduled = append(scheduled, &p)
+		}
+	}
+	return d.s.Picks.UpdateUserPicksForScheduledGames(ctx, memberID, season, week, scheduled, weekGames)
 }

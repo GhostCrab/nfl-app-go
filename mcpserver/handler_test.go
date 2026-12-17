@@ -55,8 +55,8 @@ func TestMCPRejectsRequestsWhenDevAccessIsOff(t *testing.T) {
 func TestMCPWithDevAccessActsAsTheConfiguredClubMember(t *testing.T) {
 	for _, member := range []int{memberID, 0} { // member 0 is a real club member
 		club := newFakeClub(week16Games())
-		club.addPick(member, 16, thuLARatSEA, 26, models.PickResultPending)   // SEA, the dev member's pick
-		club.addPick(member+1, 16, thuLARatSEA, 14, models.PickResultPending) // LAR, someone else's
+		club.addPick(member, 16, thuLARatSEA, team("SEA"), models.PickResultPending)   // SEA, the dev member's pick
+		club.addPick(member+1, 16, thuLARatSEA, team("LAR"), models.PickResultPending) // LAR, someone else's
 		srv := serveMCP(t, club, &member)
 
 		if picks := todaysPicksOverHTTP(t, srv); len(picks) != 1 || picks[0].Side != "SEA" {

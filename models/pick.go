@@ -33,6 +33,11 @@ type Pick struct {
 	PickType PickType   `bson:"pick_type" json:"pick_type"` // Derived from team_id
 	Result   PickResult `bson:"result" json:"result"`       // Calculated after game completion
 
+	// Source records who made the pick: the site or a club member's agent.
+	// It is stored only, never displayed or sent to anyone (hence json:"-").
+	// Picks stored before it existed have none; read it through MadeBy.
+	Source PickSource `bson:"source,omitempty" json:"-"`
+
 	// Context fields (populated when returned from service layer)
 	UserID int `bson:"user_id,omitempty" json:"user_id"` // From WeeklyPicks.UserID
 	Season int `bson:"season,omitempty" json:"season"`   // From WeeklyPicks.Season
@@ -72,6 +77,23 @@ const (
 	PickTypeOverUnder PickType = "over_under"
 	PickTypeMoneyline PickType = "moneyline"
 )
+
+// PickSource is where a pick was made.
+type PickSource string
+
+const (
+	PickSourceWeb   PickSource = "web"   // the site's pick submission
+	PickSourceAgent PickSource = "agent" // a club member's agent, over MCP
+)
+
+// MadeBy returns where the pick was made. A pick stored before sources were
+// recorded was made on the site.
+func (p Pick) MadeBy() PickSource {
+	if p.Source == "" {
+		return PickSourceWeb
+	}
+	return p.Source
+}
 
 // PickResult represents the outcome of a pick
 type PickResult string
@@ -171,6 +193,20 @@ func OverUnderSideFromLegacyTeamID(teamID int) string {
 	}
 }
 
+// OverUnderLegacyTeamID encodes an Over/Under Pick's side ("over" or
+// "under") as the legacy team ID it is stored under, the reverse of
+// OverUnderSideFromLegacyTeamID. ok is false for any other side.
+func OverUnderLegacyTeamID(side string) (teamID int, ok bool) {
+	switch side {
+	case "over":
+		return 99, true
+	case "under":
+		return 98, true
+	default:
+		return 0, false
+	}
+}
+
 // CreatePickFromLegacyData creates a Pick from legacy import data
 // Season and week must be provided since legacy data doesn't include them
 func CreatePickFromLegacyData(userID, gameID, teamID, season, week int) *Pick {
@@ -207,13 +243,24 @@ func (wp *WeeklyPicks) ToUserPicks() *UserPicks {
 	}
 }
 
-// ReplacePicksForScheduledGames replaces picks for specific games
+// ReplacePicksForScheduledGames replaces picks for specific games. A new pick
+// identical to one it replaces (same game, same team ID) keeps the replaced
+// pick's Source, since the site re-submits unchanged picks on every save. It
+// sets that Source on the caller's newPicks elements in place.
 func (wp *WeeklyPicks) ReplacePicksForScheduledGames(newPicks []Pick, scheduledGameIDs map[int]bool) {
 	// Remove existing picks for scheduled games
 	var keepPicks []Pick
+	replaced := make(map[[2]int]PickSource)
 	for _, pick := range wp.Picks {
 		if !scheduledGameIDs[pick.GameID] {
 			keepPicks = append(keepPicks, pick)
+		} else {
+			replaced[[2]int{pick.GameID, pick.TeamID}] = pick.Source
+		}
+	}
+	for i := range newPicks {
+		if source := replaced[[2]int{newPicks[i].GameID, newPicks[i].TeamID}]; source != "" {
+			newPicks[i].Source = source
 		}
 	}
 

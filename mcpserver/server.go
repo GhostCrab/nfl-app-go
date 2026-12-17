@@ -29,6 +29,8 @@ func NewServer(opts Options) *mcp.Server {
 	addGetMyPicks(server, opts)
 	addGetClubPicks(server, opts)
 	addGetStandings(server, opts)
+	addSetPick(server, opts)
+	addRemovePick(server, opts)
 	return server
 }
 

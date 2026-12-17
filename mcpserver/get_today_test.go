@@ -54,6 +54,36 @@ func week16Games() []models.Game {
 	}
 }
 
+// team names a team's ESPN team ID, the ID a stored Spread Pick carries.
+func team(abbr string) int {
+	id, ok := models.ESPNTeamID(abbr)
+	if !ok {
+		panic("unknown team " + abbr)
+	}
+	return id
+}
+
+// The stored team IDs of an Over/Under Pick.
+var (
+	overID  = overUnderID("over")
+	underID = overUnderID("under")
+)
+
+func overUnderID(side string) int {
+	id, ok := models.OverUnderLegacyTeamID(side)
+	if !ok {
+		panic("unknown over/under side " + side)
+	}
+	return id
+}
+
+// pick builds a stored pick as both seams seed it: its type decoded from the
+// team ID as the app does, and no source, like a pick stored before sources
+// were recorded.
+func pick(gameID, teamID int, result models.PickResult) models.Pick {
+	return models.Pick{GameID: gameID, TeamID: teamID, PickType: models.DeterminePickTypeFromLegacyTeamID(teamID), Result: result}
+}
+
 // fakeClub is the club data port, seeded in memory.
 type fakeClub struct {
 	games  []models.Game
@@ -61,6 +91,8 @@ type fakeClub struct {
 	names  map[int]string           // memberID -> name
 	hidden map[int]bool             // games whose picks the fake visibility filter withholds
 	scores map[int]map[int]int      // memberID -> week -> points in the parlay scorer
+
+	kickOffOnWrite int // a game that kicks off just before the next write lands; 0 for none
 }
 
 func newFakeClub(games []models.Game) *fakeClub {
@@ -89,19 +121,17 @@ func (f *fakeClub) score(member, week, points int) {
 
 func (f *fakeClub) addPick(member, week, gameID, teamID int, result models.PickResult) {
 	key := [2]int{member, week}
-	f.picks[key] = append(f.picks[key], models.Pick{
-		GameID:   gameID,
-		TeamID:   teamID,
-		PickType: models.DeterminePickTypeFromLegacyTeamID(teamID),
-		Result:   result,
-	})
+	f.picks[key] = append(f.picks[key], pick(gameID, teamID, result))
 }
 
 func (f *fakeClub) SeasonGames(_ context.Context, s int) ([]models.Game, error) {
-	if s != season {
-		return nil, nil
+	var out []models.Game
+	for _, g := range f.games {
+		if g.Season == s {
+			out = append(out, g)
+		}
 	}
-	return f.games, nil
+	return out, nil
 }
 
 func (f *fakeClub) MemberPicks(_ context.Context, member, s, week int) ([]models.Pick, error) {
@@ -271,9 +301,9 @@ func TestGetTodayRaisesPickAlertWhenMemberHasNoPicksAndGamesRemain(t *testing.T)
 
 func TestGetTodayTwoPicksOnOneGameSatisfyThePickAlert(t *testing.T) {
 	club := newFakeClub(week16Games())
-	club.addPick(memberID, 16, thuLARatSEA, 99, models.PickResultPending) // over
-	club.addPick(memberID, 16, thuLARatSEA, 14, models.PickResultPending) // LAR spread
-	club.addPick(memberID+1, 16, thuLARatSEA, 26, models.PickResultPending)
+	club.addPick(memberID, 16, thuLARatSEA, overID, models.PickResultPending)      // over
+	club.addPick(memberID, 16, thuLARatSEA, team("LAR"), models.PickResultPending) // LAR spread
+	club.addPick(memberID+1, 16, thuLARatSEA, team("SEA"), models.PickResultPending)
 	session := connect(t, club, pt(17, 9, 0))
 
 	out, summary := callToday(t, session)
@@ -305,7 +335,7 @@ func TestGetTodayRaisesNoPickAlertOnceEveryGameHasKickedOff(t *testing.T) {
 	games[1].State, games[1].AwayScore, games[1].HomeScore = models.GameStateCompleted, 27, 20 // DET @ GB
 	games[2].State, games[2].AwayScore, games[2].HomeScore = models.GameStateInPlay, 7, 3      // BUF @ NE
 	club := newFakeClub(games)
-	club.addPick(memberID, 16, satDETatGB, 8, models.PickResultWin)
+	club.addPick(memberID, 16, satDETatGB, team("DET"), models.PickResultWin)
 	session := connect(t, club, pt(19, 18, 0))
 
 	out, summary := callToday(t, session)
@@ -372,9 +402,9 @@ func TestGetTodayReportsDailyParlayStatusAndPoints(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			club := newFakeClub(week16Games())
-			club.addPick(memberID, 16, satDETatGB, 8, tt.results[0])
-			club.addPick(memberID, 16, satBUFatNE, 2, tt.results[1])
-			club.addPick(memberID, 16, satBUFatNE, 99, tt.results[2])
+			club.addPick(memberID, 16, satDETatGB, team("DET"), tt.results[0])
+			club.addPick(memberID, 16, satBUFatNE, team("BUF"), tt.results[1])
+			club.addPick(memberID, 16, satBUFatNE, overID, tt.results[2])
 			session := connect(t, club, pt(19, 22, 0))
 
 			out, _ := callToday(t, session)
@@ -389,8 +419,8 @@ func TestGetTodayReportsDailyParlayStatusAndPoints(t *testing.T) {
 
 func TestGetTodayOnADayWithNoGamesDescribesTheNextGameDay(t *testing.T) {
 	club := newFakeClub(week16Games())
-	club.addPick(memberID, 16, satBUFatNE, 17, models.PickResultPending) // NE spread
-	session := connect(t, club, pt(18, 9, 0))                            // Friday: no games
+	club.addPick(memberID, 16, satBUFatNE, team("NE"), models.PickResultPending) // NE spread
+	session := connect(t, club, pt(18, 9, 0))                                    // Friday: no games
 
 	out, summary := callToday(t, session)
 
@@ -518,8 +548,8 @@ func TestGetTodayDecodesPickTypeFromTheStoredTeamID(t *testing.T) {
 	key := [2]int{memberID, 16}
 	// The team ID is the storage format; pick_type is derived from it and could drift.
 	club.picks[key] = append(club.picks[key],
-		models.Pick{GameID: thuLARatSEA, TeamID: 98, Result: models.PickResultPending},
-		models.Pick{GameID: thuLARatSEA, TeamID: 26, Result: models.PickResultPending},
+		models.Pick{GameID: thuLARatSEA, TeamID: underID, Result: models.PickResultPending},
+		models.Pick{GameID: thuLARatSEA, TeamID: team("SEA"), Result: models.PickResultPending},
 	)
 	session := connect(t, club, pt(17, 9, 0))
 

@@ -191,12 +191,12 @@ func TestGetMyPicksGroupsPicksByGameDayWithDailyParlays(t *testing.T) {
 	games[0].State, games[0].AwayScore, games[0].HomeScore = models.GameStateCompleted, 27, 20 // LAR @ SEA
 	games[1].State, games[1].AwayScore, games[1].HomeScore = models.GameStateCompleted, 17, 24 // DET @ GB
 	club := newFakeClub(games)
-	club.addPick(memberID, 16, thuLARatSEA, 99, models.PickResultWin)        // over
-	club.addPick(memberID, 16, thuLARatSEA, larTeamID, models.PickResultWin) // LAR spread
-	club.addPick(memberID, 16, satBUFatNE, 2, models.PickResultPending)      // BUF spread
-	club.addPick(memberID, 16, satDETatGB, detTeamID, models.PickResultLoss) // DET spread
-	club.addPick(memberID+1, 16, satDETatGB, gbTeamID, models.PickResultWin) // someone else
-	club.addPick(memberID, 17, friDALatPHI, phiTeamID, models.PickResultPending)
+	club.addPick(memberID, 16, thuLARatSEA, overID, models.PickResultWin)         // over
+	club.addPick(memberID, 16, thuLARatSEA, team("LAR"), models.PickResultWin)    // LAR spread
+	club.addPick(memberID, 16, satBUFatNE, team("BUF"), models.PickResultPending) // BUF spread
+	club.addPick(memberID, 16, satDETatGB, team("DET"), models.PickResultLoss)    // DET spread
+	club.addPick(memberID+1, 16, satDETatGB, team("GB"), models.PickResultWin)    // someone else
+	club.addPick(memberID, 17, friDALatPHI, team("PHI"), models.PickResultPending)
 	session := connect(t, club, pt(19, 16, 0))
 
 	var out myPicksOut
@@ -244,8 +244,8 @@ func TestGetMyPicksGroupsPicksByGameDayWithDailyParlays(t *testing.T) {
 
 func TestGetMyPicksForAnExplicitWeek(t *testing.T) {
 	club := newFakeClub(week16Games())
-	club.addPick(memberID, 16, satDETatGB, detTeamID, models.PickResultPending)
-	club.addPick(memberID, 17, friDALatPHI, phiTeamID, models.PickResultPending)
+	club.addPick(memberID, 16, satDETatGB, team("DET"), models.PickResultPending)
+	club.addPick(memberID, 17, friDALatPHI, team("PHI"), models.PickResultPending)
 	session := connect(t, club, pt(17, 9, 0))
 
 	var out myPicksOut

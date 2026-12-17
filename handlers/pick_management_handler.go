@@ -422,6 +422,7 @@ func (h *PickManagementHandler) SubmitPicks(w http.ResponseWriter, r *http.Reque
 			Season:          season,
 			Week:            week,
 			Result:          models.PickResultPending,
+			Source:          models.PickSourceWeb,
 			TeamName:        teamName,
 			GameDescription: fmt.Sprintf("%s @ %s", game.Away, game.Home),
 		}

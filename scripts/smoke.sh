@@ -61,6 +61,16 @@ for tool in get_today list_games get_my_picks get_club_picks get_standings; do
   echo "$tool (member $member): ${summary:-<no answer>}"
   [[ -n "$summary" ]] || unanswered+="$tool returned nothing"$'\n'
 done
+# Each write tool once, without writing: game 0 is never a game, so each must
+# answer with its unknown-game error.
+for call in 'set_pick {"game_id":0,"pick_type":"spread","side":"DET"}' 'remove_pick {"game_id":0,"pick_type":"spread"}'; do
+  tool=${call%% *}
+  summary=$(curl -s "${hdr[@]}" -H "Mcp-Session-Id: $sid" -X POST "$url" \
+    -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"'"$tool"'","arguments":'"${call#* }"'}}' \
+    | sed -n 's/.*"type":"text","text":"\([^"]*\)".*/\1/p')
+  echo "$tool on game 0 (member $member): ${summary:-<no answer>}"
+  [[ "$summary" == *"is not a game in the"* ]] || unanswered+="$tool did not refuse game 0"$'\n'
+done
 
 problems=$(grep -E "ERROR|FATAL|panic" "$log" || true)
 echo "== warnings"

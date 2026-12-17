@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"nfl-app-go/models"
-	"nfl-app-go/services"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -348,26 +347,29 @@ func pickType(p models.Pick) models.PickType {
 }
 
 // pickSide decodes a stored pick's side: over or under for an Over/Under Pick,
-// otherwise the abbreviation of whichever of the game's teams its team ID names.
+// otherwise the team its team ID names, spelled as the game spells it.
 func pickSide(p models.Pick, g models.Game) string {
 	if side := models.OverUnderSideFromLegacyTeamID(p.TeamID); side != "" {
 		return side
 	}
-	for _, team := range []string{g.Away, g.Home} {
-		if teamID(team) == p.TeamID {
-			return team
-		}
+	if team := teamInGame(g, p.TeamID); team != "" {
+		return team
+	}
+	if abbr, ok := models.TeamAbbreviation(p.TeamID); ok {
+		return abbr
 	}
 	return fmt.Sprintf("team %d", p.TeamID)
 }
 
-// teamID maps a team abbreviation to its ESPN team ID. ESPN data spells
-// Washington WSH, older data WAS.
-func teamID(abbr string) int {
-	if abbr == "WAS" {
-		abbr = "WSH"
+// teamInGame returns whichever of the game's teams has the ESPN team ID,
+// spelled as the game spells it, or "" when neither does.
+func teamInGame(g models.Game, teamID int) string {
+	for _, team := range []string{g.Away, g.Home} {
+		if id, ok := models.ESPNTeamID(team); ok && id == teamID {
+			return team
+		}
 	}
-	return services.GetESPNTeamID(abbr)
+	return ""
 }
 
 func matchup(g models.Game) string { return g.Away + " @ " + g.Home }

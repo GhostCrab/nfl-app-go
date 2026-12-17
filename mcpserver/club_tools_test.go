@@ -36,12 +36,12 @@ func TestGetClubPicksReturnsOnlyWhatTheVisibilityFilterAllows(t *testing.T) {
 	club.addMember(3, "Bob")
 	club.hide(satDETatGB) // Saturday's picks are not revealed yet
 	club.hide(satBUFatNE)
-	club.addPick(0, 16, thuLARatSEA, larTeamID, models.PickResultWin)
-	club.addPick(0, 16, satDETatGB, detTeamID, models.PickResultPending)
-	club.addPick(0, 16, satBUFatNE, overTeamID, models.PickResultPending)
-	club.addPick(3, 16, satDETatGB, gbTeamID, models.PickResultPending)
-	club.addPick(memberID, 16, thuLARatSEA, overTeamID, models.PickResultWin)
-	club.addPick(memberID, 16, satDETatGB, detTeamID, models.PickResultPending)
+	club.addPick(0, 16, thuLARatSEA, team("LAR"), models.PickResultWin)
+	club.addPick(0, 16, satDETatGB, team("DET"), models.PickResultPending)
+	club.addPick(0, 16, satBUFatNE, overID, models.PickResultPending)
+	club.addPick(3, 16, satDETatGB, team("GB"), models.PickResultPending)
+	club.addPick(memberID, 16, thuLARatSEA, overID, models.PickResultWin)
+	club.addPick(memberID, 16, satDETatGB, team("DET"), models.PickResultPending)
 	session := connect(t, club, pt(18, 9, 0))
 
 	var out clubPicksOut
@@ -90,8 +90,8 @@ func TestGetClubPicksForAnExplicitWeek(t *testing.T) {
 	club := newFakeClub(week16Games())
 	club.addMember(0, "Alice")
 	club.addMember(3, "Bob")
-	club.addPick(0, 16, satDETatGB, detTeamID, models.PickResultPending)
-	club.addPick(0, 17, friDALatPHI, phiTeamID, models.PickResultPending)
+	club.addPick(0, 16, satDETatGB, team("DET"), models.PickResultPending)
+	club.addPick(0, 17, friDALatPHI, team("PHI"), models.PickResultPending)
 	session := connect(t, club, pt(17, 9, 0))
 
 	var out clubPicksOut
@@ -109,7 +109,7 @@ func TestGetClubPicksForAnExplicitWeek(t *testing.T) {
 func TestGetClubPicksWithNoOtherPicksSaysSo(t *testing.T) {
 	club := newFakeClub(week16Games())
 	club.addMember(memberID, "Me")
-	club.addPick(memberID, 16, satDETatGB, detTeamID, models.PickResultPending)
+	club.addPick(memberID, 16, satDETatGB, team("DET"), models.PickResultPending)
 	session := connect(t, club, pt(17, 9, 0))
 
 	var out clubPicksOut

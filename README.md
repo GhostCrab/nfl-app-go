@@ -423,7 +423,7 @@ MCP_DEV_MEMBER_ID=4   # the club member's user ID
 claude mcp add --transport http parlay-club http://localhost:8080/mcp
 ```
 
-Then ask Claude Code to call `get_today`, `list_games`, `get_my_picks`, `get_club_picks` or `get_standings` (`list_games`, `get_my_picks` and `get_club_picks` take an optional `week`). The server logs a loud warning while dev access is on. `scripts/smoke.sh` calls each of these tools once against the dev database.
+Then ask Claude Code to call `get_today`, `list_games`, `get_my_picks`, `get_club_picks` or `get_standings` (`list_games`, `get_my_picks` and `get_club_picks` take an optional `week`). The write tools are `set_pick` (`game_id`, `pick_type` `spread` or `over_under`, and `side`, a team abbreviation or `over`/`under`) and `remove_pick` (`game_id`, `pick_type`). They act only on games that haven't kicked off, write through the site's own pick path, and store the pick with `source: agent`. The server logs a loud warning while dev access is on. `scripts/smoke.sh` calls each read tool once against the dev database, and each write tool on a game that doesn't exist, so it never writes a pick.
 
 ### Building Scripts
 
