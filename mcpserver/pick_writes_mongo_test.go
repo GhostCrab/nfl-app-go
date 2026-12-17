@@ -116,8 +116,9 @@ func TestPickToolsLeavePicksOnStartedGamesAsStored(t *testing.T) {
 	}
 }
 
-// A game can kick off between a tool reading it and writing. The adapter reads
-// game states fresh, so a pick handed to it for a started game is not written.
+// A game can kick off between a tool reading it and writing. The pick service
+// reads game states fresh, so a pick handed to it for a started game is not
+// written.
 func TestReplaceScheduledPicksNeverOverwritesAStartedGame(t *testing.T) {
 	m := newMongoClub(t)
 	m.seedGames(t, thursdayFinal())
@@ -143,23 +144,16 @@ func TestReplaceScheduledPicksNeverOverwritesAStartedGame(t *testing.T) {
 // The site re-submits every unstarted pick on each save, as web picks.
 func TestSavingTheSiteFormKeepsAnAgentPicksSource(t *testing.T) {
 	m := newMongoClub(t)
-	games := week16Games()
-	m.seedGames(t, games)
+	m.seedGames(t, week16Games())
 	var out pickWriteOut
 	callTool(t, connect(t, m.club, pt(17, 9, 0)), "set_pick",
 		map[string]any{"game_id": satDETatGB, "pick_type": "spread", "side": "DET"}, &out)
 
-	gameMap := map[int]models.Game{}
-	for _, g := range games {
-		if g.Week == 16 {
-			gameMap[g.ID] = g
-		}
-	}
 	siteSave := []*models.Pick{
 		{GameID: satDETatGB, TeamID: team("DET"), PickType: models.PickTypeSpread, Result: models.PickResultPending, Source: models.PickSourceWeb},
 		{GameID: satBUFatNE, TeamID: team("BUF"), PickType: models.PickTypeSpread, Result: models.PickResultPending, Source: models.PickSourceWeb},
 	}
-	if err := m.picks.UpdateUserPicksForScheduledGames(context.Background(), memberID, season, 16, siteSave, gameMap); err != nil {
+	if _, err := m.picks.UpdateUserPicksForScheduledGames(context.Background(), memberID, season, 16, siteSave); err != nil {
 		t.Fatalf("site save: %v", err)
 	}
 

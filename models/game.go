@@ -64,6 +64,14 @@ func (g *Game) IsInProgress() bool {
 	return g.State == GameStateInPlay
 }
 
+// PastKickoff reports whether the game has reached Kickoff: its reported state
+// is no longer scheduled. A pick on it can then be made, changed or removed
+// only through an Admin Correction. Kickoff can come after the posted start
+// time (game.Date), which plays no part in it.
+func (g *Game) PastKickoff() bool {
+	return g.State != GameStateScheduled
+}
+
 // Winner returns the winning team abbreviation or empty string if tie/not completed
 func (g *Game) Winner() string {
 	if !g.IsCompleted() {

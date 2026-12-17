@@ -12,7 +12,8 @@ import (
 // ClubData port. Reads go straight to the repositories and the game service;
 // other members' picks go through the site's visibility filter, and scores
 // come from the in-memory parlay scorer. Writes go through the pick service's
-// UpdateUserPicksForScheduledGames, as the site's pick submission does.
+// UpdateUserPicksForScheduledGames, as the site's pick submission does, and so
+// under its Kickoff lock.
 type ServiceClubData struct {
 	s ClubServices
 }
@@ -119,28 +120,17 @@ func (d *ServiceClubData) SeasonScores(_ context.Context, season int) ([]MemberS
 	return out, nil
 }
 
-// ReplaceScheduledPicks writes a club member's picks on the week's scheduled
-// games through UpdateUserPicksForScheduledGames, the site's own write path,
-// so the change reaches open dashboards through the change stream. The game
-// states are read fresh here: a pick on a game that has kicked off since the
-// tool looked is dropped, so the stored pick on that game stays as it was.
+// ReplaceScheduledPicks writes a club member's picks for one week through
+// UpdateUserPicksForScheduledGames, the site's own write path, so the change
+// reaches open dashboards through the change stream. That method holds the
+// Kickoff lock: it reads game states fresh, so a pick on a game that has
+// kicked off since the tool looked is ignored and the stored pick on that game
+// stays as it was.
 func (d *ServiceClubData) ReplaceScheduledPicks(ctx context.Context, memberID, season, week int, picks []models.Pick) error {
-	games, err := d.s.Games.GetGamesBySeason(season)
-	if err != nil {
-		return err
-	}
-	weekGames := make(map[int]models.Game)
-	for _, g := range games {
-		if g.Week == week {
-			weekGames[g.ID] = g
-		}
-	}
-	scheduled := make([]*models.Pick, 0, len(picks))
+	writes := make([]*models.Pick, len(picks))
 	for i := range picks {
-		if g, ok := weekGames[picks[i].GameID]; ok && g.State == models.GameStateScheduled {
-			p := picks[i]
-			scheduled = append(scheduled, &p)
-		}
+		writes[i] = &picks[i]
 	}
-	return d.s.Picks.UpdateUserPicksForScheduledGames(ctx, memberID, season, week, scheduled, weekGames)
+	_, err := d.s.Picks.UpdateUserPicksForScheduledGames(ctx, memberID, season, week, writes)
+	return err
 }

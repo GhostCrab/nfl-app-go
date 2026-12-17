@@ -56,7 +56,7 @@ The central collection is `weekly_picks`, and the shape drives much of the code.
 Consequences worth knowing before you touch pick code:
 
 - A `Pick` carries denormalized `UserID`/`Season`/`Week` copied down from its parent document, plus `bson:"-"` display fields (`TeamName`, `PickDescription`) that services populate at read time via `EnrichPickWithGameData`. A pick read straight from Mongo is not display-ready.
-- Pick writes rewrite the whole week document (`UpdateUserPicksForScheduledGames` upserts it once, so one change-stream event). It keeps a started game's picks only when the caller sends none for that game. Send only picks on still-scheduled games (CODING_STANDARDS, "Pick writes").
+- Pick writes rewrite the whole week document (`UpdateUserPicksForScheduledGames` upserts it once, so one change-stream event). It holds the Kickoff lock (`models.Game.PastKickoff`): picks on games past Kickoff are ignored and returned, and their stored picks stay. The admin's Admin Correction goes through `CorrectUserPicks` instead (CODING_STANDARDS, "Pick writes").
 - `TeamID` is overloaded: a real ESPN team ID means a spread pick, while **98/99 mean under/over**. `DeterminePickTypeFromLegacyTeamID` is the one place that decodes this. New code maps team abbreviations through `models.ESPNTeamID` / `models.TeamAbbreviation` ([models/team_id.go](models/team_id.go), which accepts WAS and WSH), not the older private copies in `services` and `handlers`.
 - A pick records `source` (`web` from the site, `agent` from `/mcp`). Picks stored before it existed have none, so read it through `Pick.MadeBy()`. It is stored only: `json:"-"`, never rendered or returned to other members.
 - `LegacyPick` is a separate flat shape used only by the legacy importer.

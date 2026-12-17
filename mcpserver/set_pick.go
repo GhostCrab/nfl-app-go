@@ -176,9 +176,9 @@ func (t pickTarget) matches(p models.Pick) bool {
 }
 
 // lockedReason says why a pick on the game can't be made, changed or removed,
-// or returns "" while the game is still scheduled, the site's kickoff lock.
+// or returns "" before the game's Kickoff, the lock the pick service holds.
 func (t pickTarget) lockedReason() string {
-	if t.game.State == models.GameStateScheduled {
+	if !t.game.PastKickoff() {
 		return ""
 	}
 	state := string(t.game.State)

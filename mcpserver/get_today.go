@@ -197,7 +197,7 @@ func buildGameDay(ctx context.Context, opts Options, seasonGames []models.Game, 
 	}
 	for _, g := range games {
 		day.Games = append(day.Games, toGame(g))
-		if g.State == models.GameStateScheduled {
+		if !g.PastKickoff() {
 			day.UnstartedGames++
 		}
 	}

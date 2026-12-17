@@ -19,8 +19,8 @@ func (c clubStore) seedWinningSunday(t *testing.T) {
 		return time.Date(newSeason, time.September, 12, hour, minute, 0, 0, models.GetPacificTimeLocation())
 	}
 	games := []*models.Game{
-		{ID: 701, Season: newSeason, Week: 1, Away: "DET", Home: "GB", Date: sunday(10, 0), State: models.GameStateCompleted, AwayScore: 27, HomeScore: 20},
-		{ID: 702, Season: newSeason, Week: 1, Away: "BUF", Home: "NE", Date: sunday(13, 25), State: models.GameStateCompleted, AwayScore: 31, HomeScore: 10},
+		{ID: 701, Season: newSeason, Week: 1, Away: "DET", Home: "GB", Date: sunday(10, 0), State: models.GameStateCompleted, AwayScore: 27, HomeScore: 20, Odds: pickEm()},
+		{ID: 702, Season: newSeason, Week: 1, Away: "BUF", Home: "NE", Date: sunday(13, 25), State: models.GameStateCompleted, AwayScore: 31, HomeScore: 10, Odds: pickEm()},
 	}
 	if err := c.games.BulkUpsertGames(games); err != nil {
 		t.Fatalf("seed games: %v", err)

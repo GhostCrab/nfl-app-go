@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"fmt"
+	"html"
 	"html/template"
 	"log"
 	"net/http"
@@ -200,7 +201,7 @@ func (h *PickManagementHandler) ShowPickPicker(w http.ResponseWriter, r *http.Re
 		pickState[game.ID] = gameState
 	}
 
-	// Check if picks can still be submitted (before kickoff or in admin mode)
+	// A game takes picks until Kickoff; in admin mode every game does
 	canSubmitPicks := h.canSubmitPicksArray(games)
 	if isAdminMode {
 		// In admin mode, allow editing all games
@@ -309,13 +310,6 @@ func (h *PickManagementHandler) SubmitPicks(w http.ResponseWriter, r *http.Reque
 		if game.Week == week {
 			games = append(games, game)
 		}
-	}
-
-	// Check if picks can still be submitted (bypass check in admin mode)
-	if !isAdminMode && !h.canSubmitPicksForWeek(games) {
-		log.Printf("Attempted to submit picks after deadline for week %d", week)
-		http.Error(w, "Pick submission deadline has passed", http.StatusForbidden)
-		return
 	}
 
 	// Create game lookup map
@@ -436,18 +430,26 @@ func (h *PickManagementHandler) SubmitPicks(w http.ResponseWriter, r *http.Reque
 
 	log.Printf("Processed %d picks from form submission", len(picks))
 
-	// CRITICAL FIX: Use UpdateUserPicksForScheduledGames to preserve existing picks for completed games
-	// instead of ReplaceUserPicksForWeek which deletes all picks for the week
+	// The pick service holds the Kickoff lock: picks on games past Kickoff are
+	// not saved, and their stored picks stay. Only the admin's Admin Correction
+	// bypasses it.
 	ctx := context.Background()
-	if err := h.pickService.UpdateUserPicksForScheduledGames(ctx, targetUserID, season, week, picks, gameMap); err != nil {
+	var locked []models.Game
+	if isAdminMode {
+		err = h.pickService.CorrectUserPicks(ctx, targetUserID, season, week, picks)
+	} else {
+		locked, err = h.pickService.UpdateUserPicksForScheduledGames(ctx, targetUserID, season, week, picks)
+	}
+	if err != nil {
 		log.Printf("Error updating picks for user %d: %v", targetUserID, err)
 		http.Error(w, "Error saving picks", http.StatusInternalServerError)
 		return
 	}
+	saved := savedPickCount(picks, locked)
 
-	log.Printf("Successfully saved %d picks for user %d%s", len(picks), targetUserID, func() string {
+	log.Printf("Saved %d picks for user %d, %d games past Kickoff not saved%s", saved, targetUserID, len(locked), func() string {
 		if isAdminMode {
-			return fmt.Sprintf(" (admin edit by user %d)", user.ID)
+			return fmt.Sprintf(" (admin correction by user %d)", user.ID)
 		}
 		return ""
 	}())
@@ -455,7 +457,7 @@ func (h *PickManagementHandler) SubmitPicks(w http.ResponseWriter, r *http.Reque
 	// For HTMX requests, return success message instead of redirect
 	if r.Header.Get("HX-Request") == "true" {
 		w.Header().Set("Content-Type", "text/html")
-		fmt.Fprintf(w, `<div class="success-message">✓ Successfully saved %d picks!</div>`, len(picks))
+		fmt.Fprint(w, savedPicksMessage(saved, locked))
 		return
 	}
 
@@ -464,35 +466,48 @@ func (h *PickManagementHandler) SubmitPicks(w http.ResponseWriter, r *http.Reque
 	http.Redirect(w, r, redirectURL, http.StatusSeeOther)
 }
 
-// canSubmitPicksForWeek checks if picks can still be submitted for the given games
-func (h *PickManagementHandler) canSubmitPicksForWeek(games []models.Game) bool {
-	// DEBUG allow picks any time:
-	// return true
-	now := time.Now()
-	// Allow pick submission if any game hasn't started yet
-	for _, game := range games {
-		if game.Date.After(now) {
-			return true
-		}
-	}
-	return false
-}
-
+// canSubmitPicksArray says, per game, whether the pick form takes picks on
+// it: only before the game's Kickoff, judged by its reported state.
 func (h *PickManagementHandler) canSubmitPicksArray(games []models.Game) map[int]bool {
-	// DEBUG allow picks any time:
-	// debugCanPickArr := make(map[int]bool)
-	// for _, game := range games {
-	// 	debugCanPickArr[game.ID] = true
-	// }
-	// return debugCanPickArr
-
-	now := time.Now()
-	canPickArr := make(map[int]bool)
-	// Allow pick submission if any game hasn't started yet
-	for _, game := range games {
-		canPickArr[game.ID] = game.Date.After(now)
+	canPickArr := make(map[int]bool, len(games))
+	for i := range games {
+		canPickArr[games[i].ID] = !games[i].PastKickoff()
 	}
 	return canPickArr
+}
+
+// savedPickCount counts the submitted picks that are not on a game the pick
+// service left locked.
+func savedPickCount(picks []*models.Pick, locked []models.Game) int {
+	isLocked := make(map[int]bool, len(locked))
+	for _, g := range locked {
+		isLocked[g.ID] = true
+	}
+	saved := 0
+	for _, p := range picks {
+		if !isLocked[p.GameID] {
+			saved++
+		}
+	}
+	return saved
+}
+
+// savedPicksMessage is the HTMX response to a pick submission: how many picks
+// were saved, and which games past Kickoff kept their stored picks instead.
+func savedPicksMessage(saved int, locked []models.Game) string {
+	noun := "picks"
+	if saved == 1 {
+		noun = "pick"
+	}
+	msg := fmt.Sprintf("✓ Saved %d %s.", saved, noun)
+	if len(locked) > 0 {
+		names := make([]string, len(locked))
+		for i, g := range locked {
+			names[i] = html.EscapeString(fmt.Sprintf("%s @ %s", g.Away, g.Home))
+		}
+		msg += " Not saved, already kicked off: " + strings.Join(names, ", ") + "."
+	}
+	return `<div class="success-message">` + msg + `</div>`
 }
 
 // getCurrentWeek determines which week the pick picker should open on.

@@ -243,16 +243,18 @@ func (wp *WeeklyPicks) ToUserPicks() *UserPicks {
 	}
 }
 
-// ReplacePicksForScheduledGames replaces picks for specific games. A new pick
+// ReplacePicksForScheduledGames replaces the picks on the games in
+// replaceableGameIDs with newPicks: the games before Kickoff on a member's
+// save, every game of the week on an Admin Correction. A new pick
 // identical to one it replaces (same game, same team ID) keeps the replaced
 // pick's Source, since the site re-submits unchanged picks on every save. It
 // sets that Source on the caller's newPicks elements in place.
-func (wp *WeeklyPicks) ReplacePicksForScheduledGames(newPicks []Pick, scheduledGameIDs map[int]bool) {
-	// Remove existing picks for scheduled games
+func (wp *WeeklyPicks) ReplacePicksForScheduledGames(newPicks []Pick, replaceableGameIDs map[int]bool) {
+	// Remove existing picks on replaceable games
 	var keepPicks []Pick
 	replaced := make(map[[2]int]PickSource)
 	for _, pick := range wp.Picks {
-		if !scheduledGameIDs[pick.GameID] {
+		if !replaceableGameIDs[pick.GameID] {
 			keepPicks = append(keepPicks, pick)
 		} else {
 			replaced[[2]int{pick.GameID, pick.TeamID}] = pick.Source

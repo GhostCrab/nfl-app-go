@@ -1,0 +1,18 @@
+# Ticket 10 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
+# Fields are tab-separated: label, file, old, new, packages.
+kickoff ignores the posted start time	models/game.go	return g.State != GameStateScheduled	return g.State != GameStateScheduled || g.Date.Before(time.Now())	./services ./handlers
+kickoff follows the reported state	models/game.go	return g.State != GameStateScheduled	return false	./services ./handlers ./mcpserver
+service locks games past kickoff	services/pick_service.go	if correction || !game.PastKickoff() {	if true {	./services ./handlers ./mcpserver
+service returns the locked games	services/pick_service.go	if !containsGame(locked, game.ID) {	if false && !containsGame(locked, game.ID) {	./services ./handlers
+correction reaches games past kickoff	services/pick_service.go	if correction || !game.PastKickoff() {	if !game.PastKickoff() {	./services ./handlers
+picks outside the week are ignored	services/pick_service.go	game, inWeek := gameMap[p.GameID]	game, inWeek := gameMap[p.GameID]\n\t\tinWeek = true	./services
+a change touching a final game re-scores	services/pick_service.go	if touchesFinalGame {	if touchesFinalGame && false {	./services
+removing a pick on a final game re-scores	services/pick_service.go	touchesFinalGame = true	touchesFinalGame = touchesFinalGame	./services
+adding a pick on a final game re-scores	services/pick_service.go	touchesFinalGame = touchesFinalGame || game.IsCompleted()	touchesFinalGame = touchesFinalGame || false	./services
+a correction grades started games at once	services/pick_service.go	pick.Result = s.CalculatePickResult(&pick, &game)	pick.Result = pick.Result	./services
+admin submission is an admin correction	handlers/pick_management_handler.go	if isAdminMode {\n\t\terr = h.pickService.CorrectUserPicks	if isAdminMode && false {\n\t\terr = h.pickService.CorrectUserPicks	./handlers
+pick form locks by reported state	handlers/pick_management_handler.go	canPickArr[games[i].ID] = !games[i].PastKickoff()	canPickArr[games[i].ID] = games[i].Date.After(time.Now())	./handlers
+response names games not saved	handlers/pick_management_handler.go	if len(locked) > 0 {	if len(locked) > 0 && false {	./handlers
+saved count leaves out locked picks	handlers/pick_management_handler.go	isLocked[g.ID] = true	isLocked[g.ID] = false	./handlers
+set_pick refuses games past kickoff	mcpserver/set_pick.go	if !t.game.PastKickoff() {	if true {	./mcpserver
+get_today counts games before kickoff	mcpserver/get_today.go	if !g.PastKickoff() {	if true {	./mcpserver

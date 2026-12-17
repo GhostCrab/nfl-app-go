@@ -39,6 +39,13 @@ func newClubStore(t *testing.T) clubStore {
 // newScorer wires the parlay scorer the way main does, two-phase setters
 // included, but starts nothing in the background.
 func (c clubStore) newScorer() *services.MemoryParlayScorer {
+	_, scorer := c.newPickService()
+	return scorer
+}
+
+// newPickService wires the pick service and its parlay scorer the way main
+// does, two-phase setters included, but starts nothing in the background.
+func (c clubStore) newPickService() (*services.PickService, *services.MemoryParlayScorer) {
 	pickService := services.NewPickService(c.weeklyPicks, c.games, c.members)
 	parlayService := services.NewParlayService(c.weeklyPicks, c.games)
 	pickService.SetSpecializedServices(parlayService,
@@ -47,5 +54,5 @@ func (c clubStore) newScorer() *services.MemoryParlayScorer {
 	scorer := services.NewMemoryParlayScorer(parlayService, pickService)
 	parlayService.SetMemoryScorer(scorer)
 	pickService.SetMemoryScorer(scorer)
-	return scorer
+	return pickService, scorer
 }

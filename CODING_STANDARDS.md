@@ -17,7 +17,8 @@ Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, go
 - **Club member IDs start at 0.** The seeded members are 0–6, so 0 is a real member. Represent "no member" with its own flag or -1, and validate an ID with `>= 0`.
 - **Weeks come from the schedule index** (`models.CurrentWeek`, `GetNFLWeekForDate`). Game Days are Pacific-time dates. Calendar arithmetic for weeks is a defect.
 - **Score changes go through `MemoryParlayScorer`**, so in-memory, broadcast, and stored scores stay aligned.
-- **Pick writes go through `UpdateUserPicksForScheduledGames`** (or a method built on it), so the change stream fans the write out to dashboards. It keeps a started game's stored picks only when the caller sends no pick for that game. A pick sent for a started game replaces the stored one. So callers send only picks on still-scheduled games, judged by fresh game states, as `mcpserver.ServiceClubData.ReplaceScheduledPicks` does. The site's submission doesn't yet: [ticket 10](.scratch/mcp-server/issues/10-site-submission-can-overwrite-started-picks.md).
+- **Pick writes go through `UpdateUserPicksForScheduledGames`** (or a method built on it), so the change stream fans the write out to dashboards. The pick service enforces Kickoff itself: it reads the week's game states fresh, ignores incoming picks on games past Kickoff, leaves their stored picks as they were, and returns those games. Callers don't filter. An Admin Correction goes through `CorrectUserPicks`, and only the admin branch of the site's pick submission calls it.
+- **Kickoff is judged only through `models.Game.PastKickoff`**, the game's reported state. A `game.Date` comparison means the posted start time, which only Reveal Time, Game Day grouping and Pick Alert use. A pick lock, a disabled form control or an "unstarted games" count keyed off `game.Date` is a defect.
 
 ## Visibility and access
 

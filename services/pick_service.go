@@ -63,42 +63,6 @@ func (s *PickService) GetMemoryScorer() *MemoryParlayScorer {
 	return s.memoryScorer
 }
 
-// CreatePick creates a new pick with validation
-func (s *PickService) CreatePick(ctx context.Context, userID, gameID, teamID, season, week int) (*models.Pick, error) {
-	logger := logging.WithPrefix("PickService")
-	// Validate game exists
-	game, err := s.gameRepo.FindByESPNID(ctx, gameID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to validate game: %w", err)
-	}
-	if game == nil {
-		return nil, fmt.Errorf("game %d not found", gameID)
-	}
-
-	// Validate user exists
-	user, err := s.userRepo.GetUserByID(userID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to validate user: %w", err)
-	}
-	if user == nil {
-		return nil, fmt.Errorf("user %d not found", userID)
-	}
-
-	// Create pick using the model's helper function
-	pick := models.CreatePickFromLegacyData(userID, gameID, teamID, season, week)
-
-	// TODO: Store in database using WeeklyPicks repository
-	// For now, just return the created pick without storing
-	// if err := s.weeklyPicksRepo.Create(ctx, pick); err != nil {
-	// 	return nil, fmt.Errorf("failed to create pick: %w", err)
-	// }
-
-	logger.Infof("Created pick: User %d, Game %d, Team %d, Season %d, Week %d",
-		userID, gameID, teamID, season, week)
-
-	return pick, nil
-}
-
 // GetUserPicksForWeek retrieves a user's picks for a specific week with organized structure
 func (s *PickService) GetUserPicksForWeek(ctx context.Context, userID, season, week int) (*models.UserPicks, error) {
 	logger := logging.WithPrefix("PickService")
@@ -732,155 +696,163 @@ func (s *PickService) UpdateUserParlayCategoryRecord(ctx context.Context, userID
 	return nil
 }
 
-// ReplaceUserPicksForWeek clears existing picks and creates new ones for a user/week
-func (s *PickService) ReplaceUserPicksForWeek(ctx context.Context, userID, season, week int, picks []*models.Pick) error {
-	logger := logging.WithPrefix("PickService")
-	// Create new weekly picks document
-	weeklyPicks := models.NewWeeklyPicks(userID, season, week)
-	for _, pick := range picks {
-		weeklyPicks.Picks = append(weeklyPicks.Picks, *pick)
-	}
-
-	// Upsert the weekly picks (replaces existing)
-	if err := s.weeklyPicksRepo.Upsert(ctx, weeklyPicks); err != nil {
-		return fmt.Errorf("failed to replace weekly picks: %w", err)
-	}
-
-	logger.Infof("Replaced picks for user %d, season %d, week %d: %d picks", userID, season, week, len(picks))
-	return nil
+// UpdateUserPicksForScheduledGames writes a club member's picks for one week
+// under the Kickoff lock, in one upsert, so the change stream fans it out once.
+// The member's picks on the week's games not yet past Kickoff become newPicks:
+// a game with no pick in newPicks loses its stored picks. Stored picks on games
+// past Kickoff stay as they were. It ignores incoming picks on games past
+// Kickoff and returns those games, ordered by posted start time, and ignores
+// picks on games outside the week. Game states are read fresh here, so callers
+// need not filter.
+func (s *PickService) UpdateUserPicksForScheduledGames(ctx context.Context, userID, season, week int, newPicks []*models.Pick) ([]models.Game, error) {
+	return s.writeWeekPicks(ctx, userID, season, week, newPicks, false)
 }
 
-// UpdateUserPicksForScheduledGames updates picks only for scheduled games, preserving existing picks for completed games
-// NEW: Uses WeeklyPicks model for single document update instead of multiple pick documents
-func (s *PickService) UpdateUserPicksForScheduledGames(ctx context.Context, userID, season, week int, newPicks []*models.Pick, gameMap map[int]models.Game) error {
+// CorrectUserPicks makes an Admin Correction: the member's picks on every game
+// of the week, started and completed ones included, become newPicks. Picks on
+// games under way or final get their result at once, and a change touching a
+// final game re-scores the member's week. Only the admin's pick submission
+// calls it.
+func (s *PickService) CorrectUserPicks(ctx context.Context, userID, season, week int, newPicks []*models.Pick) error {
+	_, err := s.writeWeekPicks(ctx, userID, season, week, newPicks, true)
+	return err
+}
+
+// writeWeekPicks is the shared write behind UpdateUserPicksForScheduledGames
+// and CorrectUserPicks. A correction may replace picks on every game of the
+// week; otherwise only games not yet past Kickoff are replaceable.
+func (s *PickService) writeWeekPicks(ctx context.Context, userID, season, week int, newPicks []*models.Pick, correction bool) ([]models.Game, error) {
 	logger := logging.WithPrefix("PickService")
 
-	// Get existing weekly picks document
-	existingWeeklyPicks, err := s.weeklyPicksRepo.FindByUserAndWeek(ctx, userID, season, week)
+	weekGames, err := s.gameRepo.FindByWeek(ctx, season, week)
 	if err != nil {
-		return fmt.Errorf("failed to get existing weekly picks: %w", err)
+		return nil, fmt.Errorf("failed to read games for season %d week %d: %w", season, week, err)
 	}
-
-	// If no existing picks, create new document
-	if existingWeeklyPicks == nil {
-		existingWeeklyPicks = models.NewWeeklyPicks(userID, season, week)
-	}
-
-	// Convert newPicks from []*models.Pick to []models.Pick
-	newPicksSlice := make([]models.Pick, len(newPicks))
-	for i, pick := range newPicks {
-		newPicksSlice[i] = *pick
-	}
-
-	// Separate existing picks by game state
-	var picksToKeep []models.Pick
-	scheduledGameIDs := make(map[int]bool)
-
-	for _, pick := range existingWeeklyPicks.Picks {
-		if game, exists := gameMap[pick.GameID]; exists {
-			if game.State != models.GameStateScheduled {
-				// Keep existing picks for completed/in-progress games
-				picksToKeep = append(picksToKeep, pick)
-				logger.Debugf("Preserving existing pick for completed/in-progress game %d (state: %s)", pick.GameID, game.State)
-			} else {
-				// Mark scheduled games for replacement
-				scheduledGameIDs[pick.GameID] = true
-			}
+	gameMap := make(map[int]models.Game, len(weekGames))
+	replaceable := make(map[int]bool, len(weekGames))
+	for _, game := range weekGames {
+		gameMap[game.ID] = *game
+		if correction || !game.PastKickoff() {
+			replaceable[game.ID] = true
 		}
 	}
 
-	// Mark new picks' games for update
-	for _, pick := range newPicksSlice {
-		scheduledGameIDs[pick.GameID] = true
+	weeklyPicks, err := s.weeklyPicksRepo.FindByUserAndWeek(ctx, userID, season, week)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get existing weekly picks: %w", err)
+	}
+	if weeklyPicks == nil {
+		weeklyPicks = models.NewWeeklyPicks(userID, season, week)
 	}
 
-	// CRITICAL: Calculate pick results in-memory for completed/in-progress games BEFORE database update
-	// This ensures pick results are calculated but included in the single upsert operation
-	if s.resultCalcService != nil {
-		for i := range newPicksSlice {
-			pick := &newPicksSlice[i]
-			if game, exists := gameMap[pick.GameID]; exists {
-				if game.State == models.GameStateCompleted || game.State == models.GameStateInPlay {
-					logger.Debugf("Calculating pick result in-memory for %s game %d", game.State, pick.GameID)
-					result := s.CalculatePickResult(pick, &game)
-					pick.Result = result
-					logger.Debugf("Pick result calculated: User %d, Game %d, Result: %s", pick.UserID, pick.GameID, result)
-				}
-			}
+	// A change touching a final game, by adding, changing or removing a pick
+	// on it, re-scores the member's week.
+	touchesFinalGame := false
+	for _, pick := range weeklyPicks.Picks {
+		if game, ok := gameMap[pick.GameID]; ok && replaceable[pick.GameID] && game.IsCompleted() {
+			touchesFinalGame = true
 		}
 	}
 
-	// Replace picks for scheduled games (now with calculated results)
-	existingWeeklyPicks.ReplacePicksForScheduledGames(newPicksSlice, scheduledGameIDs)
+	accepted := make([]models.Pick, 0, len(newPicks))
+	var locked []models.Game
+	for _, p := range newPicks {
+		game, inWeek := gameMap[p.GameID]
+		switch {
+		case !inWeek:
+			logger.Warnf("Ignoring pick for user %d on game %d: not a game of season %d week %d", userID, p.GameID, season, week)
+		case !replaceable[p.GameID]:
+			if !containsGame(locked, game.ID) {
+				locked = append(locked, game)
+			}
+		default:
+			pick := *p
+			if s.resultCalcService != nil && (game.IsCompleted() || game.IsInProgress()) {
+				// Only a correction reaches a started game: give its pick a
+				// result now, inside the same upsert.
+				pick.Result = s.CalculatePickResult(&pick, &game)
+			}
+			touchesFinalGame = touchesFinalGame || game.IsCompleted()
+			accepted = append(accepted, pick)
+		}
+	}
+	sort.SliceStable(locked, func(i, j int) bool { return locked[i].Date.Before(locked[j].Date) })
+
+	weeklyPicks.ReplacePicksForScheduledGames(accepted, replaceable)
 
 	// Single upsert operation - this will trigger only ONE change stream event!
-	if err := s.weeklyPicksRepo.Upsert(ctx, existingWeeklyPicks); err != nil {
-		return fmt.Errorf("failed to upsert weekly picks: %w", err)
+	if err := s.weeklyPicksRepo.Upsert(ctx, weeklyPicks); err != nil {
+		return nil, fmt.Errorf("failed to upsert weekly picks: %w", err)
 	}
 
-	logger.Infof("Updated picks for user %d, season %d, week %d: kept %d existing picks, created %d new picks",
-		userID, season, week, len(picksToKeep), len(newPicksSlice))
+	logger.Infof("Updated picks for user %d, season %d, week %d: wrote %d picks, ignored picks on %d games past Kickoff (admin correction: %t)",
+		userID, season, week, len(accepted), len(locked), correction)
 
-	// CRITICAL: Immediately trigger MemoryParlayScorer recalculation if any picks changed for completed games
-	// This ensures club scores update even when not all category games are complete
-	if s.memoryScorer != nil {
-		hasCompletedGamePicks := false
-		for _, pick := range newPicksSlice {
-			if game, exists := gameMap[pick.GameID]; exists {
-				if game.State == models.GameStateCompleted {
-					hasCompletedGamePicks = true
-					break
-				}
-			}
-		}
-
-		if hasCompletedGamePicks {
-			logger.Infof("Recalculating MemoryParlayScorer for user %d due to completed game pick changes", userID)
-
-			// Get the current score before recalculation to detect changes
-			var beforeScore *models.ParlayScore
-			if currentScore, exists := s.memoryScorer.GetUserScore(season, week, userID); exists {
-				beforeScore = currentScore
-			}
-
-			_, err := s.memoryScorer.RecalculateUserScore(ctx, season, week, userID)
-			if err != nil {
-				logger.Warnf("Failed to recalculate memory parlay score for user %d: %v", userID, err)
-			} else {
-				// Only broadcast SSE if the score actually changed
-				var afterScore *models.ParlayScore
-				if newScore, exists := s.memoryScorer.GetUserScore(season, week, userID); exists {
-					afterScore = newScore
-				}
-
-				// Compare scores to detect actual changes
-				scoreChanged := false
-				if beforeScore == nil && afterScore != nil {
-					scoreChanged = true
-				} else if beforeScore != nil && afterScore == nil {
-					scoreChanged = true
-				} else if beforeScore != nil && afterScore != nil {
-					scoreChanged = beforeScore.TotalPoints != afterScore.TotalPoints
-				}
-
-				if scoreChanged {
-					logger.Infof("Club score changed for user %d: %v → %v, broadcasting SSE update",
-						userID, getScorePoints(beforeScore), getScorePoints(afterScore))
-					if s.parlayService != nil {
-						s.parlayService.TriggerScoreBroadcast(season, week)
-					}
-				} else {
-					logger.Debugf("Club score unchanged for user %d (%v), skipping SSE broadcast",
-						userID, getScorePoints(afterScore))
-				}
-			}
-		}
+	if touchesFinalGame {
+		s.rescoreAfterFinalGameChange(ctx, userID, season, week)
 	}
 
 	// Also trigger scoring for any categories that might now be complete due to pick updates
 	s.checkAndTriggerScoring(ctx, season, week, gameMap)
 
-	return nil
+	return locked, nil
+}
+
+func containsGame(games []models.Game, id int) bool {
+	for _, g := range games {
+		if g.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// rescoreAfterFinalGameChange re-scores the member's week in the memory scorer
+// after a change to picks on a final game, and broadcasts club scores when the
+// member's points moved.
+func (s *PickService) rescoreAfterFinalGameChange(ctx context.Context, userID, season, week int) {
+	if s.memoryScorer == nil {
+		return
+	}
+	logger := logging.WithPrefix("PickService")
+	logger.Infof("Recalculating MemoryParlayScorer for user %d due to completed game pick changes", userID)
+
+	// Get the current score before recalculation to detect changes
+	var beforeScore *models.ParlayScore
+	if currentScore, exists := s.memoryScorer.GetUserScore(season, week, userID); exists {
+		beforeScore = currentScore
+	}
+
+	if _, err := s.memoryScorer.RecalculateUserScore(ctx, season, week, userID); err != nil {
+		logger.Warnf("Failed to recalculate memory parlay score for user %d: %v", userID, err)
+		return
+	}
+
+	var afterScore *models.ParlayScore
+	if newScore, exists := s.memoryScorer.GetUserScore(season, week, userID); exists {
+		afterScore = newScore
+	}
+
+	// Compare scores to detect actual changes
+	scoreChanged := false
+	if beforeScore == nil && afterScore != nil {
+		scoreChanged = true
+	} else if beforeScore != nil && afterScore == nil {
+		scoreChanged = true
+	} else if beforeScore != nil && afterScore != nil {
+		scoreChanged = beforeScore.TotalPoints != afterScore.TotalPoints
+	}
+
+	if scoreChanged {
+		logger.Infof("Club score changed for user %d: %v → %v, broadcasting SSE update",
+			userID, getScorePoints(beforeScore), getScorePoints(afterScore))
+		if s.parlayService != nil {
+			s.parlayService.TriggerScoreBroadcast(season, week)
+		}
+	} else {
+		logger.Debugf("Club score unchanged for user %d (%v), skipping SSE broadcast",
+			userID, getScorePoints(afterScore))
+	}
 }
 
 // GetAllPicksForWeek returns individual Pick objects for compatibility with existing code
