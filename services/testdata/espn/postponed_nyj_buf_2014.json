@@ -1,0 +1,64 @@
+{
+  "events": [
+    {
+      "id": "400554331",
+      "date": "2014-11-23T18:00Z",
+      "name": "New York Jets at Buffalo Bills",
+      "season": {
+        "year": 2014,
+        "type": 2
+      },
+      "week": {
+        "number": 12
+      },
+      "status": {
+        "type": {
+          "id": "6",
+          "name": "STATUS_POSTPONED",
+          "state": "post",
+          "completed": false,
+          "description": "Postponed",
+          "detail": "Postponed",
+          "shortDetail": "Postponed"
+        },
+        "period": 0,
+        "displayClock": "0:00",
+        "clock": 0.0
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2",
+                "abbreviation": "BUF",
+                "displayName": "Buffalo Bills",
+                "location": "Buffalo",
+                "name": "Bills"
+              }
+            },
+            {
+              "id": "20",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "20",
+                "abbreviation": "NYJ",
+                "displayName": "New York Jets",
+                "location": "New York",
+                "name": "Jets"
+              }
+            }
+          ],
+          "timeValid": true,
+          "status": {
+            "isTBDFlex": false
+          }
+        }
+      ]
+    }
+  ]
+}

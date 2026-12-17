@@ -1,0 +1,64 @@
+{
+  "events": [
+    {
+      "id": "401873181",
+      "date": "2027-01-10T05:00Z",
+      "name": "New York Jets at Buffalo Bills",
+      "season": {
+        "year": 2026,
+        "type": 2
+      },
+      "week": {
+        "number": 18
+      },
+      "status": {
+        "type": {
+          "id": "1",
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "description": "Scheduled",
+          "detail": "1/10 - TBD",
+          "shortDetail": "TBD"
+        },
+        "period": 0,
+        "displayClock": "0:00",
+        "clock": 0.0
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2",
+                "abbreviation": "BUF",
+                "displayName": "Buffalo Bills",
+                "location": "Buffalo",
+                "name": "Bills"
+              }
+            },
+            {
+              "id": "20",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "20",
+                "abbreviation": "NYJ",
+                "displayName": "New York Jets",
+                "location": "New York",
+                "name": "Jets"
+              }
+            }
+          ],
+          "timeValid": false,
+          "status": {
+            "isTBDFlex": true
+          }
+        }
+      ]
+    }
+  ]
+}

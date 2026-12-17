@@ -385,7 +385,9 @@ func GetESPNTeamID(abbr string) int {
 	return 0 // Unknown team
 }
 
-// convertGameState converts ESPN status to our GameState
+// convertGameState converts ESPN status to our GameState. Real ESPN events for
+// each status the app has seen (final, scheduled, TBD flex, postponed,
+// cancelled) are in services/testdata/espn/.
 func (e *ESPNService) convertGameState(status ESPNStatus) models.GameState {
 	switch strings.ToLower(status.Type.State) {
 	case "pre":

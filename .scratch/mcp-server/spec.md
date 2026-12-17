@@ -187,6 +187,7 @@ Every tool returns structured content with a declared output schema, deliberatel
 ## Testing Decisions
 
 - **What makes a good test here:** assert on what an agent or a club member observes (tool results, HTTP responses, stored picks), never on internal calls or intermediate structs. Tests should survive a refactor of the MCP package's internals.
+- The seams are defined in [CODING_STANDARDS.md](../../CODING_STANDARDS.md) under "Tests". The bullets below list what each covers for this feature.
 - **Seam 1, the MCP protocol boundary (primary).** Tests connect to the MCP server through the SDK's in-memory client transport, exactly as an agent would, with a fake club data port seeded with games, picks and a fixed "now". This covers every rule:
   - the Pick Alert (including "no alert when nothing is left to start" and "two picks on one game satisfy it")
   - the no-games day with `next_game_day`

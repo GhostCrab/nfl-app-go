@@ -100,7 +100,7 @@ Renaming an event means editing both sides. Fragments pass through `compactHTMLF
 
 **The `UseOOBSwap` flag.** Shared templates like `user-picks-block` are rendered both by normal navigation and by SSE. The template emits `hx-swap-oob="true"` only when the data dict sets `UseOOBSwap` (true from the SSE handler, false/absent from page handlers). Getting this backwards empties the picks container during week switching, because OOB markup collides with the `dashboard-content` swap target. See the comment at [templates/dashboard.html:208](templates/dashboard.html#L208).
 
-Changes also arrive from Mongo itself: `services.ChangeStreamWatcher` watches collections and routes events to `sseHandler.HandleDatabaseChange`, so a write from any process — including the background updater or a CLI script — fans out to connected browsers.
+Changes also arrive from Mongo itself: `services.ChangeStreamWatcher` watches collections and routes events to `sseHandler.HandleDatabaseChange`, so a write from any process — including the background updater or a CLI script — fans out to connected browsers. It is also where grading fires: when a game's state changes, `HandleDatabaseChange` grades its picks (`ProcessGameCompletion`) or resets them to pending.
 
 ### Background work
 

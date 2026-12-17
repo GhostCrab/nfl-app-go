@@ -1,0 +1,64 @@
+{
+  "events": [
+    {
+      "id": "400607990",
+      "date": "2014-11-25T00:00Z",
+      "name": "New York Jets at Buffalo Bills",
+      "season": {
+        "year": 2014,
+        "type": 2
+      },
+      "week": {
+        "number": 12
+      },
+      "status": {
+        "type": {
+          "id": "3",
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "description": "Final",
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "period": 4,
+        "displayClock": "0:00",
+        "clock": 0.0
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2",
+              "homeAway": "home",
+              "score": "38",
+              "team": {
+                "id": "2",
+                "abbreviation": "BUF",
+                "displayName": "Buffalo Bills",
+                "location": "Buffalo",
+                "name": "Bills"
+              }
+            },
+            {
+              "id": "20",
+              "homeAway": "away",
+              "score": "3",
+              "team": {
+                "id": "20",
+                "abbreviation": "NYJ",
+                "displayName": "New York Jets",
+                "location": "New York",
+                "name": "Jets"
+              }
+            }
+          ],
+          "timeValid": true,
+          "status": {
+            "isTBDFlex": false
+          }
+        }
+      ]
+    }
+  ]
+}

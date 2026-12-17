@@ -1,0 +1,64 @@
+{
+  "events": [
+    {
+      "id": "401437947",
+      "date": "2023-01-03T01:30Z",
+      "name": "Buffalo Bills at Cincinnati Bengals",
+      "season": {
+        "year": 2022,
+        "type": 2
+      },
+      "week": {
+        "number": 17
+      },
+      "status": {
+        "type": {
+          "id": "5",
+          "name": "STATUS_CANCELED",
+          "state": "post",
+          "completed": false,
+          "description": "Canceled",
+          "detail": "Canceled",
+          "shortDetail": "Canceled"
+        },
+        "period": 1,
+        "displayClock": "6:12",
+        "clock": 372.0
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "4",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "4",
+                "abbreviation": "CIN",
+                "displayName": "Cincinnati Bengals",
+                "location": "Cincinnati",
+                "name": "Bengals"
+              }
+            },
+            {
+              "id": "2",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2",
+                "abbreviation": "BUF",
+                "displayName": "Buffalo Bills",
+                "location": "Buffalo",
+                "name": "Bills"
+              }
+            }
+          ],
+          "timeValid": true,
+          "status": {
+            "isTBDFlex": false
+          }
+        }
+      ]
+    }
+  ]
+}

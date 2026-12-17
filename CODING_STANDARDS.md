@@ -32,6 +32,11 @@ Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, go
 ## Tests
 
 - **Tests assert observable behaviour** at the agreed seams: tool results, HTTP responses, stored documents. They avoid internal call order or private structs.
+- **The seams.** Tickets name where a test sits, and a test sits at the seam its ticket names:
+  - **Unit**: a pure function in `models` or `services` called directly, table-driven, in the style of `models/schedule_test.go`. ESPN conversion tests decode the real events in `services/testdata/espn/`.
+  - **Seam 1, the MCP protocol boundary**: the SDK's in-memory client against the MCP server, over a fake `mcpserver.ClubData` seeded with games, picks and a fixed "now".
+  - **Seam 2, the HTTP auth boundary**: `httptest` against the real router and handlers, with faked token, client and user stores.
+  - **Seam 3, the test harness**: real services and repositories over a `mongotest` database. Handler tests over real templates sit here too (`handlers/pick_lock_mongo_test.go`).
 - **Time-dependent tests fix "now" in `America/Los_Angeles`**, in the style of `models/schedule_test.go`. Use a table when cases differ only in their inputs, and a named test per scenario when the setup or assertions differ. Agent token and code expiry is the exception: the MCP SDK checks token expiry against the real clock, so the sign-in server's test clock starts at the real time and moves forward from there.
 - **Database-backed tests use the test harness** (its own prefixed throwaway database) and never contact ESPN or the ops database.
 - **Each rule a change adds is guarded by a test.** `scripts/mutate.sh` breaks the rule and reports `guarded` when a test fails. `did not build` is inconclusive; reword the mutation until it compiles. An `unguarded` rule gets a test that catches it, or goes in the ticket's Open decisions as a mutation no test can catch because it doesn't change behaviour, with the reasoning.

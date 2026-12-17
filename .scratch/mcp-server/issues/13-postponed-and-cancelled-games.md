@@ -39,11 +39,12 @@ A second gap, found while settling this: odds are fetched only until the week's 
 
 - [x] The ticket records what ESPN's scoreboard sends for a postponed and a cancelled game (state, status name, `completed`)
 - [x] The owner has decided how a pick on such a game grades, and GLOSSARY.md says so
-- [ ] ESPN `STATUS_POSTPONED` / `STATUS_CANCELED` events are stored as `postponed` / `cancelled`, never `completed`; a `STATUS_FINAL` event is still `completed` (Seam 1 on `convertGameState`, from trimmed copies of the real status objects above)
+- [ ] ESPN `STATUS_POSTPONED` / `STATUS_CANCELED` events are stored as `postponed` / `cancelled`, never `completed`; a `STATUS_FINAL` event is still `completed` (unit test on `convertGameState`, decoding the real events in [services/testdata/espn/](../../../services/testdata/espn/))
+- [ ] Every `IsCompleted()` caller is checked for postponed and cancelled games, and each one that changes is listed in the Comments
 - [ ] When a game with picks becomes postponed or cancelled, its picks are stored `void`, and a member's Daily Parlay with one void and one winning pick scores 1 (Seam 3)
 - [ ] A postponed game that later becomes `completed` grades its picks on the result (Seam 3)
 - [ ] A day whose only unsettled game is cancelled still scores (Seam 3)
-- [ ] A pick on a game whose start time moves to another Game Day is scored in that Game Day's parlay (Seam 1 on `GroupPicksByDay`)
+- [ ] A pick on a game whose start time moves to another Game Day is scored in that Game Day's parlay (unit test on `GroupPicksByDay`)
 - [ ] A pick on a game with no odds after its week's Locked Line is refused on the site and through `set_pick`; before the Locked Line it is accepted (Seam 3)
 - [ ] Void picks show "Void" on the site and `void` through MCP
 - [ ] `scripts/check.sh` and `scripts/smoke.sh` pass
