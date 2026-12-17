@@ -113,6 +113,10 @@ type MCPConfig struct {
 	// DevMemberID is the club member dev access acts as. Member IDs start at 0,
 	// so -1 means unset.
 	DevMemberID int `json:"dev_member_id"`
+	// RefreshTokenDays is how long an agent's refresh token works. Each
+	// refresh starts a new one, so an agent that refreshes within this many
+	// days stays connected.
+	RefreshTokenDays int `json:"refresh_token_days"`
 }
 
 // Load loads configuration from environment variables and .env file
@@ -193,8 +197,9 @@ func Load() (*Config, error) {
 			RetentionDays: getIntEnv("BACKUP_RETENTION_DAYS", 30),
 		},
 		MCP: MCPConfig{
-			DevAccess:   getBoolEnv("MCP_DEV_ACCESS", false),
-			DevMemberID: getIntEnv("MCP_DEV_MEMBER_ID", -1),
+			DevAccess:        getBoolEnv("MCP_DEV_ACCESS", false),
+			DevMemberID:      getIntEnv("MCP_DEV_MEMBER_ID", -1),
+			RefreshTokenDays: getIntEnv("MCP_REFRESH_TOKEN_DAYS", 90),
 		},
 	}
 
@@ -211,6 +216,10 @@ func (c *Config) Validate() error {
 	// Validate server configuration
 	if c.Server.Port == "" {
 		return fmt.Errorf("server port is required")
+	}
+
+	if c.MCP.RefreshTokenDays < 1 {
+		return fmt.Errorf("MCP_REFRESH_TOKEN_DAYS=%d: agents' refresh tokens must last at least a day", c.MCP.RefreshTokenDays)
 	}
 
 	// MCP dev access skips sign-in, so it must never be reachable from outside

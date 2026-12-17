@@ -15,16 +15,16 @@ response_type code	agentauth/authorize.go	case p.Get("response_type") != "code":
 decline denies	agentauth/authorize.go	if r.PostForm.Get("decision") != "approve" {	if false {	./mcpserver/
 consent as the member	agentauth/authorize.go	memberID:      member.ID,	memberID:      0,	./mcpserver/
 cross-site consent refused	agentauth/agentauth.go	http.NewCrossOriginProtection().Handler(siteAuth.OptionalAuth(http.HandlerFunc(s.consent)))	siteAuth.OptionalAuth(http.HandlerFunc(s.consent))	./mcpserver/
-code single use	agentauth/token.go	\tg, ok := c.codes[code]\n\tdelete(c.codes, code)	\tg, ok := c.codes[code]	./mcpserver/
+code single use	agentauth/token.go	taken.spent = true	taken.spent = g.spent	./mcpserver/
 code expiry	agentauth/token.go	case !now.Before(g.expires):	case false:	./mcpserver/
 code bound to client	agentauth/token.go	case g.clientID != client.ID:	case false:	./mcpserver/
 code bound to redirect URI	agentauth/token.go	case form.Get("redirect_uri") != "" && form.Get("redirect_uri") != g.redirectURI:	case false:	./mcpserver/
 PKCE verifier checked	agentauth/token.go	case !pkceMatches(form.Get("code_verifier"), g.codeChallenge):	case false:	./mcpserver/
 PKCE comparison	agentauth/token.go	[]byte(challenge)) == 1	[]byte(challenge)) >= 0	./mcpserver/
 token resource	agentauth/token.go	case form.Get("resource") != "" && form.Get("resource") != g.resource:	case false:	./mcpserver/
-store only the hash	agentauth/token.go	AccessTokenHash: hashToken(accessToken),	AccessTokenHash: accessToken,	./mcpserver/
-verify revoked	agentauth/token.go	conn == nil || conn.Revoked ||	conn == nil ||	./mcpserver/
-verify expiry	agentauth/token.go	|| !s.opts.Now().Before(conn.ExpiresAt)		./mcpserver/
+store only the hash	agentauth/token.go	AccessTokenHash:  hashToken(accessToken),	AccessTokenHash:  accessToken,	./mcpserver/
+verify revoked	agentauth/token.go	conn == nil || conn.Revoked || !now.Before(conn.AccessExpiresAt)	conn == nil || !now.Before(conn.AccessExpiresAt)	./mcpserver/
+verify expiry	agentauth/token.go	|| !now.Before(conn.AccessExpiresAt) ||	||	./mcpserver/
 verify audience	agentauth/token.go	|| conn.Resource != s.resource(r) {	{	./mcpserver/
 https behind proxy	agentauth/agentauth.go	s.opts.BehindProxy && r.Header	false && r.Header	./mcpserver/
 rebinding off behind proxy	mcpserver/handler.go	DisableLocalhostProtection: opts.BehindProxy	DisableLocalhostProtection: false	./mcpserver/

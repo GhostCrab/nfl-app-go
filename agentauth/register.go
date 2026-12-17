@@ -76,7 +76,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		ClientIDIssuedAt:        client.CreatedAt.Unix(),
 		ClientName:              client.Name,
 		RedirectURIs:            client.RedirectURIs,
-		GrantTypes:              []string{"authorization_code"},
+		GrantTypes:              grantTypes,
 		ResponseTypes:           []string{"code"},
 		TokenEndpointAuthMethod: "none",
 	})

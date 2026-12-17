@@ -47,9 +47,10 @@ type oauthSite struct {
 }
 
 type siteOptions struct {
-	behindProxy bool
-	devMember   *int // turns dev access on, as this member
-	store       interface {
+	behindProxy     bool
+	devMember       *int          // turns dev access on, as this member
+	refreshTokenTTL time.Duration // zero leaves the default
+	store           interface {
 		agentauth.ClientStore
 		agentauth.ConnectionStore
 	} // replaces the faked client and connection stores
@@ -71,11 +72,12 @@ func newOAuthSite(t *testing.T, club mcpserver.ClubData, opts ...siteOptions) *o
 		clients, connections = o.store, o.store
 	}
 	signIn := agentauth.New(agentauth.Options{
-		Clients:     clients,
-		Connections: connections,
-		Templates:   parseTemplates(t),
-		BehindProxy: o.behindProxy,
-		Now:         site.clock.Now,
+		Clients:         clients,
+		Connections:     connections,
+		Templates:       parseTemplates(t),
+		BehindProxy:     o.behindProxy,
+		RefreshTokenTTL: o.refreshTokenTTL,
+		Now:             site.clock.Now,
 	})
 
 	r := mux.NewRouter()
@@ -194,9 +196,22 @@ func (f *fakeClients) FindClient(_ context.Context, id string) (*agentauth.Clien
 type fakeConnections struct {
 	mu          sync.Mutex
 	connections []agentauth.Connection
+	// betweenRefreshLookupAndRotation, when set, runs once after a refresh
+	// has looked its connection up, so a test can race another request in.
+	betweenRefreshLookupAndRotation func()
+	// beforeCreate, when set, runs once before a connection is stored, so a
+	// test can race another request in.
+	beforeCreate func()
 }
 
 func (f *fakeConnections) CreateConnection(_ context.Context, c agentauth.Connection) error {
+	f.mu.Lock()
+	race := f.beforeCreate
+	f.beforeCreate = nil
+	f.mu.Unlock()
+	if race != nil {
+		race()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.connections = append(f.connections, c)
@@ -212,6 +227,54 @@ func (f *fakeConnections) FindConnectionByAccessToken(_ context.Context, hash st
 		}
 	}
 	return nil, nil
+}
+
+func (f *fakeConnections) FindConnectionByRefreshToken(_ context.Context, hash string) (*agentauth.Connection, error) {
+	f.mu.Lock()
+	var found *agentauth.Connection
+	for _, c := range f.connections {
+		if c.RefreshTokenHash == hash {
+			found = &c
+			break
+		}
+	}
+	race := f.betweenRefreshLookupAndRotation
+	f.betweenRefreshLookupAndRotation = nil
+	f.mu.Unlock()
+	if race != nil {
+		race()
+	}
+	return found, nil
+}
+
+func (f *fakeConnections) RotateTokens(_ context.Context, id, oldRefreshHash string, t agentauth.Tokens) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i, c := range f.connections {
+		if c.ID == id && c.RefreshTokenHash == oldRefreshHash && !c.Revoked {
+			f.connections[i].Tokens = t
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (f *fakeConnections) RevokeConnection(_ context.Context, id string) error {
+	f.update(func(c *agentauth.Connection) {
+		if c.ID == id {
+			c.Revoked = true
+		}
+	})
+	return nil
+}
+
+func (f *fakeConnections) MarkConnectionUsed(_ context.Context, id string, at time.Time) error {
+	f.update(func(c *agentauth.Connection) {
+		if c.ID == id {
+			c.LastUsedAt = &at
+		}
+	})
+	return nil
 }
 
 // all returns a copy of every stored connection.
@@ -959,10 +1022,11 @@ func (s *oauthSite) approvedCode(t *testing.T, who clubLogin) codeGrant {
 }
 
 type tokenBody struct {
-	AccessToken string `json:"access_token"`
-	TokenType   string `json:"token_type"`
-	ExpiresIn   int    `json:"expires_in"`
-	Error       string `json:"error"`
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+	TokenType    string `json:"token_type"`
+	ExpiresIn    int    `json:"expires_in"`
+	Error        string `json:"error"`
 }
 
 // exchange posts the code to the token endpoint; overrides replace parameters.

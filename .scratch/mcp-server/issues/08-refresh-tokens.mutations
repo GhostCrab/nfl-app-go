@@ -1,0 +1,27 @@
+# Ticket 08 rules, each shown KILLED. Run: scripts/mutate.sh -f <this file>
+# Fields are tab-separated: label, file, old, new, packages.
+issues a refresh token	agentauth/token.go	RefreshToken: refreshToken,	RefreshToken: "",	./mcpserver/
+store only the refresh hash	agentauth/token.go	RefreshTokenHash: hashToken(refreshToken),	RefreshTokenHash: refreshToken,	./mcpserver/
+refresh grant routed	agentauth/token.go	case "refresh_token":	case "refresh-token":	./mcpserver/
+refresh: expiry	agentauth/token.go	|| !now.Before(conn.RefreshExpiresAt):	:	./mcpserver/
+refresh: bound to client	agentauth/token.go	case form.Get("client_id") != conn.ClientID:	case false:	./mcpserver/
+refresh: resource	agentauth/token.go	case form.Get("resource") != "" && form.Get("resource") != conn.Resource:	case false:	./mcpserver/
+refresh: lost race or revoked refused	agentauth/token.go	if !rotated {	if !rotated && false {	./mcpserver/
+each refresh restarts the lifetime	agentauth/token.go	\trotated, err := s.opts.Connections.RotateTokens(	\ttokens.RefreshExpiresAt = conn.RefreshExpiresAt\n\trotated, err := s.opts.Connections.RotateTokens(	./mcpserver/
+configured refresh lifetime	agentauth/token.go	RefreshExpiresAt: now.Add(s.opts.RefreshTokenTTL),	RefreshExpiresAt: now.Add(DefaultRefreshTokenTTL),	./mcpserver/
+default refresh lifetime	agentauth/agentauth.go	if opts.RefreshTokenTTL <= 0 {	if false {	./mcpserver/
+code replay recognised	agentauth/token.go	case g.spent:	case false:	./mcpserver/
+replay revokes its connection	agentauth/token.go	s.revokeReplayed(r, g.connectionID)	s.revokeReplayed(r, "")	./mcpserver/
+revoke the named connection	agentauth/token.go	RevokeConnection(r.Context(), connectionID)	RevokeConnection(r.Context(), "")	./mcpserver/
+connection ID from the code	agentauth/token.go	ID:       g.connectionID,	ID:       rand.Text(),	./mcpserver/
+last used recorded	agentauth/token.go	if err := s.opts.Connections.MarkConnectionUsed(ctx, conn.ID, now); err != nil {	if err := error(nil); err != nil {	./mcpserver/
+last used at the request time	agentauth/token.go	MarkConnectionUsed(ctx, conn.ID, now)	MarkConnectionUsed(ctx, conn.ID, time.Now())	./mcpserver/
+refresh grant advertised	agentauth/agentauth.go	var grantTypes = []string{"authorization_code", "refresh_token"}	var grantTypes = []string{"authorization_code"}	./mcpserver/
+mongo: sparse refresh index	agentauth/mongo_store.go	SetUnique(true).SetSparse(true)	SetUnique(true)	./mcpserver/
+mongo: rotate only the current token	agentauth/mongo_store.go	"refresh_token_hash": oldRefreshTokenHash, 		./mcpserver/
+mongo: rotate only unrevoked	agentauth/mongo_store.go	, "revoked": false},	},	./mcpserver/
+mongo: revoke	agentauth/mongo_store.go	bson.M{"revoked": true}	bson.M{"revoked": false}	./mcpserver/
+mongo: last used	agentauth/mongo_store.go	bson.M{"last_used_at": at}	bson.M{"last_used_at": time.Time{}}	./mcpserver/
+refresh lifetime at least a day	config/config.go	if c.MCP.RefreshTokenDays < 1 {	if false {	./config/
+replay during the first exchange	agentauth/token.go	if s.codes.wasReplayed(form.Get("code")) {	if false {	./mcpserver/
+second take marks a replay	agentauth/token.go	taken.replayed = g.spent	taken.replayed = false	./mcpserver/

@@ -16,6 +16,7 @@ import (
 	"nfl-app-go/services"
 	"nfl-app-go/templates"
 	"os"
+	"time"
 
 	"github.com/gorilla/mux"
 )
@@ -233,10 +234,11 @@ func main() {
 		logging.Fatalf("Agent sign-in store: %v", err)
 	}
 	agentSignIn := agentauth.New(agentauth.Options{
-		Clients:     agentStore,
-		Connections: agentStore,
-		Templates:   templates,
-		BehindProxy: cfg.Server.BehindProxy,
+		Clients:         agentStore,
+		Connections:     agentStore,
+		Templates:       templates,
+		BehindProxy:     cfg.Server.BehindProxy,
+		RefreshTokenTTL: time.Duration(cfg.MCP.RefreshTokenDays) * 24 * time.Hour,
 	})
 
 	// MCP server for club members' agents. Built after the two-phase wiring

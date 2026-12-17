@@ -11,6 +11,7 @@ func validLocalConfig() *Config {
 		Database: DatabaseConfig{Host: "localhost", Port: "27017", Database: "nfl_app"},
 		Auth:     AuthConfig{JWTSecret: "test-secret"},
 		App:      AppConfig{CurrentSeason: 2026, IsDevelopment: true},
+		MCP:      MCPConfig{RefreshTokenDays: 90},
 	}
 }
 
@@ -54,5 +55,15 @@ func TestMCPDevAccessIsRefusedOutsideLocalDevelopment(t *testing.T) {
 				t.Errorf("Validate() = %v, want an error naming %s", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestAgentRefreshTokensMustLiveAtLeastADay(t *testing.T) {
+	for _, days := range []int{0, -5} {
+		cfg := validLocalConfig()
+		cfg.MCP.RefreshTokenDays = days
+		if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "MCP_REFRESH_TOKEN_DAYS") {
+			t.Errorf("MCP_REFRESH_TOKEN_DAYS=%d: Validate() = %v, want an error naming it", days, err)
+		}
 	}
 }

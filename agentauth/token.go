@@ -25,11 +25,18 @@ type grant struct {
 	resource      string
 	memberID      int
 	expires       time.Time
+	// connectionID names the connection the code's exchange creates, so a
+	// replay of the code can revoke it (OAuth 2.1 §4.1.3).
+	connectionID string
+	// spent is set once the code has been taken, and replayed once it has
+	// been taken again.
+	spent, replayed bool
 }
 
 // codeStore holds authorization codes in memory. A code lives for codeTTL and
-// can be taken once. A restart drops pending codes; the agent host just starts
-// its sign-in again.
+// can be taken once; a spent code is remembered until it expires, so its
+// replay is recognised. A restart drops pending codes; the agent host just
+// starts its sign-in again.
 type codeStore struct {
 	mu    sync.Mutex
 	codes map[string]grant
@@ -47,24 +54,45 @@ func (c *codeStore) issue(g grant, now time.Time) string {
 	}
 	code := rand.Text()
 	g.expires = now.Add(codeTTL)
+	g.connectionID = rand.Text()
 	c.codes[code] = g
 	return code
 }
 
-// take removes a code and returns its grant, so no code works twice.
+// take spends a code and returns its grant, so no code works twice. Taking a
+// spent code again returns its grant with spent set, and marks it replayed.
 func (c *codeStore) take(code string) (grant, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	g, ok := c.codes[code]
-	delete(c.codes, code)
+	if ok {
+		taken := g
+		taken.replayed = g.spent
+		taken.spent = true
+		c.codes[code] = taken
+	}
 	return g, ok
 }
 
+// wasReplayed reports whether a code has been taken more than once.
+func (c *codeStore) wasReplayed(code string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.codes[code].replayed
+}
+
+// Error descriptions that more than one check gives.
+const (
+	codeUnusable    = "the code is unknown or already used"
+	refreshUnusable = "the refresh token is unknown, already used, revoked or expired"
+)
+
 type tokenResponse struct {
-	AccessToken string `json:"access_token"`
-	TokenType   string `json:"token_type"`
-	ExpiresIn   int    `json:"expires_in"`
-	Scope       string `json:"scope"`
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+	TokenType    string `json:"token_type"`
+	ExpiresIn    int    `json:"expires_in"`
+	Scope        string `json:"scope"`
 }
 
 // token is the token endpoint.
@@ -82,8 +110,10 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	switch r.PostForm.Get("grant_type") {
 	case "authorization_code":
 		s.exchangeCode(w, r)
+	case "refresh_token":
+		s.refresh(w, r)
 	default:
-		writeJSON(w, http.StatusBadRequest, oauthError{"unsupported_grant_type", "only authorization_code is supported"})
+		writeJSON(w, http.StatusBadRequest, oauthError{"unsupported_grant_type", "only authorization_code and refresh_token are supported"})
 	}
 }
 
@@ -107,13 +137,19 @@ func (s *Server) exchangeCode(w http.ResponseWriter, r *http.Request) {
 	now := s.opts.Now()
 	switch {
 	case !ok:
-		writeJSON(w, http.StatusBadRequest, oauthError{"invalid_grant", "the code is unknown or already used"})
-		return
-	case g.clientID != client.ID:
-		writeJSON(w, http.StatusBadRequest, oauthError{"invalid_grant", "the code was issued to another client"})
+		writeJSON(w, http.StatusBadRequest, oauthError{"invalid_grant", codeUnusable})
 		return
 	case !now.Before(g.expires):
 		writeJSON(w, http.StatusBadRequest, oauthError{"invalid_grant", "the code has expired"})
+		return
+	case g.spent:
+		// Someone else may hold this code, so the agent its first exchange
+		// connected can't be trusted either.
+		s.revokeReplayed(r, g.connectionID)
+		writeJSON(w, http.StatusBadRequest, oauthError{"invalid_grant", codeUnusable})
+		return
+	case g.clientID != client.ID:
+		writeJSON(w, http.StatusBadRequest, oauthError{"invalid_grant", "the code was issued to another client"})
 		return
 	case form.Get("redirect_uri") != "" && form.Get("redirect_uri") != g.redirectURI:
 		writeJSON(w, http.StatusBadRequest, oauthError{"invalid_grant", "redirect_uri does not match the authorization request"})
@@ -126,44 +162,119 @@ func (s *Server) exchangeCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	accessToken := rand.Text() + rand.Text()
+	tokens, response := s.newTokens(now)
 	conn := Connection{
-		ID:              rand.Text(),
-		MemberID:        g.memberID,
-		ClientID:        client.ID,
-		AccessTokenHash: hashToken(accessToken),
-		Resource:        g.resource,
-		Scope:           Scope,
-		IssuedAt:        now,
-		ExpiresAt:       now.Add(accessTokenTTL),
+		ID:       g.connectionID,
+		MemberID: g.memberID,
+		ClientID: client.ID,
+		Tokens:   tokens,
+		Resource: g.resource,
+		Scope:    Scope,
+		IssuedAt: now,
 	}
 	if err := s.opts.Connections.CreateConnection(r.Context(), conn); err != nil {
 		log.Printf("agentauth: store connection: %v", err)
 		writeJSON(w, http.StatusInternalServerError, oauthError{"server_error", "could not store the connection"})
 		return
 	}
-	writeJSON(w, http.StatusOK, tokenResponse{
-		AccessToken: accessToken,
-		TokenType:   "Bearer",
-		ExpiresIn:   int(accessTokenTTL.Seconds()),
-		Scope:       Scope,
-	})
+	// A replay that arrived before the connection was stored had nothing to
+	// revoke, so this exchange revokes it now.
+	if s.codes.wasReplayed(form.Get("code")) {
+		s.revokeReplayed(r, conn.ID)
+		writeJSON(w, http.StatusBadRequest, oauthError{"invalid_grant", codeUnusable})
+		return
+	}
+	writeJSON(w, http.StatusOK, response)
+}
+
+// revokeReplayed revokes the connection a replayed code made.
+func (s *Server) revokeReplayed(r *http.Request, connectionID string) {
+	if err := s.opts.Connections.RevokeConnection(r.Context(), connectionID); err != nil {
+		log.Printf("agentauth: revoke connection %s after a code replay: %v", connectionID, err)
+		return
+	}
+	log.Printf("agentauth: authorization code replayed; revoked connection %s", connectionID)
+}
+
+// refresh swaps a connection's refresh token for a new token pair. The old
+// refresh token stops working, so each one works once.
+func (s *Server) refresh(w http.ResponseWriter, r *http.Request) {
+	form := r.PostForm
+	ctx := r.Context()
+	conn, err := s.opts.Connections.FindConnectionByRefreshToken(ctx, hashToken(form.Get("refresh_token")))
+	if err != nil {
+		log.Printf("agentauth: find connection by refresh token: %v", err)
+		writeJSON(w, http.StatusInternalServerError, oauthError{"server_error", ""})
+		return
+	}
+	now := s.opts.Now()
+	switch {
+	case conn == nil || !now.Before(conn.RefreshExpiresAt):
+		writeJSON(w, http.StatusBadRequest, oauthError{"invalid_grant", refreshUnusable})
+		return
+	case form.Get("client_id") != conn.ClientID:
+		writeJSON(w, http.StatusBadRequest, oauthError{"invalid_grant", "the refresh token was issued to another client"})
+		return
+	case form.Get("resource") != "" && form.Get("resource") != conn.Resource:
+		writeJSON(w, http.StatusBadRequest, oauthError{"invalid_target", "resource does not match the connection"})
+		return
+	}
+
+	tokens, response := s.newTokens(now)
+	rotated, err := s.opts.Connections.RotateTokens(ctx, conn.ID, conn.RefreshTokenHash, tokens)
+	if err != nil {
+		log.Printf("agentauth: rotate tokens: %v", err)
+		writeJSON(w, http.StatusInternalServerError, oauthError{"server_error", "could not store the new tokens"})
+		return
+	}
+	if !rotated {
+		// The connection is revoked, or another request spent this refresh
+		// token first.
+		writeJSON(w, http.StatusBadRequest, oauthError{"invalid_grant", refreshUnusable})
+		return
+	}
+	writeJSON(w, http.StatusOK, response)
+}
+
+// newTokens makes a fresh token pair: what the connection stores, and what
+// the agent host is sent.
+func (s *Server) newTokens(now time.Time) (Tokens, tokenResponse) {
+	accessToken := rand.Text() + rand.Text()
+	refreshToken := rand.Text() + rand.Text()
+	return Tokens{
+			AccessTokenHash:  hashToken(accessToken),
+			AccessExpiresAt:  now.Add(accessTokenTTL),
+			RefreshTokenHash: hashToken(refreshToken),
+			RefreshExpiresAt: now.Add(s.opts.RefreshTokenTTL),
+		}, tokenResponse{
+			AccessToken:  accessToken,
+			RefreshToken: refreshToken,
+			TokenType:    "Bearer",
+			ExpiresIn:    int(accessTokenTTL.Seconds()),
+			Scope:        Scope,
+		}
 }
 
 // VerifyAccessToken checks an access token on every /mcp request against the
 // stored connections, and names the club member it acts for. It rejects a
-// token that is unknown, revoked, expired, or bound to another resource.
+// token that is unknown, revoked, expired, or bound to another resource, and
+// records each accepted request as the connection's latest use.
 func (s *Server) VerifyAccessToken(ctx context.Context, token string, r *http.Request) (*auth.TokenInfo, error) {
 	conn, err := s.opts.Connections.FindConnectionByAccessToken(ctx, hashToken(token))
 	if err != nil {
 		return nil, err
 	}
-	if conn == nil || conn.Revoked || !s.opts.Now().Before(conn.ExpiresAt) || conn.Resource != s.resource(r) {
+	now := s.opts.Now()
+	if conn == nil || conn.Revoked || !now.Before(conn.AccessExpiresAt) || conn.Resource != s.resource(r) {
 		return nil, auth.ErrInvalidToken
+	}
+	// A failed write leaves "last used" stale; the agent still gets its answer.
+	if err := s.opts.Connections.MarkConnectionUsed(ctx, conn.ID, now); err != nil {
+		log.Printf("agentauth: mark connection %s used: %v", conn.ID, err)
 	}
 	return &auth.TokenInfo{
 		UserID:     strconv.Itoa(conn.MemberID),
-		Expiration: conn.ExpiresAt,
+		Expiration: conn.AccessExpiresAt,
 		Scopes:     strings.Fields(conn.Scope),
 	}, nil
 }

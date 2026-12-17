@@ -48,7 +48,7 @@ func (s *Server) authServerMetadata(w http.ResponseWriter, r *http.Request) {
 		RegistrationEndpoint:              issuer + "/register",
 		ScopesSupported:                   []string{Scope},
 		ResponseTypesSupported:            []string{"code"},
-		GrantTypesSupported:               []string{"authorization_code"},
+		GrantTypesSupported:               grantTypes,
 		TokenEndpointAuthMethodsSupported: []string{"none"},
 		CodeChallengeMethodsSupported:     []string{"S256"},
 		IssParameterSupported:             true,

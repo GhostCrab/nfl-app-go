@@ -5,8 +5,10 @@
 // /mcp accepts as that club member.
 //
 // Access tokens are opaque, short-lived, stored only as hashes and checked on
-// every request. They are separate from the site's auth_token cookie, so
-// connecting or dropping an agent never touches a browser session.
+// every request. A refresh token, also stored only as a hash, swaps for a new
+// pair and then stops working, so an unattended agent stays connected for as
+// long as it keeps refreshing. Neither touches the site's auth_token cookie,
+// so connecting or dropping an agent never touches a browser session.
 package agentauth
 
 import (
@@ -31,7 +33,13 @@ const (
 	accessTokenTTL = time.Hour
 	// codeTTL is how long an authorization code waits for its exchange.
 	codeTTL = 5 * time.Minute
+	// DefaultRefreshTokenTTL is how long a refresh token works when Options
+	// doesn't say. Each refresh starts a new one.
+	DefaultRefreshTokenTTL = 90 * 24 * time.Hour
 )
+
+// grantTypes are the grants the token endpoint takes.
+var grantTypes = []string{"authorization_code", "refresh_token"}
 
 // Client is an agent host that registered itself (dynamic client registration).
 type Client struct {
@@ -42,17 +50,28 @@ type Client struct {
 }
 
 // Connection is one agent a club member connected: the grant behind its
-// access token. Only the token's hash is stored.
+// tokens. Only the tokens' hashes are stored.
 type Connection struct {
-	ID              string    `bson:"_id"`
-	MemberID        int       `bson:"member_id"`
-	ClientID        string    `bson:"client_id"`
-	AccessTokenHash string    `bson:"access_token_hash"`
-	Resource        string    `bson:"resource"`
-	Scope           string    `bson:"scope"`
-	IssuedAt        time.Time `bson:"issued_at"`
-	ExpiresAt       time.Time `bson:"expires_at"`
-	Revoked         bool      `bson:"revoked"`
+	ID       string `bson:"_id"`
+	MemberID int    `bson:"member_id"`
+	ClientID string `bson:"client_id"`
+	Tokens   `bson:",inline"`
+	Resource string    `bson:"resource"`
+	Scope    string    `bson:"scope"`
+	IssuedAt time.Time `bson:"issued_at"`
+	// LastUsedAt is the connection's latest accepted /mcp request; nil until
+	// the agent first uses it.
+	LastUsedAt *time.Time `bson:"last_used_at,omitempty"`
+	Revoked    bool       `bson:"revoked"`
+}
+
+// Tokens is a connection's current token pair, as hashes. A refresh replaces
+// the whole pair.
+type Tokens struct {
+	AccessTokenHash  string    `bson:"access_token_hash"`
+	AccessExpiresAt  time.Time `bson:"expires_at"`
+	RefreshTokenHash string    `bson:"refresh_token_hash,omitempty"`
+	RefreshExpiresAt time.Time `bson:"refresh_expires_at"`
 }
 
 // ClientStore holds registered agent hosts.
@@ -68,6 +87,19 @@ type ConnectionStore interface {
 	// FindConnectionByAccessToken looks a connection up by its access token's
 	// hash. It returns nil and no error when none matches.
 	FindConnectionByAccessToken(ctx context.Context, accessTokenHash string) (*Connection, error)
+	// FindConnectionByRefreshToken looks a connection up by its current
+	// refresh token's hash. It returns nil and no error when none matches.
+	FindConnectionByRefreshToken(ctx context.Context, refreshTokenHash string) (*Connection, error)
+	// RotateTokens gives an unrevoked connection a new token pair, but only
+	// while its refresh token is still oldRefreshTokenHash, so a refresh token
+	// rotates once however many requests race with it. It reports whether it
+	// did.
+	RotateTokens(ctx context.Context, id, oldRefreshTokenHash string, t Tokens) (bool, error)
+	// RevokeConnection ends a connection: neither of its tokens works again.
+	// Revoking an unknown ID does nothing.
+	RevokeConnection(ctx context.Context, id string) error
+	// MarkConnectionUsed records when the connection's agent last used /mcp.
+	MarkConnectionUsed(ctx context.Context, id string, at time.Time) error
 }
 
 // Options configures the sign-in server.
@@ -78,7 +110,10 @@ type Options struct {
 	Templates *template.Template
 	// BehindProxy trusts X-Forwarded-Proto, so URLs say https behind the tunnel.
 	BehindProxy bool
-	Now         func() time.Time // defaults to time.Now
+	// RefreshTokenTTL is how long a refresh token works; zero means
+	// DefaultRefreshTokenTTL.
+	RefreshTokenTTL time.Duration
+	Now             func() time.Time // defaults to time.Now
 }
 
 // Server is the sign-in server. Its routes go on the site's router with
@@ -92,6 +127,9 @@ type Server struct {
 func New(opts Options) *Server {
 	if opts.Now == nil {
 		opts.Now = time.Now
+	}
+	if opts.RefreshTokenTTL <= 0 {
+		opts.RefreshTokenTTL = DefaultRefreshTokenTTL
 	}
 	return &Server{opts: opts, codes: newCodeStore()}
 }
