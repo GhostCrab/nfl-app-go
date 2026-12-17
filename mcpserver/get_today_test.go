@@ -466,7 +466,7 @@ func TestServerInstructionsExplainTheClubRules(t *testing.T) {
 func TestGetTodayDecodesPickTypeFromTheStoredTeamID(t *testing.T) {
 	club := newFakeClub(week16Games())
 	key := [2]int{memberID, 16}
-	// Older documents can lack pick_type; the team ID still says what the pick is.
+	// The team ID is the storage format; pick_type is derived from it and could drift.
 	club.picks[key] = append(club.picks[key],
 		models.Pick{GameID: thuLARatSEA, TeamID: 98, Result: models.PickResultPending},
 		models.Pick{GameID: thuLARatSEA, TeamID: 26, Result: models.PickResultPending},

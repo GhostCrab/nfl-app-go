@@ -13,6 +13,7 @@ Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, go
 - **Glossary language.** Identifiers, tool descriptions, and user-facing text use the terms in `GLOSSARY.md` (Club Member, Pick, Spread Pick, Over/Under Pick, Game Day, Daily Parlay, Locked Line, Pick Alert) and not the words it lists under _Avoid_.
 - **New logic lives in a specialized service, `models`, or the consuming package.** `PickService` grows only by delegation.
 - **Ports are defined where they are consumed**, as a narrow interface in the package that uses them, with an adapter over concrete services.
+- **Club member IDs start at 0.** The seeded members are 0–6, so 0 is a real member. Represent "no member" with its own flag or -1, and validate an ID with `>= 0`.
 - **Weeks come from the schedule index** (`models.CurrentWeek`, `GetNFLWeekForDate`). Game Days are Pacific-time dates. Calendar arithmetic for weeks is a defect.
 - **Score changes go through `MemoryParlayScorer`**, so in-memory, broadcast, and stored scores stay aligned.
 - **Pick writes go through `UpdateUserPicksForScheduledGames`** (or a method built on it), so picks on started games are preserved and the change stream fans the write out to dashboards.
@@ -25,5 +26,5 @@ Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, go
 ## Tests
 
 - **Tests assert observable behaviour** at the agreed seams: tool results, HTTP responses, stored documents. They avoid internal call order or private structs.
-- **Time-dependent tests fix "now" in `America/Los_Angeles`**, table-driven, in the style of `models/schedule_test.go`.
+- **Time-dependent tests fix "now" in `America/Los_Angeles`**, in the style of `models/schedule_test.go`. Use a table when cases differ only in their inputs, and a named test per scenario when the setup or assertions differ.
 - **Database-backed tests use the test harness** (its own prefixed throwaway database) and never contact ESPN or the ops database.

@@ -12,7 +12,7 @@ These come from the project owner and override default instincts:
 
 - **HTMX is the bible.** Follow [htmx.org/docs](https://htmx.org/docs/), the [SSE extension](https://htmx.org/extensions/sse/), and [hx-swap-oob](https://htmx.org/attributes/hx-swap-oob/). Review the SSE docs before changing real-time behavior.
 - **Minimal JavaScript.** Server-side rendering and HTMX attributes over custom JS.
-- **The owner runs the app and owns the port.** You may `go build` / `go run .` to verify it compiles and starts; the owner tests actual functionality. If you need to run it, use a different port or just check that startup logs are clean.
+- **The owner runs the app and owns the port.** To verify it starts, run `scripts/smoke.sh`: it boots the app on a spare port against the dev database (a copy of ops on port 27018; `scripts/refresh_dev_db.sh` re-copies it), checks the logs, calls `/mcp`, and stops. `.env` points a plain `go run .` at the ops database, so start every run of your own through the smoke script. The owner tests actual functionality.
 - **Search the whole codebase, unrestricted.** `grep -r "pattern" .` from the repo root, no path narrowing on the first pass.
 
 ## Commands
@@ -113,6 +113,8 @@ All started from `main` and all optional via env flags:
 ### Auth and routing
 
 JWT in an `auth_token` cookie, verified by [middleware/auth.go](middleware/auth.go). Routes are `gorilla/mux`, and the distinction matters: `OptionalAuth` wraps public pages that merely personalize when signed in (`/`, `/games`, `/events`, `/analytics`, `/odds-details`), while `RequireAuth` guards `/pick-picker`, `/submit-picks`, and the `/api` subrouter. Users are seeded on first run by `UserSeeder`.
+
+`/mcp` ([mcpserver/](mcpserver/)) serves club members' agents and authenticates separately: a bearer token rather than the cookie, with each MCP session acting as one club member (`MCP_DEV_ACCESS` stands in for sign-in locally). Design and remaining tickets: [.scratch/mcp-server/spec.md](.scratch/mcp-server/spec.md).
 
 ## Season rollover
 

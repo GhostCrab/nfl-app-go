@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The repo's one check command. Run before committing; the pre-commit hook runs it too.
 #
-#   scripts/check.sh            check .go files changed against HEAD (staged or not)
-#   scripts/check.sh --staged   check only staged .go files (what the hook uses)
+#   scripts/check.sh            check .go files changed against HEAD: staged, unstaged or untracked
+#   scripts/check.sh --staged   check only what is staged (what the hook uses)
 #
 # Enable the hook once per clone:  git config core.hooksPath .githooks
 set -euo pipefail
@@ -13,8 +13,11 @@ step() { printf '\n== %s\n' "$1"; }
 
 if [[ "${1:-}" == "--staged" ]]; then
   changed=$(git diff --cached --name-only --diff-filter=ACMR -- '*.go')
+  test_files=$(git ls-files '*_test.go')
 else
-  changed=$(git diff HEAD --name-only --diff-filter=ACMR -- '*.go')
+  # New files count too, so a package that isn't staged yet is still tested and formatted.
+  changed=$( { git diff HEAD --name-only --diff-filter=ACMR -- '*.go'; git ls-files --others --exclude-standard -- '*.go'; } | sort -u)
+  test_files=$(git ls-files --cached --others --exclude-standard -- '*_test.go')
 fi
 
 step "build (root package)"
@@ -23,7 +26,7 @@ trap 'rm -rf "$out_dir"' EXIT
 go build -o "$out_dir/nfl-app" . || fail=1
 
 step "test (every package with tests; cmd/, scripts/, interfaces/ are permanently broken and skipped)"
-test_pkgs=$(git ls-files '*_test.go' | xargs -r -n1 dirname | sort -u \
+test_pkgs=$(echo "$test_files" | xargs -r -n1 dirname | sort -u \
   | grep -v -E '^(cmd|scripts|interfaces)(/|$)' | sed 's|^|./|')
 if [[ -n "$test_pkgs" ]]; then
   # shellcheck disable=SC2086

@@ -326,7 +326,7 @@ func toPick(p models.Pick, g models.Game) Pick {
 }
 
 // pickType decodes a stored pick's type from its team ID, the storage format's
-// source of truth (older documents can lack pick_type).
+// source of truth; the stored pick_type is derived from it and could drift.
 func pickType(p models.Pick) models.PickType {
 	return models.DeterminePickTypeFromLegacyTeamID(p.TeamID)
 }
