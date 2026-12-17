@@ -110,3 +110,18 @@ What was built:
     - a `tokenHash` type so a raw token can't be stored by mistake
     - the 90-day default in `DefaultRefreshTokenTTL`, `config.go` and the README
     - the race-test hook depending on lookup-before-rotate order (the Mongo test checks the same rule through results)
+
+**Open decisions settled 2026-12-17** (grilling, owner said yes to all):
+
+1. A reused refresh token is only rejected and revokes nothing. Recorded as [ADR 0003](../../../docs/adr/0003-refresh-token-reuse-is-rejected-not-revoked.md).
+2. The 90-day window restarts on every refresh, with no absolute cap. Revoking is the cap.
+3. `MCP_REFRESH_TOKEN_DAYS` stays whole days, at least 1.
+4. Spent codes are remembered only for their five minutes, and expiry is checked before replay.
+5. A replay during the first exchange fails both requests and revokes the connection.
+6. "Last used" is written on every accepted `/mcp` request, unthrottled. Add a throttle only if Mongo load ever shows it matters.
+7. Refresh rules stay: `client_id` must match, `resource` is optional, and `scope` is ignored.
+8. Refresh tokens are always issued, and `offline_access` isn't advertised.
+9. Tickets 08 and 09 deploy together. 08 is held back from ops until 09 is resolved. The spec and ticket 09 say so.
+10. Ticket 09 builds a revoke that also matches the member. A line is added to ticket 09.
+11. The four Standards judgement calls are left as they are.
+12. GLOSSARY's Agent Connection gains one sentence: "It stays connected while its agent keeps using it, and ends when revoked."

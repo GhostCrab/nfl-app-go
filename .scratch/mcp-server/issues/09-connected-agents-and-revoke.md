@@ -8,10 +8,12 @@ See [spec.md](../spec.md): Auth ("Connected agents"), user stories 9 to 13.
 
 **Status:** ready-for-agent
 
+**Deploy:** ticket 08 (refresh tokens) is held back from ops until this ticket is resolved, and the two deploy together. Ticket 08 alone gives agents months of access with no Revoke button.
+
 - [ ] The app has no account page today. This ticket adds a minimal one behind sign-in, reachable from the existing signed-in navigation, holding only the "Connected agents" section for now
 - [ ] The account page lists only the signed-in member's agent connections: client name, connected at, last used (or "never")
 - [ ] Revoke is an HTMX request that swaps the row out. It works without a full page reload, per HTMX docs conventions
-- [ ] A member can revoke only their own connections. Another member's connection ID is rejected
+- [ ] A member can revoke only their own connections. Another member's connection ID is rejected. The store's revoke must match the member as well as the ID: ticket 08's `RevokeConnection(id)` checks no member, because it serves code replay, where there is no member to check
 - [ ] After revoke, both the access token and the refresh token for that connection are rejected immediately
 - [ ] The member's browser `auth_token` session is unaffected by revoke
 - [ ] The agent's name comes from `oauth_clients`: a connection stores only its `client_id` (ticket 07)

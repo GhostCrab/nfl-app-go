@@ -58,5 +58,5 @@ The product that runs an agent and signs it in to the club, such as claude.ai, C
 _Avoid_: Client (in domain prose), app
 
 **Agent Connection**:
-One agent a club member approved on the consent screen. It is what the club member sees in their list of connected agents, and what revoking ends. A club member can hold several, one per agent they connected.
+One agent a club member approved on the consent screen. It is what the club member sees in their list of connected agents, and what revoking ends. A club member can hold several, one per agent they connected. It stays connected while its agent keeps using it, and ends when revoked.
 _Avoid_: API key, session, integration

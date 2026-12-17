@@ -159,6 +159,12 @@ Every tool returns structured content with a declared output schema, deliberatel
   - The issuer, resource and challenge URLs come from the request's Host, with https only behind the proxy (`X-Forwarded-Proto`).
   - Only the path-specific protected-resource metadata is served.
   - The session cookie stays `SameSite=Strict`, and `/authorize` bounces through a same-site page to reach it ([ADR 0002](../../docs/adr/0002-strict-session-cookie-with-same-site-bounce-for-agent-sign-in.md)).
+- Settled in ticket 08:
+  - Refresh tokens are always issued, and `offline_access` isn't advertised. A refresh needs a matching `client_id`. `resource` is optional, and `scope` is ignored.
+  - A refresh token lasts `MCP_REFRESH_TOKEN_DAYS` (whole days, at least 1, default 90), and each refresh starts a new window. There is no absolute cap: revoking is the cap.
+  - A reused refresh token is rejected but doesn't revoke the connection ([ADR 0003](../../docs/adr/0003-refresh-token-reuse-is-rejected-not-revoked.md)). A replayed authorization code does revoke the connection it made. A spent code is remembered only for its five minutes, and expiry is checked first.
+  - "Last used" is written on every accepted `/mcp` request, unthrottled.
+  - Tickets 08 and 09 deploy together, so that agent access never outlives the hour without a Revoke button on the site.
 - "Connected agents" on an account page: server-rendered list (client name, connected at, last used) with an HTMX revoke action. No custom JavaScript.
 - Every tool resolves the acting member from the token and only that member.
 
