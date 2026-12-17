@@ -40,14 +40,14 @@ func addListGames(server *mcp.Server, opts Options) {
 			return nil, WeekGamesResult{}, err
 		}
 		// resolveWeek guarantees the week has games, so it has a lock time.
-		lockAt, _ := models.LockedLineTime(week, games)
+		lock := weekLineLock(week, games, opts.Now())
 		weekGames := gamesInWeek(games, week)
 
 		result := WeekGamesResult{
 			Season:      opts.Season,
 			Week:        week,
-			LineLocked:  models.IsLineLocked(week, games, opts.Now()),
-			LineLocksAt: pacificRFC3339(lockAt),
+			LineLocked:  lock.locked,
+			LineLocksAt: pacificRFC3339(lock.at),
 			Games:       make([]Game, 0, len(weekGames)),
 		}
 		for _, g := range weekGames {
@@ -55,17 +55,30 @@ func addListGames(server *mcp.Server, opts Options) {
 		}
 		summary := fmt.Sprintf("Week %d (%d): %s, first kickoff %s %s. %s",
 			week, opts.Season, plural(len(weekGames), "game"),
-			pacificDay(weekGames[0].Date), pacificClock(weekGames[0].Date), describeLock(result.LineLocked, lockAt))
+			pacificDay(weekGames[0].Date), pacificClock(weekGames[0].Date), lock.describe())
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: summary}},
 		}, result, nil
 	})
 }
 
-// describeLock says when a week's lines lock, for text summaries.
-func describeLock(locked bool, lockAt time.Time) string {
-	when := pacificDay(lockAt) + ", " + pacificClock(lockAt)
-	if locked {
+// lineLock is a week's Locked Line as of now.
+type lineLock struct {
+	locked bool
+	at     time.Time
+}
+
+// weekLineLock applies the Locked Line rule to a week. seasonGames must include
+// the week's games, so the week has a lock time.
+func weekLineLock(week int, seasonGames []models.Game, now time.Time) lineLock {
+	at, _ := models.LockedLineTime(week, seasonGames)
+	return lineLock{locked: models.IsLineLocked(week, seasonGames, now), at: at}
+}
+
+// describe says when a week's lines lock, for text summaries.
+func (l lineLock) describe() string {
+	when := pacificDay(l.at) + ", " + pacificClock(l.at)
+	if l.locked {
 		return "Lines locked " + when + "; every pick this week is graded against the Locked Line."
 	}
 	return "Lines lock " + when + "; until then spreads and totals can still move."

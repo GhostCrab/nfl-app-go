@@ -27,11 +27,15 @@ type GameDay struct {
 	Date           string      `json:"date" jsonschema:"the Game Day's Pacific-time date, YYYY-MM-DD"`
 	Week           int         `json:"week" jsonschema:"the NFL week the Game Day's games belong to"`
 	FirstKickoff   string      `json:"first_kickoff" jsonschema:"the earliest kickoff, RFC 3339 with the Pacific offset"`
+	LineLocked     bool        `json:"line_locked" jsonschema:"whether the Game Day's week's Locked Line has taken effect; until it does, posted spreads and totals can still move"`
+	LineLocksAt    string      `json:"line_locks_at" jsonschema:"when the Game Day's week's Locked Line takes effect, RFC 3339 with the Pacific offset. Every pick in the week is graded against it"`
 	Games          []Game      `json:"games" jsonschema:"the Game Day's games in kickoff order"`
 	MyPicks        []Pick      `json:"my_picks" jsonschema:"the club member's picks on this Game Day"`
 	UnstartedGames int         `json:"unstarted_games" jsonschema:"how many of the Game Day's games have not kicked off"`
 	DailyParlay    DailyParlay `json:"daily_parlay"`
 	PickAlert      PickAlert   `json:"pick_alert"`
+
+	lock lineLock // the week's Locked Line, for the text summary
 }
 
 // Game is one game as an agent sees it.
@@ -100,7 +104,11 @@ func addGetToday(server *mcp.Server, opts Options) {
 			"Parlay status and points; and the Pick Alert. A Pick Alert is active when the member has fewer than two " +
 			"picks today and at least one of today's games has not kicked off; a Spread Pick and an Over/Under Pick on " +
 			"one game count as two. On a day with no games, has_games is false and next_game_day describes the next " +
-			"Game Day, including the Pick Alert it would raise.",
+			"Game Day, including the Pick Alert it would raise. Each Game Day reports its week's line_locked and " +
+			"line_locks_at: every pick in the week is graded against the week's Locked Line, the spread and total " +
+			"frozen at line_locks_at (Wednesday 10 PM PT before the week's first game, or Tuesday 11:59 PM PT when the " +
+			"week opens on a Wednesday). Until then posted lines can still move, and making a pick does not lock a line. " +
+			"Today's Game Day is always past its week's lock; next_game_day's week may not be.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: boolPtr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, TodayResult, error) {
 		result, err := today(ctx, opts)
@@ -125,7 +133,7 @@ func today(ctx context.Context, opts Options) (TodayResult, error) {
 
 	result := TodayResult{Today: date}
 	if todays := byDate[date]; len(todays) > 0 {
-		day, err := buildGameDay(ctx, opts, date, todays)
+		day, err := buildGameDay(ctx, opts, games, date, todays)
 		if err != nil {
 			return TodayResult{}, err
 		}
@@ -134,7 +142,7 @@ func today(ctx context.Context, opts Options) (TodayResult, error) {
 		return result, nil
 	}
 	if next := nextDateAfter(byDate, date); next != "" {
-		day, err := buildGameDay(ctx, opts, next, byDate[next])
+		day, err := buildGameDay(ctx, opts, games, next, byDate[next])
 		if err != nil {
 			return TodayResult{}, err
 		}
@@ -171,12 +179,21 @@ func nextDateAfter(byDate map[string][]models.Game, date string) string {
 	return next
 }
 
-func buildGameDay(ctx context.Context, opts Options, date string, games []models.Game) (GameDay, error) {
+// buildGameDay describes one Game Day's games. seasonGames is the whole
+// season, because the week's Locked Line depends on its first game, which may
+// fall on an earlier Game Day.
+func buildGameDay(ctx context.Context, opts Options, seasonGames []models.Game, date string, games []models.Game) (GameDay, error) {
+	week := games[0].Week
+	// The week has at least this Game Day's games, so it has a lock time.
+	lock := weekLineLock(week, seasonGames, opts.Now())
 	day := GameDay{
 		Date:         date,
-		Week:         games[0].Week,
+		Week:         week,
 		FirstKickoff: pacificRFC3339(games[0].Date),
+		LineLocked:   lock.locked,
+		LineLocksAt:  pacificRFC3339(lock.at),
 		Games:        make([]Game, 0, len(games)),
+		lock:         lock,
 	}
 	for _, g := range games {
 		day.Games = append(day.Games, toGame(g))
@@ -405,6 +422,7 @@ func describeGameDay(d GameDay, upcoming bool) string {
 		fmt.Fprintf(&b, " %s needed, and %s not kicked off yet.",
 			plural(d.PickAlert.PicksNeeded, "more pick"), describeUnstarted(d.PickAlert.UnstartedGames))
 	}
+	b.WriteString(" " + d.lock.describe())
 	return b.String()
 }
 

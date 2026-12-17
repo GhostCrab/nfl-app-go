@@ -220,6 +220,8 @@ type gameDayOut struct {
 	Date           string    `json:"date"`
 	Week           int       `json:"week"`
 	FirstKickoff   string    `json:"first_kickoff"`
+	LineLocked     bool      `json:"line_locked"`
+	LineLocksAt    string    `json:"line_locks_at"`
 	Games          []gameOut `json:"games"`
 	MyPicks        []pickOut `json:"my_picks"`
 	UnstartedGames int       `json:"unstarted_games"`
@@ -519,6 +521,20 @@ func TestGetTodayIsReadOnlyWithAnOutputSchema(t *testing.T) {
 			t.Errorf("output schema should declare %q, got %v", field, tool.OutputSchema)
 		}
 	}
+	for _, block := range []string{"game_day", "next_game_day"} {
+		gameDay, _ := props[block].(map[string]any)
+		dayProps, _ := gameDay["properties"].(map[string]any)
+		for _, field := range []string{"line_locked", "line_locks_at"} {
+			if _, ok := dayProps[field]; !ok {
+				t.Errorf("output schema should declare %s.%s, got %v", block, field, gameDay)
+			}
+		}
+	}
+	for _, phrase := range []string{"line_locked", "line_locks_at", "Locked Line"} {
+		if !strings.Contains(tool.Description, phrase) {
+			t.Errorf("get_today's description should mention %q, got %q", phrase, tool.Description)
+		}
+	}
 }
 
 func TestServerInstructionsExplainTheClubRules(t *testing.T) {
@@ -574,5 +590,155 @@ func TestGetTodayDoesNotCountAPostponedGameAsUnstarted(t *testing.T) {
 	want := alertOut{Active: false, PicksMade: 0, PicksNeeded: 2, UnstartedGames: 0}
 	if out.GameDay.PickAlert != want {
 		t.Errorf("pick alert = %+v, want %+v", out.GameDay.PickAlert, want)
+	}
+}
+
+func TestGetTodayReportsTheLockedLineOfTodaysWeek(t *testing.T) {
+	// Week 16 opens Thursday Dec 17, so its lines locked Wednesday Dec 16 at 10 PM PT,
+	// before any of its Game Days begin.
+	session := connect(t, newFakeClub(week16Games()), pt(19, 9, 0))
+
+	out, summary := callToday(t, session)
+
+	day := out.GameDay
+	if day == nil || day.Date != "2026-12-19" {
+		t.Fatalf("want Saturday's Game Day, got %+v", out)
+	}
+	if !day.LineLocked || day.LineLocksAt != "2026-12-16T22:00:00-08:00" {
+		t.Errorf("line_locked %t line_locks_at %q, want true 2026-12-16T22:00:00-08:00", day.LineLocked, day.LineLocksAt)
+	}
+	if want := "Lines locked Wed Dec 16, 10:00 PM PT; every pick this week is graded against the Locked Line."; !strings.Contains(summary, want) {
+		t.Errorf("summary %q should say %q", summary, want)
+	}
+}
+
+func TestGetTodayReportsTheLockedLineOfTheNextGameDaysWeek(t *testing.T) {
+	// Week 16 opens Thursday Dec 17 and locks Wednesday Dec 16 at 10 PM PT.
+	// Week 17 opens Friday Dec 25 and locks Wednesday Dec 23 at 10 PM PT.
+	const (
+		openPhrase   = "Lines lock "
+		lockedPhrase = "Lines locked "
+	)
+	tests := []struct {
+		name       string
+		now        time.Time
+		wantDate   string
+		wantLocked bool
+		wantLockAt string
+		wantText   string
+	}{
+		{"Wednesday evening before the lock", pt(16, 21, 59), "2026-12-17", false, "2026-12-16T22:00:00-08:00",
+			"Lines lock Wed Dec 16, 10:00 PM PT; until then spreads and totals can still move."},
+		{"Wednesday night after the lock", pt(16, 23, 17), "2026-12-17", true, "2026-12-16T22:00:00-08:00",
+			"Lines locked Wed Dec 16, 10:00 PM PT; every pick this week is graded against the Locked Line."},
+		{"a Tuesday outlook into a week that has not locked, after the last one has", pt(22, 9, 0), "2026-12-25", false, "2026-12-23T22:00:00-08:00",
+			"Lines lock Wed Dec 23, 10:00 PM PT; until then spreads and totals can still move."},
+		{"the day before the next Game Day, its week locked", pt(24, 9, 0), "2026-12-25", true, "2026-12-23T22:00:00-08:00",
+			"Lines locked Wed Dec 23, 10:00 PM PT; every pick this week is graded against the Locked Line."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			session := connect(t, newFakeClub(week16Games()), tt.now)
+
+			out, summary := callToday(t, session)
+
+			next := out.NextGameDay
+			if out.HasGames || next == nil || next.Date != tt.wantDate {
+				t.Fatalf("want no games today and a next Game Day on %s, got %+v", tt.wantDate, out)
+			}
+			if next.LineLocked != tt.wantLocked || next.LineLocksAt != tt.wantLockAt {
+				t.Errorf("line_locked %t line_locks_at %q, want %t %q", next.LineLocked, next.LineLocksAt, tt.wantLocked, tt.wantLockAt)
+			}
+			if !strings.Contains(summary, tt.wantText) {
+				t.Errorf("summary %q should say %q", summary, tt.wantText)
+			}
+			wrong := lockedPhrase
+			if tt.wantLocked {
+				wrong = openPhrase
+			}
+			if strings.Contains(summary, wrong) {
+				t.Errorf("summary %q should not say %q", summary, wrong)
+			}
+		})
+	}
+}
+
+func TestGetTodayLocksAWednesdayOpenersLinesBeforeItsGameDayBegins(t *testing.T) {
+	// Week 18 opens Wednesday Dec 30, so its lines lock Tuesday Dec 29 at 11:59 PM PT,
+	// not Wednesday 10 PM, which would land after the game.
+	const wedNYGatWAS = 801
+	games := append(week16Games(), models.Game{
+		ID: wedNYGatWAS, Season: season, Week: 18, Away: "NYG", Home: "WAS", Date: pt(30, 17, 15),
+		State: models.GameStateScheduled, Odds: &models.Odds{Spread: -1.5, OU: 40.5},
+	})
+	const lockAt = "2026-12-29T23:59:59-08:00"
+
+	t.Run("the night before, it has not locked", func(t *testing.T) {
+		session := connect(t, newFakeClub(games), pt(29, 23, 59))
+
+		out, summary := callToday(t, session)
+
+		next := out.NextGameDay
+		if next == nil || next.Week != 18 || next.LineLocked || next.LineLocksAt != lockAt {
+			t.Fatalf("want week 18 next, open until %s, got %+v", lockAt, next)
+		}
+		if want := "Lines lock Tue Dec 29, 11:59 PM PT"; !strings.Contains(summary, want) {
+			t.Errorf("summary %q should say %q", summary, want)
+		}
+	})
+	t.Run("from the first minute of its Game Day, it has", func(t *testing.T) {
+		session := connect(t, newFakeClub(games), pt(30, 0, 0))
+
+		out, summary := callToday(t, session)
+
+		day := out.GameDay
+		if day == nil || day.Week != 18 || !day.LineLocked || day.LineLocksAt != lockAt {
+			t.Fatalf("want today's week 18 Game Day locked at %s, got %+v", lockAt, day)
+		}
+		if want := "Lines locked Tue Dec 29, 11:59 PM PT"; !strings.Contains(summary, want) {
+			t.Errorf("summary %q should say %q", summary, want)
+		}
+	})
+}
+
+func TestGetTodayTakesTheLockedLineFromTheWholeWeek(t *testing.T) {
+	// Week 18 opens Wednesday Dec 30 and plays again Saturday Jan 2. Saturday's
+	// Game Day shares the week's Tuesday lock, not the Wednesday 10 PM its own
+	// games alone would give.
+	games := append(week16Games(),
+		models.Game{ID: 801, Season: season, Week: 18, Away: "NYG", Home: "WAS", Date: pt(30, 17, 15), State: models.GameStateScheduled},
+		models.Game{ID: 802, Season: season, Week: 18, Away: "CHI", Home: "MIN", Date: time.Date(2027, time.January, 2, 13, 30, 0, 0, pacific), State: models.GameStateScheduled},
+	)
+	session := connect(t, newFakeClub(games), pt(31, 9, 0)) // Thursday: no games
+
+	out, _ := callToday(t, session)
+
+	next := out.NextGameDay
+	if next == nil || next.Date != "2027-01-02" || next.LineLocksAt != "2026-12-29T23:59:59-08:00" || !next.LineLocked {
+		t.Errorf("want Saturday Jan 2 locked since Tuesday Dec 29 11:59 PM PT, got %+v", next)
+	}
+}
+
+func TestGetTodayKeepsAMovedGameInItsAlreadyLockedWeek(t *testing.T) {
+	// A week 17 game moved to Wednesday Dec 30, after the rest of its week has
+	// played, still belongs to week 17, whose lines locked Wednesday Dec 23. On
+	// Tuesday Dec 29 the next Game Day is locked, though a Wednesday game alone
+	// would lock at Tuesday 11:59 PM.
+	games := append(week16Games(), models.Game{
+		ID: 701, Season: season, Week: 17, Away: "NYJ", Home: "MIA", Date: pt(30, 17, 15), State: models.GameStateScheduled,
+	})
+	session := connect(t, newFakeClub(games), pt(29, 9, 0))
+
+	out, summary := callToday(t, session)
+
+	next := out.NextGameDay
+	if next == nil || next.Date != "2026-12-30" || next.Week != 17 {
+		t.Fatalf("want the moved week 17 game next, got %+v", next)
+	}
+	if !next.LineLocked || next.LineLocksAt != "2026-12-23T22:00:00-08:00" {
+		t.Errorf("line_locked %t line_locks_at %q, want true 2026-12-23T22:00:00-08:00", next.LineLocked, next.LineLocksAt)
+	}
+	if want := "Lines locked Wed Dec 23, 10:00 PM PT"; !strings.Contains(summary, want) {
+		t.Errorf("summary %q should say %q", summary, want)
 	}
 }

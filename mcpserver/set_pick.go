@@ -267,19 +267,19 @@ func setPick(ctx context.Context, opts Options, in SetPickInput) (SetPickResult,
 	}
 
 	// The week has a game, so it has a lock time.
-	lockAt, _ := models.LockedLineTime(t.game.Week, t.seasonGames)
+	weekLock := weekLineLock(t.game.Week, t.seasonGames, opts.Now())
 	result := SetPickResult{
 		Season:      opts.Season,
 		Week:        t.game.Week,
-		LineLocked:  models.IsLineLocked(t.game.Week, t.seasonGames, opts.Now()),
-		LineLocksAt: pacificRFC3339(lockAt),
+		LineLocked:  weekLock.locked,
+		LineLocksAt: pacificRFC3339(weekLock.at),
 	}
 	if t.existing != nil {
 		previous := toPick(*t.existing, t.game)
 		result.Previous = &previous
 		result.Current = &previous
 	}
-	lock := describeLock(result.LineLocked, lockAt)
+	lock := weekLock.describe()
 
 	if reason := t.lockedReason(); reason != "" {
 		result.Action, result.Reason = PickRefused, reason
