@@ -25,6 +25,8 @@ func NewServer(opts Options) *mcp.Server {
 		&mcp.ServerOptions{Instructions: instructions},
 	)
 	addGetToday(server, opts)
+	addListGames(server, opts)
+	addGetMyPicks(server, opts)
 	return server
 }
 

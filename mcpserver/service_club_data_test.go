@@ -21,7 +21,7 @@ const (
 	detTeamID  = 8
 	gbTeamID   = 9
 	phiTeamID  = 21
-	larTeamID  = 26
+	larTeamID  = 14
 	overTeamID = 99
 )
 

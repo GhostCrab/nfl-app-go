@@ -176,13 +176,10 @@ func buildGameDay(ctx context.Context, opts Options, date string, games []models
 	day := GameDay{
 		Date:         date,
 		Week:         games[0].Week,
-		FirstKickoff: games[0].Date.In(models.GetPacificTimeLocation()).Format(time.RFC3339),
+		FirstKickoff: pacificRFC3339(games[0].Date),
 		Games:        make([]Game, 0, len(games)),
-		MyPicks:      []Pick{},
 	}
-	gameByID := make(map[int]models.Game, len(games))
 	for _, g := range games {
-		gameByID[g.ID] = g
 		day.Games = append(day.Games, toGame(g))
 		if g.State == models.GameStateScheduled {
 			day.UnstartedGames++
@@ -193,10 +190,7 @@ func buildGameDay(ctx context.Context, opts Options, date string, games []models
 	if err != nil {
 		return GameDay{}, err
 	}
-	for _, p := range picks {
-		day.MyPicks = append(day.MyPicks, toPick(p, gameByID[p.GameID]))
-	}
-
+	day.MyPicks = toPicks(picks, games)
 	day.DailyParlay = dailyParlay(picks)
 	day.PickAlert = pickAlert(len(picks), day.UnstartedGames)
 	return day, nil
@@ -205,10 +199,8 @@ func buildGameDay(ctx context.Context, opts Options, date string, games []models
 // memberPicksOn returns the club member's picks on the given games, in the
 // games' kickoff order, with each game's Spread Pick before its Over/Under Pick.
 func memberPicksOn(ctx context.Context, opts Options, games []models.Game) ([]models.Pick, error) {
-	order := make(map[int]int, len(games))
 	weeks := make(map[int]bool)
-	for i, g := range games {
-		order[g.ID] = i
+	for _, g := range games {
 		weeks[g.Week] = true
 	}
 	var picks []models.Pick
@@ -217,19 +209,31 @@ func memberPicksOn(ctx context.Context, opts Options, games []models.Game) ([]mo
 		if err != nil {
 			return nil, fmt.Errorf("could not load your week %d picks: %w", week, err)
 		}
-		for _, p := range weekPicks {
-			if _, onDay := order[p.GameID]; onDay {
-				picks = append(picks, p)
-			}
+		picks = append(picks, weekPicks...)
+	}
+	return picksOn(picks, games), nil
+}
+
+// picksOn returns the picks on the given games, in the games' order, with each
+// game's Spread Pick before its Over/Under Pick.
+func picksOn(picks []models.Pick, games []models.Game) []models.Pick {
+	order := make(map[int]int, len(games))
+	for i, g := range games {
+		order[g.ID] = i
+	}
+	var on []models.Pick
+	for _, p := range picks {
+		if _, ok := order[p.GameID]; ok {
+			on = append(on, p)
 		}
 	}
-	sort.SliceStable(picks, func(i, j int) bool {
-		if order[picks[i].GameID] != order[picks[j].GameID] {
-			return order[picks[i].GameID] < order[picks[j].GameID]
+	sort.SliceStable(on, func(i, j int) bool {
+		if order[on[i].GameID] != order[on[j].GameID] {
+			return order[on[i].GameID] < order[on[j].GameID]
 		}
-		return pickType(picks[i]) == models.PickTypeSpread && pickType(picks[j]) != models.PickTypeSpread
+		return pickType(on[i]) == models.PickTypeSpread && pickType(on[j]) != models.PickTypeSpread
 	})
-	return picks, nil
+	return on
 }
 
 // pickAlert applies the Pick Alert rule: fewer than two picks on the Game Day
@@ -277,14 +281,13 @@ func dailyParlay(picks []models.Pick) DailyParlay {
 }
 
 func toGame(g models.Game) Game {
-	kickoff := g.Date.In(models.GetPacificTimeLocation())
 	out := Game{
 		GameID:         g.ID,
 		Matchup:        matchup(g),
 		Away:           g.Away,
 		Home:           g.Home,
-		Kickoff:        kickoff.Format(time.RFC3339),
-		KickoffDisplay: kickoff.Format("3:04 PM") + " PT",
+		Kickoff:        pacificRFC3339(g.Date),
+		KickoffDisplay: pacificClock(g.Date),
 		State:          string(g.State),
 	}
 	if g.Odds != nil {
@@ -312,6 +315,19 @@ func spreadDisplay(g models.Game) string {
 	default:
 		return "PK"
 	}
+}
+
+// toPicks describes picks on the given games, which must include each pick's game.
+func toPicks(picks []models.Pick, games []models.Game) []Pick {
+	gameByID := make(map[int]models.Game, len(games))
+	for _, g := range games {
+		gameByID[g.ID] = g
+	}
+	out := make([]Pick, 0, len(picks))
+	for _, p := range picks {
+		out = append(out, toPick(p, gameByID[p.GameID]))
+	}
+	return out
 }
 
 func toPick(p models.Pick, g models.Game) Pick {

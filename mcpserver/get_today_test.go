@@ -2,7 +2,6 @@ package mcpserver_test
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -93,6 +92,10 @@ func (f *fakeClub) MemberPicks(_ context.Context, member, s, week int) ([]models
 func connect(t *testing.T, club mcpserver.ClubData, now time.Time) *mcp.ClientSession {
 	t.Helper()
 	ctx := context.Background()
+	if fake, ok := club.(*fakeClub); ok {
+		// main indexes the season's schedule at boot; week defaults come from it.
+		models.RegisterSchedule(season, fake.games)
+	}
 	server := mcpserver.NewServer(mcpserver.Options{
 		Club:     club,
 		Season:   season,
@@ -170,22 +173,9 @@ type alertOut struct {
 // callToday calls get_today and returns the decoded structured content and the text summary.
 func callToday(t *testing.T, session *mcp.ClientSession) (todayOut, string) {
 	t.Helper()
-	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "get_today"})
-	if err != nil {
-		t.Fatalf("call get_today: %v", err)
-	}
-	if res.IsError {
-		t.Fatalf("get_today returned a tool error: %v", textOf(res))
-	}
-	raw, err := json.Marshal(res.StructuredContent)
-	if err != nil {
-		t.Fatalf("marshal structured content: %v", err)
-	}
 	var out todayOut
-	if err := json.Unmarshal(raw, &out); err != nil {
-		t.Fatalf("decode structured content %s: %v", raw, err)
-	}
-	return out, textOf(res)
+	summary := callTool(t, session, "get_today", nil, &out)
+	return out, summary
 }
 
 func textOf(res *mcp.CallToolResult) string {
