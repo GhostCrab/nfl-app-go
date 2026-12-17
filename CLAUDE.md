@@ -12,7 +12,7 @@ These come from the project owner and override default instincts:
 
 - **HTMX is the bible.** Follow [htmx.org/docs](https://htmx.org/docs/), the [SSE extension](https://htmx.org/extensions/sse/), and [hx-swap-oob](https://htmx.org/attributes/hx-swap-oob/). Review the SSE docs before changing real-time behavior.
 - **Minimal JavaScript.** Server-side rendering and HTMX attributes over custom JS.
-- **The owner runs the app and owns the port.** To verify it starts, run `scripts/smoke.sh`: it boots the app on a spare port against the dev database (a copy of ops on port 27018; `scripts/refresh_dev_db.sh` re-copies it), checks the logs, calls `/mcp`, and stops. `.env` points a plain `go run .` at the ops database, so start every run of your own through the smoke script. The owner tests actual functionality.
+- **The owner runs the app and owns the port.** To verify it starts, run `scripts/smoke.sh`: it boots the app on a spare port against the dev database (a copy of ops on port 27018; `scripts/refresh_dev_db.sh` re-copies it), checks the logs, calls `/mcp`, and stops. `SMOKE_SERVE=1` leaves it running for a browser or agent test (`SMOKE_DEV_ACCESS=0` to require real sign-in). `.env` points a plain `go run .` at the ops database, so start every run of your own through the smoke script. The owner tests actual functionality.
 - **Search the whole codebase, unrestricted.** `grep -r "pattern" .` from the repo root, no path narrowing on the first pass.
 
 ## Commands
@@ -117,7 +117,7 @@ All started from `main` and all optional via env flags:
 
 JWT in an `auth_token` cookie, verified by [middleware/auth.go](middleware/auth.go). Routes are `gorilla/mux`, and the distinction matters: `OptionalAuth` wraps public pages that merely personalize when signed in (`/`, `/games`, `/events`, `/analytics`, `/odds-details`), while `RequireAuth` guards `/pick-picker`, `/submit-picks`, and the `/api` subrouter. Users are seeded on first run by `UserSeeder`.
 
-`/mcp` ([mcpserver/](mcpserver/)) serves club members' agents and authenticates separately: an OAuth access token rather than the cookie, with each MCP session acting as one club member. The app issues those tokens itself ([agentauth/](agentauth/)): agents sign in through the site's login page and a consent screen at `/authorize`. The cookie is `SameSite=Strict`, so `/authorize` first bounces a browser arriving from the agent's site back through itself, where the cookie is sent. `MCP_DEV_ACCESS` stands in for sign-in locally. Design and remaining tickets: [.scratch/mcp-server/spec.md](.scratch/mcp-server/spec.md).
+`/mcp` ([mcpserver/](mcpserver/)) serves club members' agents and authenticates separately: an OAuth access token rather than the cookie, with each MCP session acting as one club member. The app issues those tokens itself ([agentauth/](agentauth/)) through the site's login page and a consent screen at `/authorize`, which bounces through the site to reach the Strict cookie ([ADR 0002](docs/adr/0002-strict-session-cookie-with-same-site-bounce-for-agent-sign-in.md)). `MCP_DEV_ACCESS` stands in for sign-in locally. Design and remaining tickets: [.scratch/mcp-server/spec.md](.scratch/mcp-server/spec.md).
 
 ## Season rollover
 

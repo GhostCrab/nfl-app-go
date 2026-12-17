@@ -243,19 +243,36 @@ When deployed as a systemd service:
 | `DB_USERNAME` | `nflapp` | MongoDB username |
 | `DB_PASSWORD` | *(required)* | MongoDB password |
 | `DB_NAME` | `nfl_app` | MongoDB database name |
+| `DB_TIMEOUT` | `10s` | MongoDB connection timeout (Go duration) |
+| `DEVEL_DB_PORT` | *(unset)* | With `ENVIRONMENT=development`, overrides `DB_PORT` |
 | `SERVER_PORT` | `8080` | HTTP server port |
+| `DEVEL_SERVER_PORT` | *(unset)* | With `ENVIRONMENT=development`, overrides `SERVER_PORT` |
+| `SERVER_HOST` | `0.0.0.0` | Address the server listens on |
 | `USE_TLS` | `false` | Enable HTTPS |
+| `TLS_CERT_FILE` | `server.crt` | TLS certificate, with `USE_TLS=true` |
+| `TLS_KEY_FILE` | `server.key` | TLS key, with `USE_TLS=true` |
 | `BEHIND_PROXY` | `true` | Running behind reverse proxy. Set `false` for local runs |
 | `ENVIRONMENT` | `development` | Environment mode |
 | `JWT_SECRET` | *(required)* | JWT signing secret |
-| `CURRENT_SEASON` | `2025` | NFL season year |
+| `CURRENT_SEASON` | `2026` | NFL season year |
+| `BACKGROUND_UPDATER_ENABLED` | `true` | Poll ESPN for scores and odds |
+| `MOCK_UPDATER_ENABLED` | `false` | Fabricate game updates to test the live UI |
+| `DISPLAY_ID_TOOLTIPS` | `false` | Show game and pick IDs in tooltips |
 | `BACKUP_ENABLED` | `true` | Enable automated backups |
 | `BACKUP_DIR` | `./backups` | Backup storage directory |
 | `BACKUP_TIME` | `02:00` | Daily backup time (24h format) |
 | `BACKUP_RETENTION_DAYS` | `30` | Days to retain backups |
-| `LOG_LEVEL` | `info` | Logging level (debug/info/warn/error) |
+| `LOG_LEVEL` | `debug` | Logging level (debug/info/warn/error; production: info) |
+| `LOG_PREFIX` | `nfl-app` | Prefix on every log line |
+| `LOG_COLOR` | `true` | Coloured log output |
 | `LOG_FILE` | `false` | Enable file logging (production: true) |
 | `LOG_DIR` | `./logs` | Log file directory |
+| `SMTP_HOST` | *(unset)* | SMTP server. Without it, password-reset and pick-reminder emails are off |
+| `SMTP_PORT` | `587` | SMTP port |
+| `SMTP_USERNAME` | *(unset)* | SMTP username |
+| `SMTP_PASSWORD` | *(unset)* | SMTP password |
+| `FROM_EMAIL` | *(unset)* | Sender address for emails |
+| `FROM_NAME` | `NFL Games` | Sender name for emails |
 | `MCP_DEV_ACCESS` | `false` | Dev only: `/mcp` acts as club member `MCP_DEV_MEMBER_ID` without sign-in. Refused with `BEHIND_PROXY=true` or `USE_TLS=true` |
 | `MCP_DEV_MEMBER_ID` | *(unset)* | The club member (user ID) that MCP dev access acts as |
 

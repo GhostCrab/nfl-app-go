@@ -85,6 +85,13 @@ else
   echo "README.md and database/mongotest/mongotest.go (startHint) carry different docker commands; make them identical"; fail=1
 fi
 
+step "README's environment variable table matches config/config.go"
+if python scripts/check_env_docs.py; then
+  echo "ok"
+else
+  echo "fix the README.md row (or config/config.go) so each variable's documented default is the code's"; fail=1
+fi
+
 if [[ $fail -ne 0 ]]; then
   printf '\nCHECK FAILED\n'; exit 1
 fi

@@ -4,16 +4,23 @@
 #   scripts/smoke.sh               member 4, port 8097
 #   SMOKE_MEMBER=0 SMOKE_PORT=8098 scripts/smoke.sh
 #   SMOKE_WRITES=1 scripts/smoke.sh   also sets and restores one real pick in dev
+#   SMOKE_SERVE=1 scripts/smoke.sh    after the checks, leave the app up for a
+#                                     browser or agent test until stopped (Ctrl-C)
+#   SMOKE_DEV_ACCESS=0 ...            dev access off: /mcp needs a real sign-in,
+#                                     so the tool calls are skipped
 #
 # It always runs against the dev database (mongodb-dev on port 27018, a copy of
 # ops data; refresh it with scripts/refresh_dev_db.sh), never ops, so writes made
 # while smoking (an agent's set_pick, the user seeder) land in dev. Background
-# updater, mock updater, backups and email are off, and MCP dev access is on.
+# updater, mock updater, backups and email are off, and MCP dev access is on
+# unless SMOKE_DEV_ACCESS=0.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 port="${SMOKE_PORT:-8097}"
 member="${SMOKE_MEMBER:-4}"
+dev_access=true
+[[ "${SMOKE_DEV_ACCESS:-1}" == 0 ]] && dev_access=false
 work=$(mktemp -d)
 bin="$work/nfl-app"
 log="$work/app.log"
@@ -27,7 +34,7 @@ ENVIRONMENT=development DB_PORT=27018 DEVEL_DB_PORT=27018 SERVER_HOST=127.0.0.1 
   SERVER_PORT="$port" DEVEL_SERVER_PORT="$port" BEHIND_PROXY=false USE_TLS=false \
   BACKGROUND_UPDATER_ENABLED=false MOCK_UPDATER_ENABLED=false BACKUP_ENABLED=false \
   SMTP_HOST= LOG_FILE=false LOG_COLOR=false \
-  MCP_DEV_ACCESS=true MCP_DEV_MEMBER_ID="$member" \
+  MCP_DEV_ACCESS="$dev_access" MCP_DEV_MEMBER_ID="$member" \
   "$bin" >"$log" 2>&1 &
 pid=$!
 cleanup() { kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$work"; }
@@ -47,16 +54,23 @@ if ! grep -q "Server starting on" "$log"; then
   echo "SMOKE FAILED: server did not start"; cat "$log"; exit 1
 fi
 
-# One MCP round trip, as an agent would make it.
 url="http://localhost:$port/mcp"
 hdr=(-H "Content-Type: application/json" -H "Accept: application/json, text/event-stream")
+unanswered=""
+if [[ "$dev_access" == false ]]; then
+  # Without dev access an unauthenticated agent must be pointed at sign-in.
+  status=$(curl -s -o /dev/null -w '%{http_code}' "${hdr[@]}" -X POST "$url" \
+    -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}')
+  echo "/mcp without a token (dev access off): $status"
+  [[ "$status" == 401 ]] || unanswered+="/mcp without a token answered $status, not 401"$'\n'
+else
+# One MCP round trip, as an agent would make it.
 sid=$(curl -s -D - -o /dev/null "${hdr[@]}" -X POST "$url" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}' \
   | tr -d '\r' | sed -n 's/^[Mm]cp-[Ss]ession-[Ii]d: //p')
 curl -s -o /dev/null "${hdr[@]}" -H "Mcp-Session-Id: $sid" -X POST "$url" \
   -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
 # Each read tool once, printing its text summary.
-unanswered=""
 for tool in get_today list_games get_my_picks get_club_picks get_standings; do
   summary=$(curl -s "${hdr[@]}" -H "Mcp-Session-Id: $sid" -X POST "$url" \
     -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"'"$tool"'","arguments":{}}}' \
@@ -109,6 +123,7 @@ print(json.dumps(json.loads(lines[0] if lines else body).get("result",{})))'
     [[ "$action" == created || "$action" == changed || "$action" == unchanged ]] || unanswered+="set_pick on game $game answered $action"$'\n'
   fi
 fi
+fi # dev access
 
 # Agent sign-in: the metadata an agent host discovers, and a 401 pointing at it
 # for a token the app never issued (dev access only covers requests without one).
@@ -131,3 +146,12 @@ if [[ -n "$problems" || -n "$unanswered" ]]; then
   printf '\nSMOKE FAILED\n'; exit 1
 fi
 printf '\nSMOKE PASSED\n'
+
+if [[ "${SMOKE_SERVE:-}" == 1 ]]; then
+  # Ctrl-C runs the cleanup trap. Killing this shell from outside does not, so
+  # then end the app itself: the process running $bin.
+  echo "serving http://localhost:$port (dev database, dev access $dev_access)"
+  echo "stop: Ctrl-C here, or end the process running $bin"
+  echo "agent test: claude mcp add --transport http parlay-local $url"
+  wait "$pid"
+fi

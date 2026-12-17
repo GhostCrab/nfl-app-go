@@ -77,10 +77,28 @@ What was built:
   - registration: http only on loopback, no `javascript:`/`data:`, no fragment, absolute only
 
   A `//host` guard in `localPath` survived because `url.Parse` already reads it as a host, so it was removed.
+  The list is kept in [07-oauth-sign-in-for-mcp.mutations](07-oauth-sign-in-for-mcp.mutations). `scripts/mutate.sh -f` on it reports all 35 `KILLED` (re-run at the retro).
 - **Code review.**
   - Standards: no hard violations. Applied: one OAuth parameter list (the consent fields range over `params()`), and clearer names (`siteAuth`, `form`, `retry`/`sameSite`/`afterLogin`).
   - Spec: no blockers. Its decision points are below.
 - **README** has a "Connecting an agent" section. **CLAUDE.md** describes agent sign-in and the bounce.
+
+**Deploy notes** (added at the retro, from a read-only look at the Pi):
+
+- **New in ops Mongo.** The `oauth_clients` and `agent_connections` collections, and a unique index on `agent_connections.access_token_hash`, created at boot. If creating the index fails, the app exits rather than starting. The same `nflapp` user created it on dev.
+- **New public endpoints.**
+  - `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`, both read-only.
+  - `/register`, open to anyone, with each call adding a document. Fails open in the sense of unbounded writes; cleanup is in ticket 09.
+  - `/authorize`, which needs a signed-in member who approves.
+  - `/token`, which needs a code that member approved.
+- **`/mcp` now accepts tokens.** Before, it answered 401 to everything in ops. Now an agent a member approved can read and make that member's picks.
+  - There is no revoke page until ticket 09, but a token dies within the hour.
+  - There are no refresh tokens until ticket 08, so hosts ask the member to sign in again about hourly.
+- **`.env` and tunnel: no changes needed.**
+  - Ops runs with `BEHIND_PROXY=true`: the live `/logout` cookie has no `Secure` flag, which is what the app sets behind the proxy. The https URLs and the DNS-rebinding switch depend on it.
+  - `/etc/cloudflared/config.yml` maps `nfl-parlay.pielow.io` to `http://localhost:8080` with no `httpHostHeader` override, so the public Host reaches the app.
+  - `X-Forwarded-Proto: https` is documented by Cloudflare as the visitor's protocol, but not yet observed at the origin. Without it, sign-in URLs say `http://` and claude.ai refuses to connect. That fails closed.
+- **Rollback.** Redeploy the previous binary. The new collections are then inert.
 
 **Open decisions:**
 
