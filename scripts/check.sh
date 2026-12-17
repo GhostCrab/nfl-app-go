@@ -92,6 +92,17 @@ else
   echo "fix the README.md row (or config/config.go) so each variable's documented default is the code's"; fail=1
 fi
 
+step "every ticket's mutations still apply (no tests run; scripts/mutate.sh -f runs them)"
+mutation_files=$(git ls-files --cached --others --exclude-standard -- '.scratch/**.mutations')
+if [[ -z "$mutation_files" ]]; then
+  echo "no mutations files"
+# shellcheck disable=SC2086
+elif scripts/mutate.sh --applies $mutation_files; then
+  echo "ok"
+else
+  echo "a change moved the code these mutations match; update their old and new text, then run scripts/mutate.sh -f on that file"; fail=1
+fi
+
 if [[ $fail -ne 0 ]]; then
   printf '\nCHECK FAILED\n'; exit 1
 fi
