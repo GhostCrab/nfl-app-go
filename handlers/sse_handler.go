@@ -858,16 +858,16 @@ func (h *SSEHandler) handleGameCompletion(season, week int, gameID string) {
 	logger.Infof("Game %s state changed to %s for season %d, week %d - updating pick results", gameID, game.State, season, week)
 
 	// CRITICAL: Update pick results in database based on new game state
-	if game.IsCompleted() {
-		// Game completed - calculate pick results
-		logger.Infof("Processing game completion for game %s", gameID)
+	if game.IsSettled() {
+		// Game completed, postponed or cancelled - grade its picks (void when called off)
+		logger.Infof("Processing %s game %s", game.State, gameID)
 		if err := h.pickService.ProcessGameCompletion(ctx, game); err != nil {
-			logger.Errorf("Failed to process game completion for game %s: %v", gameID, err)
+			logger.Errorf("Failed to process %s game %s: %v", game.State, gameID, err)
 		} else {
-			logger.Infof("Successfully updated pick results for completed game %s", gameID)
+			logger.Infof("Successfully updated pick results for %s game %s", game.State, gameID)
 		}
 	} else {
-		// Game transitioned to non-completed state (in_play or scheduled) - reset pick results to pending
+		// Game transitioned to an unsettled state (in_play or scheduled) - reset pick results to pending
 		logger.Infof("Game %s transitioned to %s state - resetting pick results to pending", gameID, game.State)
 		if err := h.pickService.ResetPickResultsForGame(ctx, game); err != nil {
 			logger.Errorf("Failed to reset pick results for game %s: %v", gameID, err)

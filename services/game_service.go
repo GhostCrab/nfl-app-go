@@ -43,6 +43,7 @@ func (d *DemoGameService) GetGamesBySeason(season int) ([]models.Game, error) {
 	}
 
 	log.Printf("DemoGameService: Got %d games from ESPN for %d", len(games), season)
+	keepStoredStateWhereUnknown(games, nil) // demo mode stores nothing
 
 	// Try to enrich a limited number of games with odds to avoid hanging
 	enrichedGames := d.espnService.EnrichGamesWithOddsLimited(games, 20) // Only try first 20 games

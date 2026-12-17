@@ -388,6 +388,12 @@ func GetESPNTeamID(abbr string) int {
 // convertGameState converts ESPN status to our GameState. Real ESPN events for
 // each status the app has seen (final, scheduled, TBD flex, postponed,
 // cancelled) are in services/testdata/espn/.
+//
+// ESPN reports a postponed or cancelled game as post, not completed, with a
+// 0-0 score. A game is completed only when ESPN says post and completed. A post
+// event under any other status name, not completed, returns stateUnknown:
+// keepStoredStateWhereUnknown gives it the state already stored, so it is
+// neither graded nor voided.
 func (e *ESPNService) convertGameState(status ESPNStatus) models.GameState {
 	switch strings.ToLower(status.Type.State) {
 	case "pre":
@@ -395,9 +401,38 @@ func (e *ESPNService) convertGameState(status ESPNStatus) models.GameState {
 	case "in":
 		return models.GameStateInPlay
 	case "post":
-		return models.GameStateCompleted
+		switch {
+		case status.Type.Completed:
+			return models.GameStateCompleted
+		case status.Type.Name == "STATUS_POSTPONED":
+			return models.GameStatePostponed
+		case status.Type.Name == "STATUS_CANCELED":
+			return models.GameStateCancelled
+		default:
+			e.logger.Warnf("ESPN reports status %s, post but not completed: keeping the game's stored state", status.Type.Name)
+			return stateUnknown
+		}
 	default:
 		return models.GameStateScheduled
+	}
+}
+
+// stateUnknown marks a converted game whose ESPN status says nothing the app
+// can act on. It is never stored: keepStoredStateWhereUnknown replaces it.
+const stateUnknown models.GameState = ""
+
+// keepStoredStateWhereUnknown gives each converted game whose state is
+// unknown the state stored for it, or scheduled when none is stored yet.
+func keepStoredStateWhereUnknown(games []models.Game, stored map[int]models.Game) {
+	for i := range games {
+		if games[i].State != stateUnknown {
+			continue
+		}
+		if existing, ok := stored[games[i].ID]; ok {
+			games[i].State = existing.State
+		} else {
+			games[i].State = models.GameStateScheduled
+		}
 	}
 }
 

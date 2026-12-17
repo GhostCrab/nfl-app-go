@@ -28,6 +28,7 @@ func (dl *DataLoader) LoadGameData(season int) error {
 	}
 
 	log.Printf("DataLoader: Fetched %d games from ESPN API", len(games))
+	keepStoredStateWhereUnknown(games, nil) // main loads a season only when it can read no stored games for it
 
 	// Fetch odds for a subset of games (limit to avoid hanging)
 	gamesWithOdds := dl.espnService.EnrichGamesWithOddsLimited(games, 20)

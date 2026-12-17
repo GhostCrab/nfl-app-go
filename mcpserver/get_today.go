@@ -49,7 +49,7 @@ type Game struct {
 	HomeSpread     *float64 `json:"home_spread,omitempty" jsonschema:"the home team's point spread; negative means the home team is favored. Absent when no line is posted"`
 	Spread         string   `json:"spread,omitempty" jsonschema:"the favorite and its spread, for example KC -3.5, or PK"`
 	Total          *float64 `json:"total,omitempty" jsonschema:"the over/under total. Absent when no line is posted"`
-	State          string   `json:"state" jsonschema:"scheduled, in_play, completed or postponed. Picks lock once a game leaves scheduled"`
+	State          string   `json:"state" jsonschema:"scheduled, in_play, completed, postponed or cancelled. Picks lock once a game leaves scheduled, and picks on a postponed or cancelled game are void"`
 	Score          *Score   `json:"score,omitempty" jsonschema:"present once the game is in play or completed"`
 }
 
@@ -65,7 +65,7 @@ type Pick struct {
 	Matchup   string `json:"matchup"`
 	PickType  string `json:"pick_type" jsonschema:"spread or over_under"`
 	Side      string `json:"side" jsonschema:"the team abbreviation for a Spread Pick, or over or under"`
-	Result    string `json:"result" jsonschema:"pending, win, loss or push"`
+	Result    string `json:"result" jsonschema:"pending, win, loss, push, or void when the game was postponed or cancelled (a void pick scores like a push)"`
 	GameState string `json:"game_state" jsonschema:"the picked game's state"`
 }
 
@@ -77,12 +77,12 @@ const (
 	ParlayPending     ParlayStatus = "pending"
 	ParlayWon         ParlayStatus = "won"
 	ParlayLost        ParlayStatus = "lost"
-	ParlayPush        ParlayStatus = "push" // every pick pushed
+	ParlayPush        ParlayStatus = "push" // every pick pushed or void
 )
 
 // DailyParlay is how a Game Day's picks score.
 type DailyParlay struct {
-	Status ParlayStatus `json:"status" jsonschema:"not_eligible (fewer than two picks), pending, won, lost, or push (every pick pushed)"`
+	Status ParlayStatus `json:"status" jsonschema:"not_eligible (fewer than two picks), pending, won, lost, or push (every pick pushed or void)"`
 	Points int          `json:"points" jsonschema:"points earned: the number of winning picks once the Daily Parlay is won, otherwise 0"`
 }
 
@@ -279,7 +279,7 @@ func dailyParlay(picks []models.Pick) DailyParlay {
 		switch p.Result {
 		case models.PickResultLoss:
 			return DailyParlay{Status: ParlayLost}
-		case models.PickResultPush:
+		case models.PickResultPush, models.PickResultVoid:
 			pushes++
 		case models.PickResultWin:
 		default:

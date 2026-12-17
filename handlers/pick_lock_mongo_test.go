@@ -33,8 +33,16 @@ const (
 
 type pickSite struct {
 	handler     *handlers.PickManagementHandler
+	picks       *services.PickService
 	games       *database.MongoGameRepository
 	weeklyPicks *database.MongoWeeklyPicksRepository
+}
+
+// setClock fixes "now" for the pick form and the pick service alike.
+func (s pickSite) setClock(now time.Time) {
+	clock := func() time.Time { return now }
+	s.handler.SetClock(clock)
+	s.picks.SetClock(clock)
 }
 
 func newPickSite(t *testing.T) pickSite {
@@ -56,6 +64,14 @@ func newPickSite(t *testing.T) pickSite {
 	parlayService.SetMemoryScorer(scorer)
 	pickService.SetMemoryScorer(scorer)
 
+	handler := handlers.NewPickManagementHandler(parseTemplates(t), gameService, pickService, nil,
+		services.NewPickVisibilityService(gameService), nil)
+	return pickSite{handler: handler, picks: pickService, games: games, weeklyPicks: weeklyPicks}
+}
+
+// parseTemplates parses the site's templates the way main does.
+func parseTemplates(t *testing.T) *template.Template {
+	t.Helper()
 	templates, err := template.New("").Funcs(tmpl.GetTemplateFuncs()).ParseGlob("../templates/*.html")
 	if err != nil {
 		t.Fatalf("parse templates: %v", err)
@@ -63,9 +79,7 @@ func newPickSite(t *testing.T) pickSite {
 	if templates, err = templates.ParseGlob("../templates/partials/*.html"); err != nil {
 		t.Fatalf("parse partial templates: %v", err)
 	}
-	handler := handlers.NewPickManagementHandler(templates, gameService, pickService, nil,
-		services.NewPickVisibilityService(gameService), nil)
-	return pickSite{handler: handler, games: games, weeklyPicks: weeklyPicks}
+	return templates
 }
 
 // seedWeek stores the week's games and the member's picks.
@@ -114,12 +128,12 @@ func postedAt(day, hour int) time.Time {
 	return time.Date(2026, time.September, day, hour, 0, 0, 0, models.GetPacificTimeLocation())
 }
 
-// lockWeek is LAR @ SEA under way and BUF @ NE scheduled, both with posted
-// start times in the past: BUF @ NE is delayed.
+// lockWeek is LAR @ SEA under way and BUF @ NE scheduled with a line, both
+// with posted start times in the past: BUF @ NE is delayed.
 func lockWeek() []*models.Game {
 	return []*models.Game{
 		{ID: thuLARatSEA, Season: season, Week: week, Away: "LAR", Home: "SEA", Date: postedAt(10, 17), State: models.GameStateInPlay},
-		{ID: sunBUFatNE, Season: season, Week: week, Away: "BUF", Home: "NE", Date: postedAt(13, 10), State: models.GameStateScheduled},
+		{ID: sunBUFatNE, Season: season, Week: week, Away: "BUF", Home: "NE", Date: postedAt(13, 10), State: models.GameStateScheduled, Odds: &models.Odds{Spread: -3, OU: 44.5}},
 	}
 }
 

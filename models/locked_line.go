@@ -49,3 +49,13 @@ func IsLineLocked(week int, games []Game, now time.Time) bool {
 	lock, ok := LockedLineTime(week, games)
 	return ok && now.After(lock)
 }
+
+// IsOffTheBoard reports whether a game cannot be picked because it has no line
+// once its week's Locked Line has taken effect: a game ESPN added to the week
+// after that, such as a replay of a postponed game, never gets one. Before the
+// Locked Line, a game whose line isn't posted yet can still be picked.
+// weekGames holds the games that set the week's Locked Line, the game itself
+// included; games from other weeks are ignored.
+func IsOffTheBoard(game Game, weekGames []Game, now time.Time) bool {
+	return !game.HasOdds() && IsLineLocked(game.Week, weekGames, now)
+}

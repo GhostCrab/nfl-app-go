@@ -33,8 +33,9 @@ func addGetMyPicks(server *mcp.Server, opts Options) {
 		Description: "List the signed-in club member's picks for a week of the current season, defaulting to the " +
 			"current week, grouped by Game Day (Pacific-time date). Each pick shows its game, whether it is a Spread " +
 			"Pick or an Over/Under Pick, the side, and its result. Each Game Day shows its Daily Parlay status and " +
-			"points: a Daily Parlay needs at least two picks, any loss or pending pick zeroes it, a push counts toward " +
-			"the minimum without scoring, and a won Daily Parlay earns one point per winning pick.",
+			"points: a Daily Parlay needs at least two picks, any loss or pending pick zeroes it, a push or a void pick " +
+			"(on a game postponed or cancelled) counts toward the minimum without scoring, and a won Daily Parlay " +
+			"earns one point per winning pick.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: boolPtr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in WeekInput) (*mcp.CallToolResult, MyPicksResult, error) {
 		result, summary, err := myPicks(ctx, opts, in.Week)

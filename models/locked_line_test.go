@@ -131,3 +131,37 @@ func TestIsLineLocked(t *testing.T) {
 		}
 	}
 }
+
+// A game in a week whose Locked Line has taken effect, with no line posted, is
+// off the board: it cannot be picked. Before the Locked Line, a game whose
+// line isn't posted yet can still be picked.
+func TestIsOffTheBoard(t *testing.T) {
+	games := schedule2026(t)
+	pacific := GetPacificTimeLocation()
+	line := &Odds{Spread: -3, OU: 44.5}
+	// A week-2 replay ESPN added late, and the Wednesday opener's late game.
+	replay := Game{ID: 99, Week: 2, Season: 2026, Date: mustTime(t, "2026-09-22T00:15:00Z")}
+	opener := Game{ID: 98, Week: 1, Season: 2026, Date: mustTime(t, "2026-09-15T00:15:00Z")}
+
+	tests := []struct {
+		game Game
+		odds *Odds
+		now  time.Time
+		want bool
+		why  string
+	}{
+		{replay, nil, time.Date(2026, 9, 16, 22, 1, 0, 0, pacific), true, "no line a minute after Wednesday 10 PM"},
+		{replay, nil, time.Date(2026, 9, 16, 21, 59, 0, 0, pacific), false, "no line yet a minute before Wednesday 10 PM"},
+		{replay, line, time.Date(2026, 9, 16, 22, 1, 0, 0, pacific), false, "a line, after the Locked Line"},
+		{opener, nil, time.Date(2026, 9, 9, 8, 0, 0, 0, pacific), true, "no line on Wednesday of a Wednesday opener"},
+		{opener, nil, time.Date(2026, 9, 8, 23, 0, 0, 0, pacific), false, "no line yet the Tuesday evening before a Wednesday opener"},
+	}
+
+	for _, tc := range tests {
+		game := tc.game
+		game.Odds = tc.odds
+		if got := IsOffTheBoard(game, append(games, game), tc.now); got != tc.want {
+			t.Errorf("week %d game at %s: off the board = %v, want %v (%s)", game.Week, tc.now, got, tc.want, tc.why)
+		}
+	}
+}

@@ -461,7 +461,8 @@ a.user-info[aria-current="page"] {
     color: var(--success-color); 
 }
 
-.yellow-pick-class { 
+.yellow-pick-class,
+.void-pick-class { 
     background-color: var(--card-bg); 
     color: var(--warning-color); 
 }
@@ -1353,7 +1354,8 @@ fieldset legend {
     background: rgba(244, 67, 54, 0.1);
 }
 
-.pick-item.yellow-pick-class {
+.pick-item.yellow-pick-class,
+.pick-item.void-pick-class {
     border-left-color: var(--warning-color);
     background: rgba(255, 152, 0, 0.1);
 }

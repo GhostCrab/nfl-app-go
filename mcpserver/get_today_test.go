@@ -387,6 +387,7 @@ func TestGetTodayReportsDailyParlayStatusAndPoints(t *testing.T) {
 		win     = models.PickResultWin
 		loss    = models.PickResultLoss
 		push    = models.PickResultPush
+		void    = models.PickResultVoid
 		pending = models.PickResultPending
 	)
 	tests := []struct {
@@ -400,6 +401,9 @@ func TestGetTodayReportsDailyParlayStatusAndPoints(t *testing.T) {
 		{"any loss zeroes the day even with picks pending", [3]models.PickResult{loss, pending, pending}, "lost", 0},
 		{"a pending pick holds the day", [3]models.PickResult{win, win, pending}, "pending", 0},
 		{"every pick pushed", [3]models.PickResult{push, push, push}, "push", 0},
+		{"a void pick scores like a push", [3]models.PickResult{win, void, void}, "won", 1},
+		{"a void pick does not rescue a loss", [3]models.PickResult{void, void, loss}, "lost", 0},
+		{"every pick pushed or void", [3]models.PickResult{push, void, void}, "push", 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -590,6 +594,26 @@ func TestGetTodayDoesNotCountAPostponedGameAsUnstarted(t *testing.T) {
 	want := alertOut{Active: false, PicksMade: 0, PicksNeeded: 2, UnstartedGames: 0}
 	if out.GameDay.PickAlert != want {
 		t.Errorf("pick alert = %+v, want %+v", out.GameDay.PickAlert, want)
+	}
+}
+
+// A cancelled game reads as cancelled, and the member's picks on it as void.
+func TestGetTodayReportsACancelledGameAndItsVoidPicks(t *testing.T) {
+	games := week16Games()
+	games[2].State = models.GameStateCancelled // BUF @ NE
+	club := newFakeClub(games)
+	club.addPick(memberID, 16, satBUFatNE, team("BUF"), models.PickResultVoid)
+	session := connect(t, club, pt(19, 22, 0))
+
+	out, _ := callToday(t, session)
+
+	for _, g := range out.GameDay.Games {
+		if g.GameID == satBUFatNE && g.State != "cancelled" {
+			t.Errorf("BUF @ NE state = %q, want cancelled", g.State)
+		}
+	}
+	if len(out.GameDay.MyPicks) != 1 || out.GameDay.MyPicks[0].Result != "void" {
+		t.Errorf("my picks = %+v, want the BUF pick with result void", out.GameDay.MyPicks)
 	}
 }
 

@@ -65,7 +65,7 @@ Consequences worth knowing before you touch pick code:
 
 `models.IsModernSeason(season)` (`season >= 2025`, in [models/game.go](models/game.go)) forks the scoring model, and both paths are live because historical seasons are queryable:
 
-- **Modern (2025+): daily parlays.** Picks are grouped by the game's *Pacific-timezone date* (`GroupPicksByDay`), and each day scores independently via `CalculateDailyParlayPoints`. Rules: minimum 2 picks for the day, any loss zeroes the day, any pending pick zeroes the day, pushes neither score nor fail but do count toward the 2-pick minimum, and points equal the number of winning picks.
+- **Modern (2025+): daily parlays.** Picks are grouped by the game's *Pacific-timezone date* (`GroupPicksByDay`), and each day scores independently via `CalculateDailyParlayPoints`. Rules: minimum 2 picks for the day, any loss zeroes the day, any pending pick zeroes the day, pushes neither score nor fail but do count toward the 2-pick minimum, a void pick (its game postponed or cancelled) scores like a push, and points equal the number of winning picks.
 - **Legacy: three categories.** `ParlayCategory` splits a week into `regular` (Sat/Sun/Mon), `bonus_thursday`, and `bonus_friday` (2024+), scored by `CalculateParlayPoints` with the same win/loss/push logic. `ParlayScore` persists these as `regular_points` / `bonus_thursday_points` / `bonus_friday_points`.
 
 `MemoryParlayScorer` ([services/memory_parlay_scorer.go](services/memory_parlay_scorer.go)) keeps the current season's scores in memory so live SSE updates don't hit Mongo per broadcast; `InitializeClubScores` warms it at boot. Score mutations should go through the scorer so in-memory and broadcast state stay aligned.
@@ -100,7 +100,7 @@ Renaming an event means editing both sides. Fragments pass through `compactHTMLF
 
 **The `UseOOBSwap` flag.** Shared templates like `user-picks-block` are rendered both by normal navigation and by SSE. The template emits `hx-swap-oob="true"` only when the data dict sets `UseOOBSwap` (true from the SSE handler, false/absent from page handlers). Getting this backwards empties the picks container during week switching, because OOB markup collides with the `dashboard-content` swap target. See the comment at [templates/dashboard.html:208](templates/dashboard.html#L208).
 
-Changes also arrive from Mongo itself: `services.ChangeStreamWatcher` watches collections and routes events to `sseHandler.HandleDatabaseChange`, so a write from any process — including the background updater or a CLI script — fans out to connected browsers. It is also where grading fires: when a game's state changes, `HandleDatabaseChange` grades its picks (`ProcessGameCompletion`) or resets them to pending.
+Changes also arrive from Mongo itself: `services.ChangeStreamWatcher` watches collections and routes events to `sseHandler.HandleDatabaseChange`, so a write from any process — including the background updater or a CLI script — fans out to connected browsers. It is also where grading fires: when a game's state changes, `HandleDatabaseChange` grades its picks (`ProcessGameCompletion`, which voids them when the game is postponed or cancelled) or resets them to pending.
 
 ### Background work
 

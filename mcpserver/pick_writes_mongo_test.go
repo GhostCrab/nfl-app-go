@@ -2,9 +2,13 @@ package mcpserver_test
 
 import (
 	"context"
+	"strings"
 	"testing"
+	"time"
 
 	"nfl-app-go/models"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Seam 3 tests for the write path: set_pick and remove_pick over the real
@@ -163,5 +167,56 @@ func TestSavingTheSiteFormKeepsAnAgentPicksSource(t *testing.T) {
 	}
 	if p := mine[pickKey(satBUFatNE, models.PickTypeSpread)]; p.MadeBy() != models.PickSourceWeb {
 		t.Errorf("BUF pick made on the site reads as %q; want web", p.MadeBy())
+	}
+}
+
+// satNYJatMIA is a week-16 game ESPN added with no line. Week 16 opens Thursday
+// Dec 17, so its Locked Line took effect Wednesday Dec 16 at 10 PM PT.
+const satNYJatMIA = 504
+
+func week16WithAGameOffTheBoard() []models.Game {
+	return append(week16Games(), models.Game{ID: satNYJatMIA, Season: season, Week: 16, Away: "NYJ", Home: "MIA", Date: pt(19, 10, 0), State: models.GameStateScheduled})
+}
+
+// connectAt connects with "now" fixed for the tools and the pick service alike.
+func (m mongoClub) connectAt(t *testing.T, now time.Time) *mcp.ClientSession {
+	t.Helper()
+	m.picks.SetClock(func() time.Time { return now })
+	return connect(t, m.club, now)
+}
+
+func TestPickToolsRefuseAGameWithNoLineAfterTheLockedLine(t *testing.T) {
+	m := newMongoClub(t)
+	m.seedGames(t, week16WithAGameOffTheBoard())
+	session := m.connectAt(t, pt(17, 9, 0))
+
+	var set, removed pickWriteOut
+	callTool(t, session, "set_pick", map[string]any{"game_id": satNYJatMIA, "pick_type": "spread", "side": "MIA"}, &set)
+	callTool(t, session, "remove_pick", map[string]any{"game_id": satNYJatMIA, "pick_type": "spread"}, &removed)
+
+	if set.Action != "refused" || !strings.Contains(set.Reason, "no line") {
+		t.Errorf("set_pick action %q, reason %q; want refused for having no line", set.Action, set.Reason)
+	}
+	if removed.Action != "refused" || !strings.Contains(removed.Reason, "no line") {
+		t.Errorf("remove_pick action %q, reason %q; want refused for having no line", removed.Action, removed.Reason)
+	}
+	if mine := m.storedWeek(t, memberID, 16); len(mine) != 0 {
+		t.Errorf("member's week 16 picks = %+v; want none", mine)
+	}
+}
+
+func TestSetPickAcceptsAGameWithNoLineYetBeforeTheLockedLine(t *testing.T) {
+	m := newMongoClub(t)
+	m.seedGames(t, week16WithAGameOffTheBoard())
+	session := m.connectAt(t, pt(16, 9, 0))
+
+	var set pickWriteOut
+	callTool(t, session, "set_pick", map[string]any{"game_id": satNYJatMIA, "pick_type": "spread", "side": "MIA"}, &set)
+
+	if set.Action != "created" {
+		t.Errorf("set_pick action %q, reason %q; want created before the Locked Line", set.Action, set.Reason)
+	}
+	if p := m.storedWeek(t, memberID, 16)[pickKey(satNYJatMIA, models.PickTypeSpread)]; p.TeamID != team("MIA") {
+		t.Errorf("stored pick on NYJ @ MIA = %+v; want the MIA pick", p)
 	}
 }

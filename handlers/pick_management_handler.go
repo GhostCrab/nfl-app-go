@@ -25,6 +25,8 @@ type PickManagementHandler struct {
 	authService       *services.AuthService
 	visibilityService *services.PickVisibilityService
 	sseHandler        *SSEHandler // Reference to SSE handler for broadcasts
+
+	now func() time.Time // the clock that judges whether a week's Locked Line has taken effect
 }
 
 // NewPickManagementHandler creates a new pick management handler
@@ -43,7 +45,14 @@ func NewPickManagementHandler(
 		authService:       authService,
 		visibilityService: visibilityService,
 		sseHandler:        sseHandler,
+		now:               time.Now,
 	}
+}
+
+// SetClock replaces the clock the pick form judges the Locked Line by. Tests
+// use it to fix "now".
+func (h *PickManagementHandler) SetClock(now func() time.Time) {
+	h.now = now
 }
 
 // ShowPickPicker displays the pick selection interface for a specific week
@@ -201,7 +210,8 @@ func (h *PickManagementHandler) ShowPickPicker(w http.ResponseWriter, r *http.Re
 		pickState[game.ID] = gameState
 	}
 
-	// A game takes picks until Kickoff; in admin mode every game does
+	// A game takes picks until Kickoff, unless it is off the board; in admin
+	// mode every game does
 	canSubmitPicks := h.canSubmitPicksArray(games)
 	if isAdminMode {
 		// In admin mode, allow editing all games
@@ -430,9 +440,9 @@ func (h *PickManagementHandler) SubmitPicks(w http.ResponseWriter, r *http.Reque
 
 	log.Printf("Processed %d picks from form submission", len(picks))
 
-	// The pick service holds the Kickoff lock: picks on games past Kickoff are
-	// not saved, and their stored picks stay. Only the admin's Admin Correction
-	// bypasses it.
+	// The pick service holds the Kickoff lock: picks on games past Kickoff or
+	// off the board are not saved, and their stored picks stay. Only the
+	// admin's Admin Correction bypasses it.
 	ctx := context.Background()
 	var locked []models.Game
 	if isAdminMode {
@@ -447,7 +457,7 @@ func (h *PickManagementHandler) SubmitPicks(w http.ResponseWriter, r *http.Reque
 	}
 	saved := savedPickCount(picks, locked)
 
-	log.Printf("Saved %d picks for user %d, %d games past Kickoff not saved%s", saved, targetUserID, len(locked), func() string {
+	log.Printf("Saved %d picks for user %d, %d games past Kickoff or off the board not saved%s", saved, targetUserID, len(locked), func() string {
 		if isAdminMode {
 			return fmt.Sprintf(" (admin correction by user %d)", user.ID)
 		}
@@ -466,12 +476,14 @@ func (h *PickManagementHandler) SubmitPicks(w http.ResponseWriter, r *http.Reque
 	http.Redirect(w, r, redirectURL, http.StatusSeeOther)
 }
 
-// canSubmitPicksArray says, per game, whether the pick form takes picks on
-// it: only before the game's Kickoff, judged by its reported state.
+// canSubmitPicksArray says, per game of the week, whether the pick form takes
+// picks on it: only before the game's Kickoff, judged by its reported state,
+// and not once it is off the board (no line after the week's Locked Line).
 func (h *PickManagementHandler) canSubmitPicksArray(games []models.Game) map[int]bool {
+	now := h.now()
 	canPickArr := make(map[int]bool, len(games))
 	for i := range games {
-		canPickArr[games[i].ID] = !games[i].PastKickoff()
+		canPickArr[games[i].ID] = !games[i].PastKickoff() && !models.IsOffTheBoard(games[i], games, now)
 	}
 	return canPickArr
 }
@@ -493,19 +505,28 @@ func savedPickCount(picks []*models.Pick, locked []models.Game) int {
 }
 
 // savedPicksMessage is the HTMX response to a pick submission: how many picks
-// were saved, and which games past Kickoff kept their stored picks instead.
+// were saved, and which games kept their stored picks instead: those past
+// Kickoff, and those off the board, which have no line.
 func savedPicksMessage(saved int, locked []models.Game) string {
 	noun := "picks"
 	if saved == 1 {
 		noun = "pick"
 	}
 	msg := fmt.Sprintf("✓ Saved %d %s.", saved, noun)
-	if len(locked) > 0 {
-		names := make([]string, len(locked))
-		for i, g := range locked {
-			names[i] = html.EscapeString(fmt.Sprintf("%s @ %s", g.Away, g.Home))
+	var kickedOff, noLine []string
+	for _, g := range locked {
+		name := html.EscapeString(fmt.Sprintf("%s @ %s", g.Away, g.Home))
+		if g.PastKickoff() {
+			kickedOff = append(kickedOff, name)
+		} else {
+			noLine = append(noLine, name)
 		}
-		msg += " Not saved, already kicked off: " + strings.Join(names, ", ") + "."
+	}
+	if len(kickedOff) > 0 {
+		msg += " Not saved, already kicked off: " + strings.Join(kickedOff, ", ") + "."
+	}
+	if len(noLine) > 0 {
+		msg += " Not saved, no line: " + strings.Join(noLine, ", ") + "."
 	}
 	return `<div class="success-message">` + msg + `</div>`
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"nfl-app-go/models"
 
@@ -33,12 +34,12 @@ const (
 	PickUnchanged PickAction = "unchanged"
 	PickRemoved   PickAction = "removed"
 	PickNotFound  PickAction = "not_found"
-	PickRefused   PickAction = "refused" // the game has kicked off
+	PickRefused   PickAction = "refused" // the game has kicked off, or is off the board
 )
 
 // SetPickResult is set_pick's structured content.
 type SetPickResult struct {
-	Action      PickAction `json:"action" jsonschema:"created, changed, unchanged, or refused when the game has kicked off"`
+	Action      PickAction `json:"action" jsonschema:"created, changed, unchanged, or refused when the game has kicked off or has no line once the week's Locked Line has taken effect"`
 	Reason      string     `json:"reason,omitempty" jsonschema:"why the pick was refused; present only when action is refused"`
 	Previous    *Pick      `json:"previous,omitempty" jsonschema:"the club member's pick of this type on the game before the call; absent when there was none"`
 	Current     *Pick      `json:"current,omitempty" jsonschema:"the club member's pick of this type on the game after the call; absent when there is none"`
@@ -50,7 +51,7 @@ type SetPickResult struct {
 
 // RemovePickResult is remove_pick's structured content.
 type RemovePickResult struct {
-	Action  PickAction `json:"action" jsonschema:"removed, not_found when there was no such pick, or refused when the game has kicked off"`
+	Action  PickAction `json:"action" jsonschema:"removed, not_found when there was no such pick, or refused when the game has kicked off or has no line once the week's Locked Line has taken effect"`
 	Reason  string     `json:"reason,omitempty" jsonschema:"why the removal was refused; present only when action is refused"`
 	Removed *Pick      `json:"removed,omitempty" jsonschema:"the pick that was removed; present only when action is removed"`
 	Season  int        `json:"season"`
@@ -66,8 +67,9 @@ func addSetPick(server *mcp.Server, opts Options) {
 			"Pick (pick_type over_under, side over or under). A game holds at most one Spread Pick and one Over/Under " +
 			"Pick per club member, so setting a type the member already has switches it, and repeating a request " +
 			"reports unchanged. Every other pick the member has is left as it is. Picks lock at kickoff: on a game " +
-			"that has kicked off, action is refused with the reason. Making a pick does not lock a line: every pick in " +
-			"the week is graded against the week's Locked Line (line_locked, line_locks_at).",
+			"that has kicked off, action is refused with the reason. A game with no line once the week's Locked Line " +
+			"has taken effect cannot be picked either. Making a pick does not lock a line: every pick in the week is " +
+			"graded against the week's Locked Line (line_locked, line_locks_at).",
 		InputSchema: pickInputSchema[SetPickInput](),
 		Annotations: &mcp.ToolAnnotations{
 			ReadOnlyHint:    false,
@@ -91,7 +93,8 @@ func addRemovePick(server *mcp.Server, opts Options) {
 		Description: "Remove the club member's Spread Pick (pick_type spread) or Over/Under Pick (pick_type over_under) " +
 			"from a game of the current season that has not kicked off. Every other pick the member has is left as " +
 			"it is. Removing a pick the member doesn't have reports not_found. Picks lock at kickoff: on a game that " +
-			"has kicked off, action is refused with the reason.",
+			"has kicked off, or that has no line once the week's Locked Line has taken effect, action is refused with " +
+			"the reason.",
 		InputSchema: pickInputSchema[RemovePickInput](),
 		Annotations: &mcp.ToolAnnotations{
 			ReadOnlyHint:    false,
@@ -176,9 +179,15 @@ func (t pickTarget) matches(p models.Pick) bool {
 }
 
 // lockedReason says why a pick on the game can't be made, changed or removed,
-// or returns "" before the game's Kickoff, the lock the pick service holds.
-func (t pickTarget) lockedReason() string {
+// or returns "" while it is open to picks. The pick service holds the same
+// locks: Kickoff, and a game off the board, with no line once its week's
+// Locked Line has taken effect.
+func (t pickTarget) lockedReason(now time.Time) string {
 	if !t.game.PastKickoff() {
+		if models.IsOffTheBoard(t.game, t.seasonGames, now) {
+			return fmt.Sprintf("%s cannot be picked: it has no line, and week %d's Locked Line has taken effect, so it never will.",
+				matchup(t.game), t.game.Week)
+		}
 		return ""
 	}
 	state := string(t.game.State)
@@ -281,7 +290,7 @@ func setPick(ctx context.Context, opts Options, in SetPickInput) (SetPickResult,
 	}
 	lock := weekLock.describe()
 
-	if reason := t.lockedReason(); reason != "" {
+	if reason := t.lockedReason(opts.Now()); reason != "" {
 		result.Action, result.Reason = PickRefused, reason
 		return result, reason, nil
 	}
@@ -332,7 +341,7 @@ func removePick(ctx context.Context, opts Options, in RemovePickInput) (RemovePi
 		return RemovePickResult{}, "", err
 	}
 	result := RemovePickResult{Season: opts.Season, Week: t.game.Week}
-	if reason := t.lockedReason(); reason != "" {
+	if reason := t.lockedReason(opts.Now()); reason != "" {
 		result.Action, result.Reason = PickRefused, reason
 		return result, reason, nil
 	}

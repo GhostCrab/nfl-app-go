@@ -1,0 +1,31 @@
+# Ticket 13 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
+# Fields are tab-separated: label, file, old, new, packages.
+ESPN postponed is stored postponed	services/espn.go	case status.Type.Name == "STATUS_POSTPONED":	case false && status.Type.Name == "STATUS_POSTPONED":	./services
+ESPN cancelled is stored cancelled	services/espn.go	case status.Type.Name == "STATUS_CANCELED":	case false && status.Type.Name == "STATUS_CANCELED":	./services
+completed only when ESPN says completed	services/espn.go	case status.Type.Completed:	case true:	./services
+unknown unfinished post keeps the stored state	services/espn.go	games[i].State = existing.State	games[i].State = models.GameStateCompleted + existing.State[:0]	./services
+unknown unfinished post with nothing stored is scheduled	services/espn.go	games[i].State = models.GameStateScheduled	games[i].State = models.GameStateCompleted	./services
+the updater keeps stored states for unknown statuses	services/background_updater.go	keepStoredStateWhereUnknown(games, existingGameMap)	keepStoredStateWhereUnknown(games, nil)	./services
+postponed and cancelled void picks	models/game.go	return g.State == GameStatePostponed || g.State == GameStateCancelled	return false	./models ./services ./handlers
+cancelled voids picks too	models/game.go	return g.State == GameStatePostponed || g.State == GameStateCancelled	return g.State == GameStatePostponed	./models ./services ./handlers
+called-off games are settled	models/game.go	return g.IsCompleted() || g.VoidsPicks()	return g.IsCompleted()	./services ./handlers
+a pick on a called-off game grades void	services/result_calculation_service.go	if game.VoidsPicks() {	if game.VoidsPicks() && false {	./services ./handlers
+state change grades settled games	handlers/sse_handler.go	if game.IsSettled() {	if game.IsCompleted() {	./handlers
+grading accepts a called-off game	services/pick_service.go	if !game.IsSettled() {\n\t\treturn fmt.Errorf	if !game.IsCompleted() {\n\t\treturn fmt.Errorf	./handlers ./services
+daily parlay scores a void like a push	models/pick.go	case PickResultPush, PickResultVoid:\n\t\t\tpushPicks++\n\t\t\t// Pushes and void picks don't count	case PickResultPush:\n\t\t\tpushPicks++\n\t\t\t// Pushes and void picks don't count	./models ./services ./handlers
+legacy parlay scores a void like a push	models/pick.go	case PickResultPush, PickResultVoid:\n\t\t\tpushPicks++\n\t\t\t// Pushes and void picks earn	case PickResultPush:\n\t\t\tpushPicks++\n\t\t\t// Pushes and void picks earn	./models
+pick writes score once a category settles	services/pick_service.go	if !game.IsSettled() {\n\t\t\t\tallSettled = false	if !game.IsCompleted() {\n\t\t\t\tallSettled = false	./services
+updater scores a week once it settles	services/background_updater.go	for _, game := range gamesInWeek {\n\t\t\tif !game.IsSettled() {	for _, game := range gamesInWeek {\n\t\t\tif !game.IsCompleted() {	./services
+updater scores a category once it settles	services/background_updater.go	for _, game := range gamesInCategory {\n\t\t\tif !game.IsSettled() {	for _, game := range gamesInCategory {\n\t\t\tif !game.IsCompleted() {	./services
+a correction voids a pick on a called-off game	services/pick_service.go	if s.resultCalcService != nil && game.PastKickoff() {	if s.resultCalcService != nil && (game.IsCompleted() || game.IsInProgress()) {	./services
+off the board needs no line	models/locked_line.go	return !game.HasOdds() && IsLineLocked(game.Week, weekGames, now)	return IsLineLocked(game.Week, weekGames, now)	./models
+off the board only after the Locked Line	models/locked_line.go	return !game.HasOdds() && IsLineLocked(game.Week, weekGames, now)	return !game.HasOdds() || now.IsZero()	./models ./services ./handlers ./mcpserver
+pick service refuses games off the board	services/pick_service.go	if correction || (!game.PastKickoff() && !models.IsOffTheBoard(game, games, now)) {	if correction || !game.PastKickoff() || now.IsZero() {	./services ./handlers ./mcpserver
+pick form disables games off the board	handlers/pick_management_handler.go	canPickArr[games[i].ID] = !games[i].PastKickoff() && !models.IsOffTheBoard(games[i], games, now)	canPickArr[games[i].ID] = !games[i].PastKickoff() || now.IsZero()	./handlers
+response names games with no line	handlers/pick_management_handler.go	if len(noLine) > 0 {	if len(noLine) > 0 && false {	./handlers
+response tells no line from kicked off	handlers/pick_management_handler.go	if g.PastKickoff() {\n\t\t\tkickedOff = append	if true {\n\t\t\tkickedOff = append	./handlers
+set_pick and remove_pick refuse games off the board	mcpserver/set_pick.go	if models.IsOffTheBoard(t.game, t.seasonGames, now) {	if models.IsOffTheBoard(t.game, t.seasonGames, now) && false {	./mcpserver
+MCP daily parlay counts a void like a push	mcpserver/get_today.go	case models.PickResultPush, models.PickResultVoid:	case models.PickResultPush:	./mcpserver
+a void pick has its own class	models/pick.go	return "void-pick-class"	return "yellow-pick-class"	./handlers
+analytics leave void picks out	handlers/analytics.go	if pick.Result == models.PickResultPending || pick.Result == models.PickResultVoid {	if pick.Result == models.PickResultPending {	./handlers
+game list sorts cancelled games last	services/database_game_service.go	models.GameStateCancelled: 4,	models.GameStateCancelled: 0,	./services

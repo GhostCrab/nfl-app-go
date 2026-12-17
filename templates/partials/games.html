@@ -47,6 +47,10 @@
                         {{template "game-results-display" .}}
                     {{else if eq .State "completed"}}
                         {{template "game-results-display" .}}
+                    {{else if eq .State "postponed"}}
+                        <div class="game-time">Postponed</div>
+                    {{else if eq .State "cancelled"}}
+                        <div class="game-time">Cancelled</div>
                     {{end}}
                 </div>
             </div>
@@ -133,6 +137,10 @@
             {{template "game-results-display" .}}
         {{else if eq .State "completed"}}
             {{template "game-results-display" .}}
+        {{else if eq .State "postponed"}}
+            <div class="game-time">Postponed</div>
+        {{else if eq .State "cancelled"}}
+            <div class="game-time">Cancelled</div>
         {{end}}
     </div>
 </div>

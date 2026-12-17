@@ -326,8 +326,9 @@ func (h *AnalyticsHandler) calculateUserStats(users []models.User, picks []model
 			continue
 		}
 
-		// Skip pending picks
-		if pick.Result == models.PickResultPending {
+		// Skip pending picks, and void picks (on games postponed or
+		// cancelled), which are left out of every record
+		if pick.Result == models.PickResultPending || pick.Result == models.PickResultVoid {
 			continue
 		}
 

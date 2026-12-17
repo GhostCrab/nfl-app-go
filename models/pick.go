@@ -103,6 +103,9 @@ const (
 	PickResultWin     PickResult = "win"
 	PickResultLoss    PickResult = "loss"
 	PickResultPush    PickResult = "push"
+	// PickResultVoid is a pick on a game postponed or cancelled: never graded,
+	// it scores like a push.
+	PickResultVoid PickResult = "void"
 )
 
 // IsOverUnder returns true if this pick is an over/under bet
@@ -129,6 +132,8 @@ func (p *Pick) GetResultClass() string {
 		return "red-pick-class"
 	case PickResultPush:
 		return "yellow-pick-class"
+	case PickResultVoid:
+		return "void-pick-class" // styled like a push
 	default:
 		return "pick-class"
 	}
@@ -288,7 +293,7 @@ func NewWeeklyPicks(userID, season, week int) *WeeklyPicks {
 // Rules:
 // - Minimum 2 games required for a valid parlay
 // - Any loss = 0 points
-// - Pushes don't count toward minimum but don't cause failure
+// - Pushes and void picks count toward the minimum, earn no point and don't cause failure
 // - Points = number of winning picks (if 2+ games and no losses)
 func CalculateParlayPoints(picks []Pick) int {
 	if len(picks) == 0 {
@@ -304,9 +309,9 @@ func CalculateParlayPoints(picks []Pick) int {
 			return 0 // Any loss = no points
 		case PickResultWin:
 			winningPicks++
-		case PickResultPush:
+		case PickResultPush, PickResultVoid:
 			pushPicks++
-			// Pushes are excluded from count but don't cause failure
+			// Pushes and void picks earn no point but don't cause failure
 			continue
 		case PickResultPending:
 			// Can't calculate points for incomplete parlays
@@ -353,7 +358,8 @@ func GroupPicksByDay(picks []Pick, games []Game) map[string][]Pick {
 }
 
 // CalculateDailyParlayPoints calculates points for picks on a specific day (modern scoring)
-// Rules: minimum 2 picks per day, any loss = 0 points, pushes don't count but don't fail
+// Rules: minimum 2 picks per day, any loss = 0 points, pushes and void picks
+// count toward the minimum but earn no point and don't fail
 func CalculateDailyParlayPoints(picks []Pick) int {
 	if len(picks) == 0 {
 		return 0
@@ -368,9 +374,9 @@ func CalculateDailyParlayPoints(picks []Pick) int {
 			return 0 // Any loss = 0 points for the day
 		case PickResultWin:
 			winningPicks++
-		case PickResultPush:
+		case PickResultPush, PickResultVoid:
 			pushPicks++
-			// Pushes don't count toward points but don't cause failure
+			// Pushes and void picks don't count toward points but don't cause failure
 			continue
 		case PickResultPending:
 			return 0 // Can't calculate points if any pick is pending

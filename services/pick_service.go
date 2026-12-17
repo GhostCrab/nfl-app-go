@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"runtime"
 	"sort"
+	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
@@ -30,6 +31,8 @@ type PickService struct {
 	resultCalcService *ResultCalculationService
 	analyticsService  *AnalyticsService
 	memoryScorer      *MemoryParlayScorer
+
+	now func() time.Time // the clock that judges whether a week's Locked Line has taken effect
 }
 
 // NewPickService creates a new pick service
@@ -38,7 +41,14 @@ func NewPickService(weeklyPicksRepo *database.MongoWeeklyPicksRepository, gameRe
 		weeklyPicksRepo: weeklyPicksRepo,
 		gameRepo:        gameRepo,
 		userRepo:        userRepo,
+		now:             time.Now,
 	}
+}
+
+// SetClock replaces the clock the pick service judges the Locked Line by. Tests
+// use it to fix "now".
+func (s *PickService) SetClock(now func() time.Time) {
+	s.now = now
 }
 
 // SetBroadcaster sets the SSE broadcaster for real-time updates
@@ -367,11 +377,12 @@ func (s *PickService) UpdateIndividualPickResults(ctx context.Context, season, w
 	return nil
 }
 
-// ProcessGameCompletion processes all picks for a completed game and calculates results
+// ProcessGameCompletion grades every pick on a settled game: graded on the
+// result when the game is completed, void when it is postponed or cancelled.
 func (s *PickService) ProcessGameCompletion(ctx context.Context, game *models.Game) error {
 	logger := logging.WithPrefix("PickService")
-	if !game.IsCompleted() {
-		return fmt.Errorf("game %d is not completed", game.ID)
+	if !game.IsSettled() {
+		return fmt.Errorf("game %d is not completed, postponed or cancelled", game.ID)
 	}
 
 	// Get all picks for this game using new method
@@ -388,7 +399,7 @@ func (s *PickService) ProcessGameCompletion(ctx context.Context, game *models.Ga
 		}
 	}
 
-	logger.Infof("Processing %d picks for completed game %d", len(picks), game.ID)
+	logger.Infof("Processing %d picks for %s game %d", len(picks), game.State, game.ID)
 
 	// Calculate results for each individual pick (ATS + O/U separately)
 	var pickUpdates []database.PickUpdate
@@ -553,6 +564,8 @@ func (s *PickService) getGameStatusDescription(game *models.Game) string {
 		return "Final"
 	case models.GameStatePostponed:
 		return "Postponed"
+	case models.GameStateCancelled:
+		return "Cancelled"
 	default:
 		return "Unknown"
 	}
@@ -698,12 +711,14 @@ func (s *PickService) UpdateUserParlayCategoryRecord(ctx context.Context, userID
 
 // UpdateUserPicksForScheduledGames writes a club member's picks for one week
 // under the Kickoff lock, in one upsert, so the change stream fans it out once.
-// The member's picks on the week's games not yet past Kickoff become newPicks:
-// a game with no pick in newPicks loses its stored picks. Stored picks on games
-// past Kickoff stay as they were. It ignores incoming picks on games past
-// Kickoff and returns those games, ordered by posted start time, and ignores
-// picks on games outside the week. Game states are read fresh here, so callers
-// need not filter.
+// The member's picks on the week's games still open to picks become newPicks:
+// a game with no pick in newPicks loses its stored picks. A game is closed to
+// picks once it is past Kickoff, or off the board (no line once the week's
+// Locked Line has taken effect, models.IsOffTheBoard). Stored picks on closed
+// games stay as they were. It ignores incoming picks on closed games and
+// returns those games, ordered by posted start time, and ignores picks on games
+// outside the week. Game states are read fresh here, so callers need not
+// filter.
 func (s *PickService) UpdateUserPicksForScheduledGames(ctx context.Context, userID, season, week int, newPicks []*models.Pick) ([]models.Game, error) {
 	return s.writeWeekPicks(ctx, userID, season, week, newPicks, false)
 }
@@ -720,7 +735,8 @@ func (s *PickService) CorrectUserPicks(ctx context.Context, userID, season, week
 
 // writeWeekPicks is the shared write behind UpdateUserPicksForScheduledGames
 // and CorrectUserPicks. A correction may replace picks on every game of the
-// week; otherwise only games not yet past Kickoff are replaceable.
+// week; otherwise only games not yet past Kickoff, and not off the board, are
+// replaceable.
 func (s *PickService) writeWeekPicks(ctx context.Context, userID, season, week int, newPicks []*models.Pick, correction bool) ([]models.Game, error) {
 	logger := logging.WithPrefix("PickService")
 
@@ -729,10 +745,15 @@ func (s *PickService) writeWeekPicks(ctx context.Context, userID, season, week i
 		return nil, fmt.Errorf("failed to read games for season %d week %d: %w", season, week, err)
 	}
 	gameMap := make(map[int]models.Game, len(weekGames))
-	replaceable := make(map[int]bool, len(weekGames))
-	for _, game := range weekGames {
+	games := make([]models.Game, len(weekGames))
+	for i, game := range weekGames {
 		gameMap[game.ID] = *game
-		if correction || !game.PastKickoff() {
+		games[i] = *game
+	}
+	now := s.now()
+	replaceable := make(map[int]bool, len(weekGames))
+	for _, game := range games {
+		if correction || (!game.PastKickoff() && !models.IsOffTheBoard(game, games, now)) {
 			replaceable[game.ID] = true
 		}
 	}
@@ -767,9 +788,10 @@ func (s *PickService) writeWeekPicks(ctx context.Context, userID, season, week i
 			}
 		default:
 			pick := *p
-			if s.resultCalcService != nil && (game.IsCompleted() || game.IsInProgress()) {
+			if s.resultCalcService != nil && game.PastKickoff() {
 				// Only a correction reaches a started game: give its pick a
-				// result now, inside the same upsert.
+				// result now, inside the same upsert (void on a game
+				// postponed or cancelled).
 				pick.Result = s.CalculatePickResult(&pick, &game)
 			}
 			touchesFinalGame = touchesFinalGame || game.IsCompleted()
@@ -785,7 +807,7 @@ func (s *PickService) writeWeekPicks(ctx context.Context, userID, season, week i
 		return nil, fmt.Errorf("failed to upsert weekly picks: %w", err)
 	}
 
-	logger.Infof("Updated picks for user %d, season %d, week %d: wrote %d picks, ignored picks on %d games past Kickoff (admin correction: %t)",
+	logger.Infof("Updated picks for user %d, season %d, week %d: wrote %d picks, ignored picks on %d games past Kickoff or off the board (admin correction: %t)",
 		userID, season, week, len(accepted), len(locked), correction)
 
 	if touchesFinalGame {
@@ -959,7 +981,8 @@ func (s *PickService) populateTeamName(pick *models.Pick, game *models.Game) {
 }
 
 // checkAndTriggerScoring checks if any parlay categories are now complete and triggers scoring
-// Only triggers scoring for categories with completed games - not for pending games
+// Only triggers scoring for categories whose games have all settled (completed,
+// postponed or cancelled) - not for pending games
 func (s *PickService) checkAndTriggerScoring(ctx context.Context, season, week int, gameMap map[int]models.Game) {
 	logger := logging.WithPrefix("PickService")
 	// Group games by category for this week
@@ -974,22 +997,17 @@ func (s *PickService) checkAndTriggerScoring(ctx context.Context, season, week i
 
 	// Check each category for completion
 	for category, games := range weekCategoryGames {
-		// Skip categories that have any pending games - no need to trigger scoring
-		hasCompletedGames := false
-		allCompleted := true
+		// Skip categories that have any unsettled games - no need to trigger scoring
+		allSettled := true
 		for _, game := range games {
-			if game.IsCompleted() {
-				hasCompletedGames = true
-			} else {
-				allCompleted = false
+			if !game.IsSettled() {
+				allSettled = false
 			}
 		}
 
-		// Only trigger scoring if:
-		// 1. Category has some completed games
-		// 2. ALL games in the category are completed (no pending games)
-		// 3. There are games in the category
-		if hasCompletedGames && allCompleted && len(games) > 0 {
+		// Only trigger scoring if ALL games in the category are settled (no
+		// pending games) and there are games in the category
+		if allSettled && len(games) > 0 {
 			logger.Infof("Parlay category %s completed for Week %d, triggering scoring", category, week)
 			if err := s.ProcessParlayCategory(ctx, season, week, category); err != nil {
 				logger.Errorf("Failed to process parlay category %s for Week %d: %v", category, week, err)

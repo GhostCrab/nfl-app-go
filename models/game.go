@@ -14,6 +14,7 @@ const (
 	GameStateInPlay    GameState = "in_play"
 	GameStateCompleted GameState = "completed"
 	GameStatePostponed GameState = "postponed"
+	GameStateCancelled GameState = "cancelled"
 )
 
 // Odds represents betting odds for a game
@@ -57,6 +58,19 @@ type Game struct {
 // IsCompleted returns true if the game is finished
 func (g *Game) IsCompleted() bool {
 	return g.State == GameStateCompleted
+}
+
+// VoidsPicks reports whether the game is postponed or cancelled, so every pick
+// on it is Void: never graded, it scores like a Push.
+func (g *Game) VoidsPicks() bool {
+	return g.State == GameStatePostponed || g.State == GameStateCancelled
+}
+
+// IsSettled reports whether the game's picks have their final result: the game
+// is completed, or postponed or cancelled so its picks are Void. Scoring that
+// waits for a day's or a week's games waits for them to settle.
+func (g *Game) IsSettled() bool {
+	return g.IsCompleted() || g.VoidsPicks()
 }
 
 // IsInProgress returns true if the game is currently being played

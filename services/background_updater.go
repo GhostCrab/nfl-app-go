@@ -148,6 +148,7 @@ func (bu *BackgroundUpdater) updateGames() {
 	for _, game := range existingGames {
 		existingGameMap[game.ID] = *game
 	}
+	keepStoredStateWhereUnknown(games, existingGameMap)
 
 	// Always write all games to database - let MongoDB change streams detect actual changes
 	var gamesToUpdate []*models.Game
@@ -281,7 +282,8 @@ func (bu *BackgroundUpdater) updateGames() {
 		duration, len(games), len(completedWeeks))
 }
 
-// checkForCompletedWeeks returns weeks that are now fully completed
+// checkForCompletedWeeks returns weeks whose games have all settled: completed,
+// postponed or cancelled
 func (bu *BackgroundUpdater) checkForCompletedWeeks(games []models.Game) []int {
 	// Group games by week
 	weekGames := make(map[int][]models.Game)
@@ -295,16 +297,16 @@ func (bu *BackgroundUpdater) checkForCompletedWeeks(games []models.Game) []int {
 			continue
 		}
 
-		// Check if all games in this week are completed
-		allCompleted := true
+		// Check if all games in this week are settled
+		allSettled := true
 		for _, game := range gamesInWeek {
-			if !game.IsCompleted() {
-				allCompleted = false
+			if !game.IsSettled() {
+				allSettled = false
 				break
 			}
 		}
 
-		if allCompleted {
+		if allSettled {
 			completedWeeks = append(completedWeeks, week)
 		}
 	}
@@ -312,7 +314,8 @@ func (bu *BackgroundUpdater) checkForCompletedWeeks(games []models.Game) []int {
 	return completedWeeks
 }
 
-// checkForCompletedParlayCategories returns parlay categories that are now fully completed
+// checkForCompletedParlayCategories returns parlay categories whose games have
+// all settled: completed, postponed or cancelled
 func (bu *BackgroundUpdater) checkForCompletedParlayCategories(games []models.Game) map[WeekCategory]bool {
 	// Group games by week and category
 	weekCategoryGames := make(map[WeekCategory][]models.Game)
@@ -331,16 +334,16 @@ func (bu *BackgroundUpdater) checkForCompletedParlayCategories(games []models.Ga
 			continue
 		}
 
-		// Check if all games in this category are completed
-		allCompleted := true
+		// Check if all games in this category are settled
+		allSettled := true
 		for _, game := range gamesInCategory {
-			if !game.IsCompleted() {
-				allCompleted = false
+			if !game.IsSettled() {
+				allSettled = false
 				break
 			}
 		}
 
-		if allCompleted {
+		if allSettled {
 			completedCategories[weekCategory] = true
 		}
 	}

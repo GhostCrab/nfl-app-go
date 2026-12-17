@@ -43,12 +43,13 @@ func (s *DatabaseGameService) GetGamesBySeason(season int) ([]models.Game, error
 	sort.Slice(games, func(i, j int) bool {
 		gameI, gameJ := games[i], games[j]
 
-		// Priority order: in_play > scheduled > completed
+		// Priority order: in_play > scheduled > completed > postponed or cancelled
 		statusOrder := map[models.GameState]int{
 			models.GameStateInPlay:    1,
 			models.GameStateScheduled: 2,
 			models.GameStateCompleted: 3,
 			models.GameStatePostponed: 4,
+			models.GameStateCancelled: 4,
 		}
 
 		orderI, orderJ := statusOrder[gameI.State], statusOrder[gameJ.State]

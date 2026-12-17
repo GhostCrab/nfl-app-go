@@ -85,8 +85,12 @@ func (s *ResultCalculationService) ProcessGameCompletion(ctx context.Context, ga
 	return nil
 }
 
-// CalculatePickResult determines the result of a pick based on the completed game
+// CalculatePickResult determines the result of a pick based on the completed
+// game. A pick on a game postponed or cancelled is void.
 func (s *ResultCalculationService) CalculatePickResult(pick *models.Pick, game *models.Game) models.PickResult {
+	if game.VoidsPicks() {
+		return models.PickResultVoid
+	}
 	if !game.IsCompleted() {
 		return models.PickResultPending
 	}

@@ -13,7 +13,7 @@ import (
 // game's reported state is scheduled, except through an Admin Correction.
 
 // The week-2 games of newSeason. Thursday's LAR @ SEA is under way, Sunday's
-// DET @ GB is final, and Sunday's BUF @ NE is still scheduled.
+// DET @ GB is final, and Sunday's BUF @ NE is still scheduled, with a line.
 const (
 	thuLARatSEA = 801
 	sunDETatGB  = 802
@@ -31,7 +31,7 @@ func lockWeekGames() []*models.Game {
 	return []*models.Game{
 		{ID: thuLARatSEA, Season: newSeason, Week: 2, Away: "LAR", Home: "SEA", Date: at(16, 17), State: models.GameStateInPlay, AwayScore: 7, HomeScore: 3},
 		{ID: sunDETatGB, Season: newSeason, Week: 2, Away: "DET", Home: "GB", Date: at(19, 10), State: models.GameStateCompleted, AwayScore: 27, HomeScore: 20, Odds: pickEm()},
-		{ID: sunBUFatNE, Season: newSeason, Week: 2, Away: "BUF", Home: "NE", Date: at(19, 13), State: models.GameStateScheduled},
+		{ID: sunBUFatNE, Season: newSeason, Week: 2, Away: "BUF", Home: "NE", Date: at(19, 13), State: models.GameStateScheduled, Odds: pickEm()},
 	}
 }
 
