@@ -502,66 +502,8 @@ func (bu *BackgroundUpdater) logUpcomingGames() {
 	}
 }
 
-// oddsCutoffForWeek returns the odds lock time for a week, derived from that week's
-// actual scheduled games rather than an assumed season-start calendar.
-//
-// Normal weeks lock at Wednesday 10 PM Pacific - the Wednesday immediately before the
-// week's first game. Weeks whose first game falls on a Wednesday lock at Tuesday midnight
-// instead, because a Wednesday 10 PM lock would land after that game has kicked off.
-// In 2026 that covers both the season opener and Thanksgiving Eve (week 12); keying off
-// the schedule rather than a week number means future midweek games need no code change.
-//
-// Returns ok=false when the week has no games, in which case the caller should not lock.
-func (bu *BackgroundUpdater) oddsCutoffForWeek(week int, games []*models.Game) (time.Time, bool) {
-	pacificLoc, err := time.LoadLocation("America/Los_Angeles")
-	if err != nil {
-		bu.logger.Errorf("Failed to load Pacific timezone: %v", err)
-		// Fallback to UTC-8 (PST)
-		pacificLoc = time.FixedZone("PST", -8*3600)
-	}
-
-	// Find the earliest scheduled kickoff in this week
-	var firstGame time.Time
-	found := false
-	for _, game := range games {
-		if game.Week != week {
-			continue
-		}
-		gameTime := game.Date.In(pacificLoc)
-		if !found || gameTime.Before(firstGame) {
-			firstGame = gameTime
-			found = true
-		}
-	}
-	if !found {
-		return time.Time{}, false
-	}
-
-	// Special case: a Wednesday opener locks the night before, at Tuesday midnight
-	if firstGame.Weekday() == time.Wednesday {
-		tuesday := firstGame.AddDate(0, 0, -1)
-		return time.Date(tuesday.Year(), tuesday.Month(), tuesday.Day(), 23, 59, 59, 0, pacificLoc), true
-	}
-
-	// Normal case: the Wednesday on or before the week's first game, at 10 PM
-	daysBackToWednesday := int((firstGame.Weekday() - time.Wednesday + 7) % 7)
-	wednesday := firstGame.AddDate(0, 0, -daysBackToWednesday)
-	return time.Date(wednesday.Year(), wednesday.Month(), wednesday.Day(), 22, 0, 0, 0, pacificLoc), true
-}
-
-// isAfterOddsCutoff reports whether odds for the given week are locked as of now.
-func (bu *BackgroundUpdater) isAfterOddsCutoff(week int, games []*models.Game) bool {
-	cutoffTime, ok := bu.oddsCutoffForWeek(week, games)
-	if !ok {
-		// No games scheduled for this week - nothing to lock
-		return false
-	}
-
-	return time.Now().In(cutoffTime.Location()).After(cutoffTime)
-}
-
 // enrichOddsForMissingGames checks database for games without odds and enriches them
-// Only updates odds if we haven't passed the Wednesday 10 PM Pacific cutoff for that week
+// Only updates odds for weeks whose Locked Line has not yet taken effect
 func (bu *BackgroundUpdater) enrichOddsForMissingGames() {
 	// Get all games from database for current season
 	dbGames, err := bu.gameRepo.GetGamesBySeason(bu.currentSeason)
@@ -570,7 +512,7 @@ func (bu *BackgroundUpdater) enrichOddsForMissingGames() {
 		return
 	}
 
-	// Find scheduled games without odds, but only if we haven't passed the cutoff
+	// Find scheduled games without odds, but only for weeks whose line is not locked yet
 	var gamesNeedingOdds []models.Game
 	var gamesSkippedByCutoff []models.Game
 
@@ -578,7 +520,7 @@ func (bu *BackgroundUpdater) enrichOddsForMissingGames() {
 		// if game.Odds == nil && game.State == models.GameStateScheduled {
 		if game.State == models.GameStateScheduled {
 			// Check if odds cutoff has passed for this game's week
-			if bu.isAfterOddsCutoff(game.Week, dbGames) {
+			if models.IsLineLocked(game.Week, dbGames, time.Now()) {
 				gamesSkippedByCutoff = append(gamesSkippedByCutoff, *game)
 				continue // Skip this game - odds are locked for this week
 			}
@@ -588,7 +530,7 @@ func (bu *BackgroundUpdater) enrichOddsForMissingGames() {
 
 	// Log cutoff information
 	if len(gamesSkippedByCutoff) > 0 {
-		bu.logger.Warnf("ODDS CUTOFF - Skipped %d games past Wednesday 10 PM Pacific deadline:", len(gamesSkippedByCutoff))
+		bu.logger.Warnf("ODDS CUTOFF - Skipped %d games whose week's Locked Line has taken effect:", len(gamesSkippedByCutoff))
 		for _, game := range gamesSkippedByCutoff {
 			bu.logger.Warnf("  Week %d: Game %d (%s vs %s) - odds locked",
 				game.Week, game.ID, game.Away, game.Home)
@@ -647,10 +589,10 @@ func (bu *BackgroundUpdater) enrichOddsForMissingGames() {
 		var blockedByPolicy []models.Game
 
 		for _, game := range gamesToUpdate {
-			if bu.isAfterOddsCutoff(game.Week, dbGames) {
+			if models.IsLineLocked(game.Week, dbGames, time.Now()) {
 				// Block this odds update - past cutoff
 				blockedByPolicy = append(blockedByPolicy, *game)
-				bu.logger.Warnf("🚫 SANITY CHECK BLOCK - Game %d (%s vs %s) Week %d odds update blocked (past Wednesday 10 PM Pacific cutoff)",
+				bu.logger.Warnf("🚫 SANITY CHECK BLOCK - Game %d (%s vs %s) Week %d odds update blocked (week's Locked Line has taken effect)",
 					game.ID, game.Away, game.Home, game.Week)
 			} else {
 				// Safe to update - before cutoff
@@ -701,4 +643,3 @@ func (bu *BackgroundUpdater) enrichOddsForMissingGames() {
 		}
 	}
 }
-

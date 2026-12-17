@@ -105,7 +105,7 @@ Changes also arrive from Mongo itself: `services.ChangeStreamWatcher` watches co
 
 All started from `main` and all optional via env flags:
 
-- **`BackgroundUpdater`** (`BACKGROUND_UPDATER_ENABLED`) polls ESPN on an *adaptive* interval chosen by `getIntelligentUpdateInterval`: 5s with live games, 10s within 15 min of kickoff, 30s pre-game, 15s when a game should have started but hasn't, 2 min on game day and in-season, 30 min off-season, with a 30-min full sync. It also enriches odds and triggers parlay scoring when a week or category completes. Odds stop updating after a per-week cutoff (`oddsCutoffForWeek`, pinned by [services/odds_cutoff_test.go](services/odds_cutoff_test.go)).
+- **`BackgroundUpdater`** (`BACKGROUND_UPDATER_ENABLED`) polls ESPN on an *adaptive* interval chosen by `getIntelligentUpdateInterval`: 5s with live games, 10s within 15 min of kickoff, 30s pre-game, 15s when a game should have started but hasn't, 2 min on game day and in-season, 30 min off-season, with a 30-min full sync. It also enriches odds and triggers parlay scoring when a week or category completes. Odds stop updating once the week's Locked Line takes effect (`models.LockedLineTime` / `models.IsLineLocked`, pinned by [models/locked_line_test.go](models/locked_line_test.go)).
 - **`MockBackgroundUpdater`** (`MOCK_UPDATER_ENABLED`) fabricates game updates every 10s for testing the live UI without ESPN.
 - **`BackupService`** (`BACKUP_ENABLED`) dumps `weekly_picks` and `games` nightly at `BACKUP_TIME` with `BACKUP_RETENTION_DAYS` retention.
 - **`PickReminderService`** emails users missing picks — 12 PM PT weekdays, 8 AM PT weekends.
