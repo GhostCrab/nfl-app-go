@@ -607,7 +607,7 @@ func TestGetTodayReportsTheLockedLineOfTodaysWeek(t *testing.T) {
 	if !day.LineLocked || day.LineLocksAt != "2026-12-16T22:00:00-08:00" {
 		t.Errorf("line_locked %t line_locks_at %q, want true 2026-12-16T22:00:00-08:00", day.LineLocked, day.LineLocksAt)
 	}
-	if want := "Lines locked Wed Dec 16, 10:00 PM PT; every pick this week is graded against the Locked Line."; !strings.Contains(summary, want) {
+	if want := "Lines locked Wed Dec 16, 10:00 PM PT; every pick in week 16 is graded against the Locked Line."; !strings.Contains(summary, want) {
 		t.Errorf("summary %q should say %q", summary, want)
 	}
 }
@@ -630,11 +630,11 @@ func TestGetTodayReportsTheLockedLineOfTheNextGameDaysWeek(t *testing.T) {
 		{"Wednesday evening before the lock", pt(16, 21, 59), "2026-12-17", false, "2026-12-16T22:00:00-08:00",
 			"Lines lock Wed Dec 16, 10:00 PM PT; until then spreads and totals can still move."},
 		{"Wednesday night after the lock", pt(16, 23, 17), "2026-12-17", true, "2026-12-16T22:00:00-08:00",
-			"Lines locked Wed Dec 16, 10:00 PM PT; every pick this week is graded against the Locked Line."},
+			"Lines locked Wed Dec 16, 10:00 PM PT; every pick in week 16 is graded against the Locked Line."},
 		{"a Tuesday outlook into a week that has not locked, after the last one has", pt(22, 9, 0), "2026-12-25", false, "2026-12-23T22:00:00-08:00",
 			"Lines lock Wed Dec 23, 10:00 PM PT; until then spreads and totals can still move."},
 		{"the day before the next Game Day, its week locked", pt(24, 9, 0), "2026-12-25", true, "2026-12-23T22:00:00-08:00",
-			"Lines locked Wed Dec 23, 10:00 PM PT; every pick this week is graded against the Locked Line."},
+			"Lines locked Wed Dec 23, 10:00 PM PT; every pick in week 17 is graded against the Locked Line."},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

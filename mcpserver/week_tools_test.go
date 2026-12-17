@@ -137,7 +137,7 @@ func TestListGamesReportsTheWeeksLockedLine(t *testing.T) {
 			}
 			wantPhrase := "Lines lock"
 			if tt.wantLocked {
-				wantPhrase = "Lines locked"
+				wantPhrase = fmt.Sprintf("Lines locked Wed Dec 16, 10:00 PM PT; every pick in week %d is graded against the Locked Line.", tt.week)
 			}
 			if !strings.Contains(summary, wantPhrase) {
 				t.Errorf("summary %q should say %q", summary, wantPhrase)

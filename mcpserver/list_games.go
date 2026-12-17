@@ -64,6 +64,7 @@ func addListGames(server *mcp.Server, opts Options) {
 
 // lineLock is a week's Locked Line as of now.
 type lineLock struct {
+	week   int
 	locked bool
 	at     time.Time
 }
@@ -72,14 +73,15 @@ type lineLock struct {
 // the week's games, so the week has a lock time.
 func weekLineLock(week int, seasonGames []models.Game, now time.Time) lineLock {
 	at, _ := models.LockedLineTime(week, seasonGames)
-	return lineLock{locked: models.IsLineLocked(week, seasonGames, now), at: at}
+	return lineLock{week: week, locked: models.IsLineLocked(week, seasonGames, now), at: at}
 }
 
-// describe says when a week's lines lock, for text summaries.
+// describe says when a week's lines lock, for text summaries. It names the week,
+// because get_today can describe a Game Day in a week other than the current one.
 func (l lineLock) describe() string {
 	when := pacificDay(l.at) + ", " + pacificClock(l.at)
 	if l.locked {
-		return "Lines locked " + when + "; every pick this week is graded against the Locked Line."
+		return fmt.Sprintf("Lines locked %s; every pick in week %d is graded against the Locked Line.", when, l.week)
 	}
 	return "Lines lock " + when + "; until then spreads and totals can still move."
 }

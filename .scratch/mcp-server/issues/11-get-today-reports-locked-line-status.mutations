@@ -7,6 +7,7 @@ locked status reported	mcpserver/get_today.go	LineLocked:   lock.locked,	LineLoc
 lock time reported	mcpserver/get_today.go	LineLocksAt:  pacificRFC3339(lock.at),	LineLocksAt:  "",
 lock time in Pacific	mcpserver/get_today.go	LineLocksAt:  pacificRFC3339(lock.at),	LineLocksAt:  lock.at.UTC().Format(time.RFC3339),
 summary states the lock	mcpserver/get_today.go	b.WriteString(" " + d.lock.describe())	b.WriteString("")
-summary phrases an open line as open	mcpserver/get_today.go	b.WriteString(" " + d.lock.describe())	b.WriteString(" " + lineLock{locked: true, at: d.lock.at}.describe())
-summary uses the lock time	mcpserver/get_today.go	b.WriteString(" " + d.lock.describe())	b.WriteString(" " + lineLock{locked: d.lock.locked, at: time.Now()}.describe())
+summary phrases an open line as open	mcpserver/get_today.go	b.WriteString(" " + d.lock.describe())	b.WriteString(" " + lineLock{week: d.lock.week, locked: true, at: d.lock.at}.describe())
+summary uses the lock time	mcpserver/get_today.go	b.WriteString(" " + d.lock.describe())	b.WriteString(" " + lineLock{week: d.lock.week, locked: d.lock.locked, at: time.Now()}.describe())
 description names the fields	mcpserver/get_today.go	"Game Day, including the Pick Alert it would raise. Each Game Day reports its week's line_locked and " +	"Game Day, including the Pick Alert it would raise. Each Game Day reports its week's lock and " +
+summary names the lock's week	mcpserver/list_games.go	return lineLock{week: week, locked:	return lineLock{week: week + 1, locked:

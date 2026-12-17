@@ -46,3 +46,13 @@ See [spec.md](../spec.md): Tools (`get_today`, `list_games`), Server instruction
 4. **The shared helper touched `list_games` and `set_pick`.** It is behaviour-preserving, and their existing lock tests pass. It goes beyond the ticket's scope.
 5. **Hidden summary state on the wire type.** `GameDay` carries an unexported `lock lineLock` field so the summary can phrase the lock without re-parsing `line_locks_at`. It never reaches JSON or the schema. Passing it beside the `GameDay` would remove it, at the cost of a wider `describeGameDay`.
 
+
+**Open decisions settled 2026-12-17** (grilling, owner said yes to all):
+
+1. `line_locked` stays on both Game Day blocks for one shape. The description keeps "Today's Game Day is always past its week's lock; next_game_day's week may not be."
+2. The shared lock sentence names its week everywhere: "Lines locked Wed Dec 23, 10:00 PM PT; every pick in week 17 is graded against the Locked Line." This changes `list_games`, `set_pick` and `get_today` alike. `lineLock` carries its week, and a new mutation ("summary names the lock's week") is KILLED.
+3. The lock sentence stays last in `get_today`'s summary, after the Pick Alert.
+4. The `weekLineLock` helper stays shared by the three tools.
+5. The unexported `lock` field stays on `GameDay`.
+
+No glossary or ADR changes. The glossary's **Locked Line** already says it freezes before the week's first game, which is why today's Game Day is always locked.
