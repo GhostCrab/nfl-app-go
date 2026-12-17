@@ -35,3 +35,9 @@ Delete it rather than repairing it. If seams are wanted later for testing, decla
 
 1. **Ticket 05's last criterion is half done.** "The 'fails repo-wide' caveat and the interface parameter-order note are removed from `CLAUDE.md`": the parameter-order note went here. Options: strike that half of the criterion in 05, or leave it and note that it is already met.
 2. **`check.sh` no longer looks at imports in `cmd/` and `scripts/`.** The removed guard was a `git grep`, so it also scanned the CLI tools, which `check.sh` never compiles. A CLI tool importing the deleted package would now pass the check and fail the first time someone runs it. This is the general "the check doesn't compile `cmd/` or `scripts/`" gap that ticket 05 already owns, so I added no replacement guard.
+
+**Open decisions settled 2026-12-17** (grilling; the owner said yes to all):
+
+1. Ticket 05 now asks only for removing the "fails repo-wide" caveat. Its paragraph and criterion about the parameter-order note are gone.
+2. The gap is accepted. Until ticket 05 makes `check.sh` build the whole module, nothing checks imports in `cmd/` and `scripts/`. No stopgap guard.
+3. No GLOSSARY.md or ADR changes. The rule that a port is defined where it is consumed already lives in CODING_STANDARDS.
