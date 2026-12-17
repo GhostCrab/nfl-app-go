@@ -1,0 +1,29 @@
+# Coding Standards
+
+Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, gofmt, no `interfaces/` imports) are enforced by `scripts/check.sh` and are not repeated here.
+
+## Front end
+
+- **HTMX first.** Interactivity is server-rendered HTML plus HTMX attributes (`hx-get`, `hx-swap`, `hx-swap-oob`, `sse-swap`), following htmx.org/docs and its SSE extension. Custom JavaScript appears only where no HTMX attribute can do the job, and the diff should say why.
+- **`UseOOBSwap` comes only from SSE.** Shared templates rendered by both page handlers and the SSE handler emit `hx-swap-oob` only when the data sets `UseOOBSwap`, and only the SSE path sets it. A page handler that sets it empties the picks container on week switches.
+- **SSE event names are a two-sided contract.** A renamed or new event changes the broadcaster and every `sse-swap` consumer in the same diff.
+
+## Domain and services
+
+- **Glossary language.** Identifiers, tool descriptions, and user-facing text use the terms in `GLOSSARY.md` (Club Member, Pick, Spread Pick, Over/Under Pick, Game Day, Daily Parlay, Locked Line, Pick Alert) and not the words it lists under _Avoid_.
+- **New logic lives in a specialized service, `models`, or the consuming package.** `PickService` grows only by delegation.
+- **Ports are defined where they are consumed**, as a narrow interface in the package that uses them, with an adapter over concrete services.
+- **Weeks come from the schedule index** (`models.CurrentWeek`, `GetNFLWeekForDate`). Game Days are Pacific-time dates. Calendar arithmetic for weeks is a defect.
+- **Score changes go through `MemoryParlayScorer`**, so in-memory, broadcast, and stored scores stay aligned.
+- **Pick writes go through `UpdateUserPicksForScheduledGames`** (or a method built on it), so picks on started games are preserved and the change stream fans the write out to dashboards.
+
+## Visibility and access
+
+- **Other members' picks pass through `services.PickVisibilityService.FilterVisibleUserPicks`** before reaching any page, API, or MCP tool. Showing a pick before its deadline is the most damaging bug this app can have, so any diff that exposes picks gets a line-by-line read of that path.
+- **Acting member comes from the authenticated identity**, never from a request parameter, except in explicit admin flows on the website.
+
+## Tests
+
+- **Tests assert observable behaviour** at the agreed seams: tool results, HTTP responses, stored documents. They avoid internal call order or private structs.
+- **Time-dependent tests fix "now" in `America/Los_Angeles`**, table-driven, in the style of `models/schedule_test.go`.
+- **Database-backed tests use the test harness** (its own prefixed throwaway database) and never contact ESPN or the ops database.

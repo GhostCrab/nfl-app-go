@@ -21,9 +21,11 @@ These come from the project owner and override default instincts:
 go build -o nfl-app .          # build the server (the root package only)
 go run .                       # run; requires MongoDB + .env
 air                            # hot reload (builds to ./tmp/main, watches go/html/tmpl)
-go test ./models/... ./services/...                           # the only packages with tests
+scripts/check.sh               # THE check: build, all tests, gofmt on changed files, guards
 go test ./models/ -run TestCurrentWeekRollsForwardWhenAWeekFinishes -v   # single test
 ```
+
+`scripts/check.sh` is the source of truth for what "passing" means. The pre-commit hook runs it on staged files once a clone has `git config core.hooksPath .githooks`. Review standards live in [CODING_STANDARDS.md](CODING_STANDARDS.md).
 
 **`go build ./...` and `go vet ./...` fail repo-wide, and not because of your change.** Three packages are permanently broken:
 
@@ -122,19 +124,11 @@ JWT in an `auth_token` cookie, verified by [middleware/auth.go](middleware/auth.
 
 The README's "Annual Season Updates" section has the full checklist and current line numbers.
 
-## Ticket workflow
-
-Tickets under `.scratch/<feature>/issues/` are worked one per session in a fixed **loop**. Open every message during the loop with the step marker, for example `📍 Ticket 02 · Step 3/5: grill open decisions`.
-
-1. **Clear.** The owner runs `/clear`.
-2. **Implement.** The owner runs `/implement <ticket path>`. Build it test-first and run `/code-review`. Then append a `## Comments` entry to the ticket listing what was built and every **open decision** (judgement calls the ticket or spec left unsettled, deviations, follow-ups), set `Status: resolved`, and commit.
-3. **Grill open decisions.** Start this step yourself the moment step 2 commits: run the `grilling` and `domain-modeling` skills on the open decisions, updating `GLOSSARY.md`, ADRs, the spec and later tickets as answers land. Commit when the frontier is empty. With no open decisions, say so and move on.
-4. **Retro.** Prompt the owner to run `/retro`. Apply the changes they accept, then commit.
-5. **Next.** Name the next frontier ticket (its blockers all `resolved`) and give the owner the exact commands: `/clear`, then `/implement <path>`.
-
-Commit directly on `main`, one commit per step, unless the owner names another branch. Pushing belongs to the owner.
-
 ## Agent skills
+
+### Ticket workflow
+
+Working a `.scratch/` ticket (`/implement <ticket>`): follow [docs/agents/ticket-workflow.md](docs/agents/ticket-workflow.md), including its step marker and per-step commits on `main`.
 
 ### Issue tracker
 

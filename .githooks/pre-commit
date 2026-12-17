@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Runs the repo check against staged files. Enable with: git config core.hooksPath .githooks
+exec "$(git rev-parse --show-toplevel)/scripts/check.sh" --staged
