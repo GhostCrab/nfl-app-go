@@ -29,3 +29,9 @@ MCP daily parlay counts a void like a push	mcpserver/get_today.go	case models.Pi
 a void pick has its own class	models/pick.go	return "void-pick-class"	return "yellow-pick-class"	./handlers
 analytics leave void picks out	handlers/analytics.go	if pick.Result == models.PickResultPending || pick.Result == models.PickResultVoid {	if pick.Result == models.PickResultPending {	./handlers
 game list sorts cancelled games last	services/database_game_service.go	models.GameStateCancelled: 4,	models.GameStateCancelled: 0,	./services
+a void pick reads Void on a live update	templates/dashboard.html	{{define "pick-item-update"}}\n        {{$pick := .Pick}}\n        {{$void := eq $pick.Result "void"}}	{{define "pick-item-update"}}\n        {{$pick := .Pick}}\n        {{$void := false}}	./handlers
+a void pick reads Void on the page	templates/dashboard.html	{{define "unified-pick-item"}}\n        {{$pick := .Pick}}\n        {{$void := eq $pick.Result "void"}}	{{define "unified-pick-item"}}\n        {{$pick := .Pick}}\n        {{$void := false}}	./handlers
+a postponed game reads Postponed in the game grid	templates/partials/games.html	\n                    {{else if eq .State "postponed"}}	\n                    {{else if false}}	./handlers
+a cancelled game reads Cancelled in the game grid	templates/partials/games.html	\n                    {{else if eq .State "cancelled"}}	\n                    {{else if false}}	./handlers
+a postponed game reads Postponed on a live update	templates/partials/games.html	\n        {{else if eq .State "postponed"}}	\n        {{else if false}}	./handlers
+a cancelled game reads Cancelled on a live update	templates/partials/games.html	\n        {{else if eq .State "cancelled"}}	\n        {{else if false}}	./handlers

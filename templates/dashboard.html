@@ -338,6 +338,7 @@ This prevents the picks-container from becoming empty during week switching.
     <!-- CRITICAL: Matches game-row-update pattern - updates BOTH pick-item AND live-expansion with OOB -->
     {{define "pick-item-update"}}
         {{$pick := .Pick}}
+        {{$void := eq $pick.Result "void"}}
         {{$games := .Games}}
         {{$isCurrentUser := .IsCurrentUser}}
         {{$game := findGameByID $games $pick.GameID}}
@@ -375,7 +376,7 @@ This prevents the picks-container from becoming empty during week switching.
                             <img class="team-img" src="https://api.iconify.design/mdi/chevron-double-up.svg" alt="OVR"/>
                             {{if and $game $game.HasOdds}}
                                 <div class="pick-value">
-                                    {{if eq $pick.Result "void"}}
+                                    {{if $void}}
                                         <span class="target-value void-label">Void</span>
                                     {{else if ne $game.State "scheduled"}}
                                         {{$currentTotal := add $game.AwayScore $game.HomeScore}}
@@ -408,7 +409,7 @@ This prevents the picks-container from becoming empty during week switching.
                             <img class="team-img" src="https://api.iconify.design/mdi/chevron-double-down.svg" alt="UND"/>
                             {{if and $game $game.HasOdds}}
                                 <div class="pick-value">
-                                    {{if eq $pick.Result "void"}}
+                                    {{if $void}}
                                         <span class="target-value void-label">Void</span>
                                     {{else if ne $game.State "scheduled"}}
                                         {{$currentTotal := add $game.AwayScore $game.HomeScore}}
@@ -443,7 +444,7 @@ This prevents the picks-container from becoming empty during week switching.
                         {{if and $game (or (contains $pick.TeamName $game.Away) (eq $pick.TeamName $game.Away))}}
                             <img class="team-img" src="{{$game.GetAwayTeamIconURL}}" alt="{{$game.Away}}" onerror="this.style.display='none'"/>
                             <div class="pick-value">
-                                {{if eq $pick.Result "void"}}
+                                {{if $void}}
                                     <span class="target-value void-label">Void</span>
                                 {{else if ne $game.State "scheduled"}}
                                     {{$differential := minus $game.HomeScore $game.AwayScore}}
@@ -468,7 +469,7 @@ This prevents the picks-container from becoming empty during week switching.
                         {{else if and $game (or (contains $pick.TeamName $game.Home) (eq $pick.TeamName $game.Home))}}
                             <img class="team-img" src="{{$game.GetHomeTeamIconURL}}" alt="{{$game.Home}}" onerror="this.style.display='none'"/>
                             <div class="pick-value">
-                                {{if eq $pick.Result "void"}}
+                                {{if $void}}
                                     <span class="target-value void-label">Void</span>
                                 {{else if ne $game.State "scheduled"}}
                                     {{$differential := minus $game.AwayScore $game.HomeScore}}
@@ -533,6 +534,7 @@ This prevents the picks-container from becoming empty during week switching.
     <!-- Unified Pick Item Template -->
     {{define "unified-pick-item"}}
         {{$pick := .Pick}}
+        {{$void := eq $pick.Result "void"}}
         {{$games := .Games}}
         {{$isCurrentUser := .IsCurrentUser}}
         {{$game := findGameByID $games $pick.GameID}}
@@ -570,7 +572,7 @@ This prevents the picks-container from becoming empty during week switching.
                             <img class="team-img" src="https://api.iconify.design/mdi/chevron-double-up.svg" alt="OVR"/>
                             {{if and $game $game.HasOdds}}
                                 <div class="pick-value">
-                                    {{if eq $pick.Result "void"}}
+                                    {{if $void}}
                                         <span class="target-value void-label">Void</span>
                                     {{else if ne $game.State "scheduled"}}
                                         {{$currentTotal := add $game.AwayScore $game.HomeScore}}
@@ -603,7 +605,7 @@ This prevents the picks-container from becoming empty during week switching.
                             <img class="team-img" src="https://api.iconify.design/mdi/chevron-double-down.svg" alt="UND"/>
                             {{if and $game $game.HasOdds}}
                                 <div class="pick-value">
-                                    {{if eq $pick.Result "void"}}
+                                    {{if $void}}
                                         <span class="target-value void-label">Void</span>
                                     {{else if ne $game.State "scheduled"}}
                                         {{$currentTotal := add $game.AwayScore $game.HomeScore}}
@@ -638,7 +640,7 @@ This prevents the picks-container from becoming empty during week switching.
                         {{if and $game (or (contains $pick.TeamName $game.Away) (eq $pick.TeamName $game.Away))}}
                             <img class="team-img" src="{{$game.GetAwayTeamIconURL}}" alt="{{$game.Away}}" onerror="this.style.display='none'"/>
                             <div class="pick-value">
-                                {{if eq $pick.Result "void"}}
+                                {{if $void}}
                                     <span class="target-value void-label">Void</span>
                                 {{else if ne $game.State "scheduled"}}
                                     {{$differential := minus $game.HomeScore $game.AwayScore}}
@@ -663,7 +665,7 @@ This prevents the picks-container from becoming empty during week switching.
                         {{else if and $game (or (contains $pick.TeamName $game.Home) (eq $pick.TeamName $game.Home))}}
                             <img class="team-img" src="{{$game.GetHomeTeamIconURL}}" alt="{{$game.Home}}" onerror="this.style.display='none'"/>
                             <div class="pick-value">
-                                {{if eq $pick.Result "void"}}
+                                {{if $void}}
                                     <span class="target-value void-label">Void</span>
                                 {{else if ne $game.State "scheduled"}}
                                     {{$differential := minus $game.AwayScore $game.HomeScore}}

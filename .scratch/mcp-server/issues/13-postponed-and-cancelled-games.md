@@ -118,3 +118,5 @@ Not guarded, because no test can catch them:
 
 1. A pick made before the Locked Line on a game whose line never posts stays pending, and the admin fixes it through an Admin Correction if it ever happens. No code change: the owner judged it never happens.
 2. GLOSSARY.md gains **Off the board**, under Locked Line: a game with no line once its week's Locked Line has taken effect, which can be picked only through an Admin Correction. The code keeps `IsOffTheBoard`, and the site keeps saying "no line".
+
+**Retro 2026-12-17.** `scripts/mutate.sh` now mutates templates in place, so the template rules joined the mutations file: 35 of 35 guarded. The dashboard's 8 Void branches test one `$void` set at the top of each pick-item template. Ticket 16 files the live scorer grouping by weekday, found while pointing it at the shared rule.

@@ -10,8 +10,12 @@
 # <old> must occur exactly once in <file>. Packages default to the file's own
 # directory; name others when the guarding tests live elsewhere (for example a
 # models change tested from ./mcpserver/). MUTATE_RUN narrows go test -run.
-# The mutated copy reaches go test through -overlay, so the working tree never
-# changes and stopping a run part-way is safe.
+# A mutated .go file reaches go test through -overlay, so the working tree never
+# changes. Any other file (a template, which tests read from disk where -overlay
+# doesn't reach) is mutated in place and restored when its run ends, even on
+# Ctrl-C. Such a file must have no unstaged changes, so `git checkout -- <file>`
+# restores it if a run is killed outright. In -f mode these run one at a time,
+# after the .go mutations, so no other run sees the edit.
 #
 # To switch off a branch, write `if cond && false {`. A plain `if false {` can
 # leave cond's variables unused, which does not build.
@@ -47,7 +51,10 @@ esac
 # never passes through a command line, where Git Bash started from a Windows
 # program would glob-expand it (a lone "{" is mangled).
 exec python - "$@" <<'EOF'
-import concurrent.futures, json, os, re, subprocess, sys, tempfile
+import concurrent.futures, json, os, re, signal, subprocess, sys, tempfile
+
+# A terminated run still restores a file mutated in place (see in_place).
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
 
 def source(file, old):
     """Returns (file contents, None) when old occurs exactly once, else (None, why not)."""
@@ -61,23 +68,41 @@ def source(file, old):
         return None, f"<old> occurs {count} times in {file}; it must occur exactly once"
     return original, None
 
+def write(path, text):
+    # Literal, byte-preserving write (line endings untouched).
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+
+def go_test(pkgs, *flags):
+    return subprocess.run(["go", "test", *flags, "-count=1", "-run", os.environ.get("MUTATE_RUN", "."), *pkgs],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+def in_place(file):
+    return not file.endswith(".go")
+
 def mutate(file, old, new, pkgs):
-    """Run the tests against the mutated file through -overlay. Returns (verdict, detail lines)."""
+    """Run the tests against the mutated file. Returns (verdict, detail lines)."""
     original, problem = source(file, old)
     if problem:
         return "not applied", [problem]
     pkgs = pkgs or ["./" + os.path.dirname(file) + "/"]
-    with tempfile.TemporaryDirectory() as tmp:
-        mutated = os.path.join(tmp, os.path.basename(file))
-        # Literal, byte-preserving replacement (line endings untouched).
-        with open(mutated, "w", encoding="utf-8", newline="") as f:
-            f.write(original.replace(old, new, 1))
-        overlay = os.path.join(tmp, "overlay.json")
-        with open(overlay, "w", encoding="utf-8") as f:
-            json.dump({"Replace": {os.path.abspath(file): mutated}}, f)
-        run = subprocess.run(["go", "test", "-overlay", overlay, "-count=1",
-                              "-run", os.environ.get("MUTATE_RUN", "."), *pkgs],
-                             capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if in_place(file):
+        if subprocess.run(["git", "diff", "--quiet", "--", file]).returncode != 0 or \
+                subprocess.run(["git", "ls-files", "--error-unmatch", file], capture_output=True).returncode != 0:
+            return "not applied", [f"{file} is mutated in place, so it must be tracked with no unstaged changes: stage it first"]
+        try:
+            write(file, original.replace(old, new, 1))
+            run = go_test(pkgs)
+        finally:
+            write(file, original)
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            mutated = os.path.join(tmp, os.path.basename(file))
+            write(mutated, original.replace(old, new, 1))
+            overlay = os.path.join(tmp, "overlay.json")
+            with open(overlay, "w", encoding="utf-8") as f:
+                json.dump({"Replace": {os.path.abspath(file): mutated}}, f)
+            run = go_test(pkgs, "-overlay", overlay)
     lines = (run.stdout + run.stderr).splitlines()
     if any(re.search(r"\[(build|setup) failed\]", l) or l.startswith("# ") for l in lines):
         detail = [l for l in lines if not re.match(r"(ok|FAIL|---|=== )", l)][:10]
@@ -123,13 +148,18 @@ if args[0] != "-f":
 
 listed, failed = mutations(args[1]), 0
 width = max((len(label) for label, *_ in listed), default=0)
+# .go mutations run in parallel through -overlay. In-place ones run afterwards,
+# one at a time, since every concurrent test run would read the edited file.
+overlaid = [m for m in listed if not in_place(m[1])]
 with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("MUTATE_JOBS", "4"))) as pool:
-    results = pool.map(lambda m: mutate(*m[1:]), listed)
-    for (label, *_), (verdict, detail) in zip(listed, results):
-        print(f"{label:<{width}}  {verdict}", flush=True)
-        if verdict != "guarded":
-            print("".join("    " + l + "\n" for l in detail[:5]), end="", flush=True)
-            failed += 1
+    results = dict(zip(map(id, overlaid), pool.map(lambda m: mutate(*m[1:]), overlaid)))
+for m in listed:
+    label = m[0]
+    verdict, detail = results[id(m)] if id(m) in results else mutate(*m[1:])
+    print(f"{label:<{width}}  {verdict}", flush=True)
+    if verdict != "guarded":
+        print("".join("    " + l + "\n" for l in detail[:5]), end="", flush=True)
+        failed += 1
 print(f"{len(listed) - failed} of {len(listed)} rules guarded.")
 sys.exit(1 if failed else 0)
 EOF
