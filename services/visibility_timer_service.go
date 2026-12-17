@@ -9,15 +9,15 @@ import (
 
 // VisibilityTimerService manages automatic pick visibility updates
 type VisibilityTimerService struct {
-	visibilityService *PickVisibilityService
-	broadcastHandler  func(eventType, data string) // Handler for SSE broadcasts
-	pickRefreshHandler func(season, week int) // Handler for generating full pick container updates
-	currentSeason     int
-	ticker            *time.Ticker
-	stopChan          chan struct{}
-	wg                sync.WaitGroup
-	mu                sync.RWMutex
-	lastCheck         time.Time
+	visibilityService  *PickVisibilityService
+	broadcastHandler   func(eventType, data string) // Handler for SSE broadcasts
+	pickRefreshHandler func(season, week int)       // Handler for generating full pick container updates
+	currentSeason      int
+	ticker             *time.Ticker
+	stopChan           chan struct{}
+	wg                 sync.WaitGroup
+	mu                 sync.RWMutex
+	lastCheck          time.Time
 }
 
 // NewVisibilityTimerService creates a new visibility timer service

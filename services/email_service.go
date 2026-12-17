@@ -35,10 +35,10 @@ func NewEmailService(config EmailConfig) *EmailService {
 // SendPasswordResetEmail sends a password reset email
 func (e *EmailService) SendPasswordResetEmail(toEmail, toName, resetToken, baseURL string) error {
 	resetURL := fmt.Sprintf("%s/reset-password?token=%s", baseURL, resetToken)
-	
+
 	// Email subject and body
 	subject := "NFL Games - Password Reset"
-	
+
 	// HTML email template
 	htmlTemplate := `
 <!DOCTYPE html>
@@ -158,7 +158,7 @@ This email was sent to {{.Email}} because a password reset was requested for you
 func (e *EmailService) sendEmail(to, subject, textBody, htmlBody string) error {
 	// SMTP server configuration
 	smtpAddr := fmt.Sprintf("%s:%s", e.config.SMTPHost, e.config.SMTPPort)
-	
+
 	// Connect to the SMTP server
 	conn, err := net.Dial("tcp", smtpAddr)
 	if err != nil {
@@ -209,10 +209,10 @@ func (e *EmailService) sendEmail(to, subject, textBody, htmlBody string) error {
 
 	// Email headers and body
 	from := fmt.Sprintf("%s <%s>", e.config.FromName, e.config.FromEmail)
-	
+
 	// Create multipart message
 	boundary := "boundary123456789"
-	
+
 	msg := fmt.Sprintf(`From: %s
 To: %s
 Subject: %s
@@ -243,11 +243,11 @@ Content-Type: text/html; charset=UTF-8
 
 // IsConfigured checks if the email service is properly configured
 func (e *EmailService) IsConfigured() bool {
-	return e.config.SMTPHost != "" && 
-		   e.config.SMTPPort != "" && 
-		   e.config.SMTPUsername != "" && 
-		   e.config.SMTPPassword != "" && 
-		   e.config.FromEmail != ""
+	return e.config.SMTPHost != "" &&
+		e.config.SMTPPort != "" &&
+		e.config.SMTPUsername != "" &&
+		e.config.SMTPPassword != "" &&
+		e.config.FromEmail != ""
 }
 
 // TestConnection tests the SMTP connection
@@ -257,7 +257,7 @@ func (e *EmailService) TestConnection() error {
 	}
 
 	smtpAddr := fmt.Sprintf("%s:%s", e.config.SMTPHost, e.config.SMTPPort)
-	
+
 	// Connect to the SMTP server
 	conn, err := net.Dial("tcp", smtpAddr)
 	if err != nil {
@@ -291,4 +291,3 @@ func (e *EmailService) TestConnection() error {
 
 	return nil
 }
-

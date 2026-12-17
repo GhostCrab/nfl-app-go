@@ -3,20 +3,20 @@ package models
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"time"
 	"golang.org/x/crypto/bcrypt"
+	"time"
 )
 
 // User represents a user in the system
 type User struct {
-	ID                int       `json:"id" bson:"_id"`
-	Name              string    `json:"name" bson:"name"`
-	Email             string    `json:"email" bson:"email"`
-	Password          string    `json:"-" bson:"password"` // Never serialize password in JSON
-	ResetToken        string    `json:"-" bson:"resetToken,omitempty"` // Password reset token
-	ResetTokenExpiry  *time.Time `json:"-" bson:"resetTokenExpiry,omitempty"` // Token expiry
-	CreatedAt         time.Time `json:"createdAt" bson:"createdAt"`
-	UpdatedAt         time.Time `json:"updatedAt" bson:"updatedAt"`
+	ID               int        `json:"id" bson:"_id"`
+	Name             string     `json:"name" bson:"name"`
+	Email            string     `json:"email" bson:"email"`
+	Password         string     `json:"-" bson:"password"`                   // Never serialize password in JSON
+	ResetToken       string     `json:"-" bson:"resetToken,omitempty"`       // Password reset token
+	ResetTokenExpiry *time.Time `json:"-" bson:"resetTokenExpiry,omitempty"` // Token expiry
+	CreatedAt        time.Time  `json:"createdAt" bson:"createdAt"`
+	UpdatedAt        time.Time  `json:"updatedAt" bson:"updatedAt"`
 }
 
 // LoginRequest represents login form data
@@ -78,12 +78,12 @@ func (u *User) GenerateResetToken() error {
 	if _, err := rand.Read(bytes); err != nil {
 		return err
 	}
-	
+
 	u.ResetToken = hex.EncodeToString(bytes)
 	expiry := time.Now().Add(24 * time.Hour) // Token expires in 24 hours
 	u.ResetTokenExpiry = &expiry
 	u.UpdatedAt = time.Now()
-	
+
 	return nil
 }
 
@@ -92,11 +92,11 @@ func (u *User) IsResetTokenValid(token string) bool {
 	if u.ResetToken == "" || u.ResetTokenExpiry == nil {
 		return false
 	}
-	
+
 	if u.ResetToken != token {
 		return false
 	}
-	
+
 	return time.Now().Before(*u.ResetTokenExpiry)
 }
 

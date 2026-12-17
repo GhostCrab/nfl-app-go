@@ -17,7 +17,7 @@ func (r *MongoUserRepository) FindByID(ctx context.Context, userID int) (*models
 
 	var user models.User
 	filter := bson.M{"id": userID}
-	
+
 	err := r.collection.FindOne(ctx, filter).Decode(&user)
 	if err != nil {
 		if err == mongo.ErrNoDocuments {

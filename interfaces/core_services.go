@@ -9,12 +9,12 @@ import (
 // This replaces the concrete services.GameService dependency
 type GameServiceInterface interface {
 	GetGames() ([]models.Game, error)
-	GetGamesBySeason(season int) ([]models.Game, error) 
+	GetGamesBySeason(season int) ([]models.Game, error)
 	GetGameByID(gameID int) (*models.Game, error)
 	HealthCheck() bool
 }
 
-// PickServiceInterface defines the core pick operations used by handlers  
+// PickServiceInterface defines the core pick operations used by handlers
 // This replaces the concrete *services.PickService dependency
 type PickServiceInterface interface {
 	GetUserPicksForWeek(ctx context.Context, userID, season, week int) (*models.UserPicks, error)

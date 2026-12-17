@@ -16,8 +16,8 @@ import (
 func GetTemplateFuncs() template.FuncMap {
 	return template.FuncMap{
 		// Basic math functions
-		"add":   func(a, b int) int { return a + b },
-		"sub":   func(a, b float64) float64 { return a - b },
+		"add": func(a, b int) int { return a + b },
+		"sub": func(a, b float64) float64 { return a - b },
 		"minus": func(a, b interface{}) interface{} {
 			// Handle both int and float64
 			switch va := a.(type) {
@@ -33,8 +33,13 @@ func GetTemplateFuncs() template.FuncMap {
 			return 0
 		},
 		"plus": func(a, b int) int { return a + b },
-		"mul":     func(a, b float64) float64 { return a * b },
-		"abs":     func(a float64) float64 { if a < 0 { return -a }; return a },
+		"mul":  func(a, b float64) float64 { return a * b },
+		"abs": func(a float64) float64 {
+			if a < 0 {
+				return -a
+			}
+			return a
+		},
 		"float64": func(i int) float64 { return float64(i) },
 		"ceil":    func(f float64) int { return int(f + 0.999999) },
 		"clamp": func(val, min, max float64) float64 {

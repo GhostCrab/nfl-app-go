@@ -10,8 +10,8 @@ import (
 
 // AuthService handles authentication operations
 type AuthService struct {
-	userRepo   UserRepository
-	jwtSecret  []byte
+	userRepo    UserRepository
+	jwtSecret   []byte
 	tokenExpiry time.Duration
 }
 

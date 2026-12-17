@@ -14,15 +14,15 @@ import (
 
 // LegacyGameData represents the structure from legacy JSON files
 type LegacyGameData struct {
-	ID        int     `json:"id"`
-	Date      string  `json:"date"`
-	Week      int     `json:"week"`
-	Away      string  `json:"away"`
-	Home      string  `json:"home"`
-	State     int     `json:"state"`
-	AwayScore int     `json:"awayScore"`
-	HomeScore int     `json:"homeScore"`
-	Quarter   int     `json:"quarter"`
+	ID        int         `json:"id"`
+	Date      string      `json:"date"`
+	Week      int         `json:"week"`
+	Away      string      `json:"away"`
+	Home      string      `json:"home"`
+	State     int         `json:"state"`
+	AwayScore int         `json:"awayScore"`
+	HomeScore int         `json:"homeScore"`
+	Quarter   int         `json:"quarter"`
 	Odds      *LegacyOdds `json:"odds,omitempty"`
 }
 
@@ -41,9 +41,9 @@ type LegacyPickData struct {
 
 // LegacyImportService handles importing legacy data
 type LegacyImportService struct {
-	gameRepo         *database.MongoGameRepository
-	userRepo         *database.MongoUserRepository
-	weeklyPicksRepo  *database.MongoWeeklyPicksRepository
+	gameRepo          *database.MongoGameRepository
+	userRepo          *database.MongoUserRepository
+	weeklyPicksRepo   *database.MongoWeeklyPicksRepository
 	resultCalcService *ResultCalculationService
 }
 
@@ -60,20 +60,20 @@ func NewLegacyImportService(gameRepo *database.MongoGameRepository, userRepo *da
 // ImportAllLegacyData imports both games and picks from legacy-dbs directory
 func (s *LegacyImportService) ImportAllLegacyData(legacyDbsPath string) error {
 	log.Println("LegacyImport: Starting legacy data import...")
-	
+
 	// Import games for each season
 	seasons := []int{2023, 2024, 2025, 2026}
-	
+
 	for _, season := range seasons {
 		log.Printf("LegacyImport: Importing %d season data...", season)
-		
+
 		// Import games
 		gamesFile := filepath.Join(legacyDbsPath, fmt.Sprintf("%d_games", season))
 		if err := s.ImportGames(gamesFile, season); err != nil {
 			log.Printf("LegacyImport: Error importing %d games: %v", season, err)
 			return err
 		}
-		
+
 		// Import picks
 		picksFile := filepath.Join(legacyDbsPath, fmt.Sprintf("%d_picks", season))
 		if err := s.ImportPicks(picksFile, season); err != nil {
@@ -81,7 +81,7 @@ func (s *LegacyImportService) ImportAllLegacyData(legacyDbsPath string) error {
 			return err
 		}
 	}
-	
+
 	log.Println("LegacyImport: Successfully imported all legacy data!")
 	return nil
 }
@@ -89,21 +89,21 @@ func (s *LegacyImportService) ImportAllLegacyData(legacyDbsPath string) error {
 // ImportGames imports games from a legacy games JSON file
 func (s *LegacyImportService) ImportGames(filePath string, season int) error {
 	log.Printf("LegacyImport: Reading games file: %s", filePath)
-	
+
 	// Read the JSON file
 	data, err := ioutil.ReadFile(filePath)
 	if err != nil {
 		return fmt.Errorf("failed to read games file %s: %w", filePath, err)
 	}
-	
+
 	// Parse legacy games data
 	var legacyGames []LegacyGameData
 	if err := json.Unmarshal(data, &legacyGames); err != nil {
 		return fmt.Errorf("failed to parse games JSON: %w", err)
 	}
-	
+
 	log.Printf("LegacyImport: Found %d games in %s", len(legacyGames), filePath)
-	
+
 	// Convert to our Game model
 	games := make([]*models.Game, 0, len(legacyGames))
 	for _, legacyGame := range legacyGames {
@@ -114,14 +114,14 @@ func (s *LegacyImportService) ImportGames(filePath string, season int) error {
 		}
 		games = append(games, game)
 	}
-	
+
 	log.Printf("LegacyImport: Converted %d games for %d season", len(games), season)
-	
+
 	// Bulk insert games
 	if err := s.gameRepo.BulkUpsertGames(games); err != nil {
 		return fmt.Errorf("failed to insert games: %w", err)
 	}
-	
+
 	log.Printf("LegacyImport: Successfully imported %d games for %d season", len(games), season)
 	return nil
 }
@@ -133,7 +133,7 @@ func (s *LegacyImportService) convertLegacyGame(legacy LegacyGameData, season in
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse date '%s': %w", legacy.Date, err)
 	}
-	
+
 	// Convert legacy state to our GameState
 	var gameState models.GameState
 	switch legacy.State {
@@ -146,7 +146,7 @@ func (s *LegacyImportService) convertLegacyGame(legacy LegacyGameData, season in
 	default:
 		gameState = models.GameStateScheduled
 	}
-	
+
 	// Create the game
 	game := &models.Game{
 		ID:        legacy.ID,
@@ -160,7 +160,7 @@ func (s *LegacyImportService) convertLegacyGame(legacy LegacyGameData, season in
 		HomeScore: legacy.HomeScore,
 		Quarter:   legacy.Quarter,
 	}
-	
+
 	// Add odds if available
 	if legacy.Odds != nil {
 		game.Odds = &models.Odds{
@@ -168,7 +168,7 @@ func (s *LegacyImportService) convertLegacyGame(legacy LegacyGameData, season in
 			OU:     legacy.Odds.OU,
 		}
 	}
-	
+
 	return game, nil
 }
 
@@ -176,21 +176,21 @@ func (s *LegacyImportService) convertLegacyGame(legacy LegacyGameData, season in
 func (s *LegacyImportService) ImportPicks(filePath string, season int) error {
 	ctx := context.Background()
 	log.Printf("LegacyImport: Reading picks file: %s", filePath)
-	
+
 	// Read the JSON file
 	data, err := ioutil.ReadFile(filePath)
 	if err != nil {
 		return fmt.Errorf("failed to read picks file %s: %w", filePath, err)
 	}
-	
+
 	// Parse legacy picks data
 	var legacyPicks []LegacyPickData
 	if err := json.Unmarshal(data, &legacyPicks); err != nil {
 		return fmt.Errorf("failed to parse picks JSON: %w", err)
 	}
-	
+
 	log.Printf("LegacyImport: Found %d picks in %s", len(legacyPicks), filePath)
-	
+
 	// Check if picks for this season already exist by checking WeeklyPicks documents
 	existingWeeklyPicks, err := s.weeklyPicksRepo.FindBySeason(ctx, season)
 	if err != nil {
@@ -199,9 +199,9 @@ func (s *LegacyImportService) ImportPicks(filePath string, season int) error {
 		log.Printf("LegacyImport: Found %d existing weekly picks documents for season %d. Skipping import to avoid duplicates.", len(existingWeeklyPicks), season)
 		return nil
 	}
-	
+
 	// Group legacy picks by user and week for WeeklyPicks storage
-	gameWeekMap := make(map[int]int) // Cache game ID to week mapping
+	gameWeekMap := make(map[int]int)                      // Cache game ID to week mapping
 	userWeekPicks := make(map[int]map[int][]*models.Pick) // [userID][week] -> picks array
 
 	userPickCount := make(map[int]int)
@@ -300,23 +300,23 @@ func (s *LegacyImportService) ImportPicks(filePath string, season int) error {
 	log.Printf("  - Weekly documents created: %d", weeklyDocsCreated)
 	log.Printf("  - Spread picks: %d", pickTypeCount[models.PickTypeSpread])
 	log.Printf("  - Over/Under picks: %d", pickTypeCount[models.PickTypeOverUnder])
-	
+
 	// Log user pick counts
 	for userID, count := range userPickCount {
 		log.Printf("  - User %d: %d picks", userID, count)
 	}
-	
+
 	return nil
 }
 
 // GetImportSummary returns a summary of what would be imported
 func (s *LegacyImportService) GetImportSummary(legacyDbsPath string) error {
 	log.Println("LegacyImport: Analyzing legacy data files...")
-	
+
 	seasons := []int{2023, 2024, 2025, 2026}
 	totalGames := 0
 	totalPicks := 0
-	
+
 	for _, season := range seasons {
 		// Analyze games file
 		gamesFile := filepath.Join(legacyDbsPath, fmt.Sprintf("%d_games", season))
@@ -325,13 +325,13 @@ func (s *LegacyImportService) GetImportSummary(legacyDbsPath string) error {
 			log.Printf("LegacyImport: Cannot read %s: %v", gamesFile, err)
 			continue
 		}
-		
+
 		var legacyGames []LegacyGameData
 		if err := json.Unmarshal(gamesData, &legacyGames); err != nil {
 			log.Printf("LegacyImport: Cannot parse %s: %v", gamesFile, err)
 			continue
 		}
-		
+
 		// Analyze picks file
 		picksFile := filepath.Join(legacyDbsPath, fmt.Sprintf("%d_picks", season))
 		picksData, err := ioutil.ReadFile(picksFile)
@@ -339,30 +339,30 @@ func (s *LegacyImportService) GetImportSummary(legacyDbsPath string) error {
 			log.Printf("LegacyImport: Cannot read %s: %v", picksFile, err)
 			continue
 		}
-		
+
 		var legacyPicks []LegacyPickData
 		if err := json.Unmarshal(picksData, &legacyPicks); err != nil {
 			log.Printf("LegacyImport: Cannot parse %s: %v", picksFile, err)
 			continue
 		}
-		
+
 		log.Printf("LegacyImport: %d Season Summary:", season)
 		log.Printf("  - Games: %d", len(legacyGames))
 		log.Printf("  - Picks: %d", len(legacyPicks))
-		
+
 		// Analyze date range
 		if len(legacyGames) > 0 {
 			log.Printf("  - First game: %s", legacyGames[0].Date)
 			log.Printf("  - Last game: %s", legacyGames[len(legacyGames)-1].Date)
 		}
-		
+
 		totalGames += len(legacyGames)
 		totalPicks += len(legacyPicks)
 	}
-	
+
 	log.Printf("LegacyImport: Total Summary:")
 	log.Printf("  - Total games across all seasons: %d", totalGames)
 	log.Printf("  - Total picks across all seasons: %d", totalPicks)
-	
+
 	return nil
 }

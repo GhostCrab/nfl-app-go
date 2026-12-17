@@ -43,10 +43,10 @@ func (d *DemoGameService) GetGamesBySeason(season int) ([]models.Game, error) {
 	}
 
 	log.Printf("DemoGameService: Got %d games from ESPN for %d", len(games), season)
-	
+
 	// Try to enrich a limited number of games with odds to avoid hanging
 	enrichedGames := d.espnService.EnrichGamesWithOddsLimited(games, 20) // Only try first 20 games
-	
+
 	demoGames := d.makeDemoGames(enrichedGames)
 	log.Printf("DemoGameService: Returning %d demo games for %d", len(demoGames), season)
 	return demoGames, nil
@@ -58,13 +58,13 @@ func (d *DemoGameService) GetGameByID(gameID int) (*models.Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	
+
 	for _, game := range games {
 		if game.ID == gameID {
 			return &game, nil
 		}
 	}
-	
+
 	return nil, fmt.Errorf("game with ID %d not found", gameID)
 }
 
@@ -121,7 +121,7 @@ func (d *DemoGameService) makeGameLive(game models.Game) models.Game {
 // getSampleGames returns fallback sample data when ESPN is unavailable
 func (d *DemoGameService) getSampleGames(season int) []models.Game {
 	now := time.Now()
-	
+
 	return []models.Game{
 		{
 			ID:        1,

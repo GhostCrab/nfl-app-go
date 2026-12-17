@@ -129,4 +129,3 @@ func (r *MongoUserRepository) DeleteUser(id int) error {
 	_, err := r.collection.DeleteOne(ctx, bson.M{"_id": id})
 	return err
 }
-

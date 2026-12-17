@@ -27,7 +27,7 @@ func (s *DatabaseGameService) GetGames() ([]models.Game, error) {
 }
 
 func (s *DatabaseGameService) GetGamesBySeason(season int) ([]models.Game, error) {
-	
+
 	gamePointers, err := s.gameRepo.GetGamesBySeason(season)
 	if err != nil {
 		return nil, err
@@ -42,7 +42,7 @@ func (s *DatabaseGameService) GetGamesBySeason(season int) ([]models.Game, error
 	// Sort games: in-progress first, then upcoming, then completed, all by time
 	sort.Slice(games, func(i, j int) bool {
 		gameI, gameJ := games[i], games[j]
-		
+
 		// Priority order: in_play > scheduled > completed
 		statusOrder := map[models.GameState]int{
 			models.GameStateInPlay:    1,
@@ -50,21 +50,20 @@ func (s *DatabaseGameService) GetGamesBySeason(season int) ([]models.Game, error
 			models.GameStateCompleted: 3,
 			models.GameStatePostponed: 4,
 		}
-		
+
 		orderI, orderJ := statusOrder[gameI.State], statusOrder[gameJ.State]
-		
+
 		if orderI != orderJ {
 			return orderI < orderJ
 		}
-		
+
 		// Within same status, sort by date/time
 		return gameI.Date.Before(gameJ.Date)
 	})
 
-	
 	// Apply demo modifications to first 3 games for live simulation
 	// demoGames := s.applyDemoEffects(games) // DISABLED for analytics
-	
+
 	return games, nil
 }
 
@@ -147,11 +146,11 @@ func (s *DatabaseGameService) addLiveStatusData(game *models.Game) {
 
 	// Generate field position (1-99 yard line)
 	yardLine := rand.Intn(99) + 1
-	
+
 	// Generate down and distance
-	down := rand.Intn(4) + 1 // 1st, 2nd, 3rd, or 4th down
+	down := rand.Intn(4) + 1      // 1st, 2nd, 3rd, or 4th down
 	distance := rand.Intn(20) + 1 // 1-20 yards to go
-	
+
 	// Make realistic adjustments
 	if down == 1 {
 		distance = 10 // 1st and 10 is most common
@@ -229,7 +228,7 @@ func (s *DatabaseGameService) getShortOrdinal(n int) string {
 	case 1:
 		return "1st"
 	case 2:
-		return "2nd" 
+		return "2nd"
 	case 3:
 		return "3rd"
 	case 4:

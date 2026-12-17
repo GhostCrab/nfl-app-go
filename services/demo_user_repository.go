@@ -8,7 +8,7 @@ import (
 
 // DemoUserRepository implements UserRepository in memory for testing
 type DemoUserRepository struct {
-	users map[string]*models.User
+	users  map[string]*models.User
 	nextID int
 }
 
@@ -40,7 +40,7 @@ func (r *DemoUserRepository) seedUsers() {
 
 		// Hash the password
 		user.HashPassword(userData.Password)
-		
+
 		r.users[userData.Email] = user
 		if userData.ID >= r.nextID {
 			r.nextID = userData.ID + 1
@@ -71,12 +71,12 @@ func (r *DemoUserRepository) CreateUser(user *models.User) error {
 	if _, exists := r.users[user.Email]; exists {
 		return errors.New("user already exists")
 	}
-	
+
 	user.ID = r.nextID
 	r.nextID++
 	user.CreatedAt = time.Now()
 	user.UpdatedAt = time.Now()
-	
+
 	r.users[user.Email] = user
 	return nil
 }
@@ -96,7 +96,7 @@ func (r *DemoUserRepository) UpdateUser(user *models.User) error {
 	if _, exists := r.users[user.Email]; !exists {
 		return errors.New("user not found")
 	}
-	
+
 	user.UpdatedAt = time.Now()
 	r.users[user.Email] = user
 	return nil

@@ -51,12 +51,12 @@ func (w *ChangeStreamWatcher) StartWatching() {
 func (w *ChangeStreamWatcher) watchCollection(collectionName string) {
 	logger := logging.WithPrefix("ChangeStream")
 	logger.Infof("Starting to watch %s collection for changes", collectionName)
-	
+
 	collection := w.db.GetCollection(collectionName)
-	
+
 	// Create pipeline to filter meaningful changes only
 	var pipeline mongo.Pipeline
-	
+
 	if collectionName == "games" {
 		// Only trigger change events for meaningful game field changes
 		pipeline = mongo.Pipeline{
@@ -86,15 +86,15 @@ func (w *ChangeStreamWatcher) watchCollection(collectionName string) {
 		pipeline = mongo.Pipeline{}
 		logger.Debugf("Using default pipeline for %s collection", collectionName)
 	}
-	
+
 	// Watch for changes with error handling and auto-reconnect
 	for {
 		ctx := context.Background()
-		
+
 		// Configure change stream options to include full document on updates
 		opts := options.ChangeStream()
 		opts.SetFullDocument(options.UpdateLookup) // Include full document for update operations on all collections
-		
+
 		changeStream, err := collection.Watch(ctx, pipeline, opts)
 		if err != nil {
 			logger.Errorf("Error creating change stream for %s: %v", collectionName, err)
@@ -128,7 +128,6 @@ func (w *ChangeStreamWatcher) watchCollection(collectionName string) {
 				continue
 			}
 
-			
 			// Debug logging for games collection to identify noise
 			if collectionName == "games" {
 				if operationType == "update" {
@@ -150,7 +149,7 @@ func (w *ChangeStreamWatcher) watchCollection(collectionName string) {
 
 			// Create change event with extracted information
 			changeEvent := w.extractChangeInfo(event, collectionName, operationType)
-			
+
 			// For update operations, extract the updated fields for more detailed SSE events
 			if operationType == "update" && collectionName == "games" {
 				if updateDesc, ok := event["updateDescription"].(bson.M); ok {
@@ -171,7 +170,7 @@ func (w *ChangeStreamWatcher) watchCollection(collectionName string) {
 						fieldNames = append(fieldNames, field)
 					}
 				}
-				
+
 				// Get human-readable game description from the document
 				gameDesc := fmt.Sprintf("Game %s", changeEvent.GameID) // fallback
 				if fullDoc, ok := event["fullDocument"].(bson.M); ok {
@@ -183,10 +182,10 @@ func (w *ChangeStreamWatcher) watchCollection(collectionName string) {
 						}
 					}
 				}
-				
+
 				logger.Debugf("%s updated - fields: %v", gameDesc, fieldNames)
 			}
-			
+
 			// Trigger update callback
 			if w.onUpdate != nil {
 				w.onUpdate(changeEvent)

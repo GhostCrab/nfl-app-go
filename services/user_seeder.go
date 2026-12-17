@@ -76,4 +76,3 @@ func (s *UserSeeder) SeedUsers() error {
 	}
 	return nil
 }
-

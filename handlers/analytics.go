@@ -16,12 +16,12 @@ import (
 
 // AnalyticsHandler handles analytics-related HTTP requests
 type AnalyticsHandler struct {
-	templates       *template.Template
-	gameService     services.GameService
-	pickService     *services.PickService
-	userService     services.UserService
-	teamService     services.TeamService
-	currentSeason   int
+	templates     *template.Template
+	gameService   services.GameService
+	pickService   *services.PickService
+	userService   services.UserService
+	teamService   services.TeamService
+	currentSeason int
 }
 
 // NewAnalyticsHandler creates a new analytics handler
@@ -40,28 +40,28 @@ func NewAnalyticsHandler(templates *template.Template, gameService services.Game
 type UserStats struct {
 	UserID   int    `json:"user_id"`
 	UserName string `json:"user_name"`
-	
+
 	// Parlay scoring
-	TotalScore    int     `json:"total_score"`
-	WeeklyScores  []int   `json:"weekly_scores"`  // Scores by week
-	
+	TotalScore   int   `json:"total_score"`
+	WeeklyScores []int `json:"weekly_scores"` // Scores by week
+
 	// Pick performance
-	ATSRecord     Record  `json:"ats_record"`     // Against the spread
-	OURecord      Record  `json:"ou_record"`      // Over/under
-	TotalRecord   Record  `json:"total_record"`   // Combined
-	
+	ATSRecord   Record `json:"ats_record"`   // Against the spread
+	OURecord    Record `json:"ou_record"`    // Over/under
+	TotalRecord Record `json:"total_record"` // Combined
+
 	// Point differentials
-	ATSPoints     int     `json:"ats_points"`     // Point differential for ATS picks
-	OUPoints      int     `json:"ou_points"`      // Point differential for OU picks
-	TotalPoints   int     `json:"total_points"`   // Combined point differential
-	
+	ATSPoints   int `json:"ats_points"`   // Point differential for ATS picks
+	OUPoints    int `json:"ou_points"`    // Point differential for OU picks
+	TotalPoints int `json:"total_points"` // Combined point differential
+
 	// Team preferences
-	MostPickedATS string  `json:"most_picked_ats"`
-	MostPickedOU  string  `json:"most_picked_ou"`
+	MostPickedATS   string `json:"most_picked_ats"`
+	MostPickedOU    string `json:"most_picked_ou"`
 	MostPickedTotal string `json:"most_picked_total"`
-	
+
 	// Performance by team
-	TeamStats     map[string]TeamPickStats `json:"team_stats"`
+	TeamStats map[string]TeamPickStats `json:"team_stats"`
 }
 
 type Record struct {
@@ -79,48 +79,48 @@ type TeamPickStats struct {
 }
 
 type TeamLeagueStats struct {
-	TeamAbbr    string  `json:"team_abbr"`
-	TeamName    string  `json:"team_name"`
-	SURecord    Record  `json:"su_record"`      // Straight up record
-	ATSRecord   Record  `json:"ats_record"`     // Against the spread
-	OURecord    Record  `json:"ou_record"`      // Over/under when this team plays
-	UpsetRecord Record  `json:"upset_record"`   // Performance in upset situations (5+ point spreads)
+	TeamAbbr    string `json:"team_abbr"`
+	TeamName    string `json:"team_name"`
+	SURecord    Record `json:"su_record"`    // Straight up record
+	ATSRecord   Record `json:"ats_record"`   // Against the spread
+	OURecord    Record `json:"ou_record"`    // Over/under when this team plays
+	UpsetRecord Record `json:"upset_record"` // Performance in upset situations (5+ point spreads)
 }
 
 type LeagueStats struct {
-	FavoredATS Record `json:"favored_ats"`  // How favorites perform ATS
-	HomeATS    Record `json:"home_ats"`     // How home teams perform ATS
-	FavoredSU  Record `json:"favored_su"`   // How favorites perform straight up
-	UpsetSU    Record `json:"upset_su"`     // Upset frequency (5+ point spreads)
-	OverUnder  Record `json:"over_under"`   // Over/under results
-	ExtremeOVR Record `json:"extreme_ovr"`  // O/U for games with total >= 50
-	ExtremeUND Record `json:"extreme_und"`  // O/U for games with total <= 40
+	FavoredATS Record `json:"favored_ats"` // How favorites perform ATS
+	HomeATS    Record `json:"home_ats"`    // How home teams perform ATS
+	FavoredSU  Record `json:"favored_su"`  // How favorites perform straight up
+	UpsetSU    Record `json:"upset_su"`    // Upset frequency (5+ point spreads)
+	OverUnder  Record `json:"over_under"`  // Over/under results
+	ExtremeOVR Record `json:"extreme_ovr"` // O/U for games with total >= 50
+	ExtremeUND Record `json:"extreme_und"` // O/U for games with total <= 40
 }
 
 type AnalyticsData struct {
-	Season       int               `json:"season"`
-	Week         *int              `json:"week,omitempty"`        // nil for season-wide
-	AllSeasons   bool              `json:"all_seasons"`
-	
+	Season     int  `json:"season"`
+	Week       *int `json:"week,omitempty"` // nil for season-wide
+	AllSeasons bool `json:"all_seasons"`
+
 	// User statistics
-	UserStats    []UserStats       `json:"user_stats"`
-	
+	UserStats []UserStats `json:"user_stats"`
+
 	// NFL team performance
-	TeamStats    []TeamLeagueStats `json:"team_stats"`
-	LeagueStats  LeagueStats       `json:"league_stats"`
-	
+	TeamStats   []TeamLeagueStats `json:"team_stats"`
+	LeagueStats LeagueStats       `json:"league_stats"`
+
 	// Available seasons for selector
-	AvailableSeasons []int         `json:"available_seasons"`
+	AvailableSeasons []int `json:"available_seasons"`
 }
 
 // ShowAnalytics displays the analytics page
 func (h *AnalyticsHandler) ShowAnalytics(w http.ResponseWriter, r *http.Request) {
 	logger := logging.WithPrefix("Analytics")
 	logger.Debugf("HTTP: %s %s from %s", r.Method, r.URL.Path, r.RemoteAddr)
-	
+
 	// Get user from context
 	user := middleware.GetUserFromContext(r)
-	
+
 	// Parse query parameters
 	seasonStr := r.URL.Query().Get("season")
 	weekStr := r.URL.Query().Get("week")
@@ -133,16 +133,16 @@ func (h *AnalyticsHandler) ShowAnalytics(w http.ResponseWriter, r *http.Request)
 			season = parsedSeason
 		}
 	}
-	
+
 	var week *int
 	if weekStr != "" {
 		if parsedWeek, err := strconv.Atoi(weekStr); err == nil {
 			week = &parsedWeek
 		}
 	}
-	
+
 	allSeasons := strings.ToLower(allSeasonsStr) == "true"
-	
+
 	// Get analytics data
 	analyticsData, err := h.GetAnalyticsData(r.Context(), season, week, allSeasons)
 	if err != nil {
@@ -150,7 +150,7 @@ func (h *AnalyticsHandler) ShowAnalytics(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "Error loading analytics data", http.StatusInternalServerError)
 		return
 	}
-	
+
 	// Template data
 	data := struct {
 		Title     string
@@ -165,7 +165,7 @@ func (h *AnalyticsHandler) ShowAnalytics(w http.ResponseWriter, r *http.Request)
 		Season:    season,
 		Week:      week,
 	}
-	
+
 	// Check if this is an HTMX request (partial update)
 	if r.Header.Get("HX-Request") == "true" {
 		// Return only the analytics content for HTMX updates
@@ -184,7 +184,7 @@ func (h *AnalyticsHandler) ShowAnalytics(w http.ResponseWriter, r *http.Request)
 			return
 		}
 	}
-	
+
 	logger.Debugf("Successfully served %s %s", r.Method, r.URL.Path)
 }
 
@@ -192,21 +192,23 @@ func (h *AnalyticsHandler) ShowAnalytics(w http.ResponseWriter, r *http.Request)
 func (h *AnalyticsHandler) GetAnalyticsData(ctx context.Context, season int, week *int, allSeasons bool) (*AnalyticsData, error) {
 	logger := logging.WithPrefix("Analytics")
 	logger.Debugf("Getting data for season=%d, week=%v, allSeasons=%t", season, week, allSeasons)
-	
+
 	// Get games
 	var games []models.Game
 	var err error
-	
+
 	if allSeasons {
 		// Get games from all seasons
 		// This would need to be implemented in the game service
 		games, err = h.gameService.GetGames()
-	} else if gameServiceWithSeason, ok := h.gameService.(interface{ GetGamesBySeason(int) ([]models.Game, error) }); ok {
+	} else if gameServiceWithSeason, ok := h.gameService.(interface {
+		GetGamesBySeason(int) ([]models.Game, error)
+	}); ok {
 		games, err = gameServiceWithSeason.GetGamesBySeason(season)
 		if err != nil {
 			return nil, err
 		}
-		
+
 		// Filter by week if specified
 		if week != nil {
 			filteredGames := make([]models.Game, 0)
@@ -220,38 +222,38 @@ func (h *AnalyticsHandler) GetAnalyticsData(ctx context.Context, season int, wee
 	} else {
 		games, err = h.gameService.GetGames()
 	}
-	
+
 	if err != nil {
 		return nil, err
 	}
-	
+
 	logger.Debugf("Retrieved %d games for season %d", len(games), season)
-	
+
 	// Get picks for the same scope
 	picks, err := h.pickService.GetPicksForAnalytics(ctx, season, week, allSeasons)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	logger.Debugf("Retrieved %d picks for season %d", len(picks), season)
-	
+
 	// Get users
 	users, err := h.userService.GetAllUsers()
 	if err != nil {
 		return nil, err
 	}
-	
+
 	// Process analytics data
 	analyticsData := &AnalyticsData{
-		Season:     season,
-		Week:       week,
-		AllSeasons: allSeasons,
-		UserStats:  h.calculateUserStats(users, picks, games),
-		TeamStats:  h.calculateTeamStats(games),
-		LeagueStats: h.calculateLeagueStats(games),
+		Season:           season,
+		Week:             week,
+		AllSeasons:       allSeasons,
+		UserStats:        h.calculateUserStats(users, picks, games),
+		TeamStats:        h.calculateTeamStats(games),
+		LeagueStats:      h.calculateLeagueStats(games),
 		AvailableSeasons: h.getAvailableSeasons(), // Dynamic based on current season
 	}
-	
+
 	return analyticsData, nil
 }
 
@@ -259,7 +261,7 @@ func (h *AnalyticsHandler) GetAnalyticsData(ctx context.Context, season int, wee
 func (h *AnalyticsHandler) GetAnalyticsAPI(w http.ResponseWriter, r *http.Request) {
 	logger := logging.WithPrefix("Analytics")
 	logger.Debugf("Analytics API request from %s", r.RemoteAddr)
-	
+
 	// Parse parameters (same as ShowAnalytics)
 	seasonStr := r.URL.Query().Get("season")
 	weekStr := r.URL.Query().Get("week")
@@ -271,16 +273,16 @@ func (h *AnalyticsHandler) GetAnalyticsAPI(w http.ResponseWriter, r *http.Reques
 			season = parsedSeason
 		}
 	}
-	
+
 	var week *int
 	if weekStr != "" {
 		if parsedWeek, err := strconv.Atoi(weekStr); err == nil {
 			week = &parsedWeek
 		}
 	}
-	
+
 	allSeasons := strings.ToLower(allSeasonsStr) == "true"
-	
+
 	// Get analytics data
 	analyticsData, err := h.GetAnalyticsData(r.Context(), season, week, allSeasons)
 	if err != nil {
@@ -288,11 +290,11 @@ func (h *AnalyticsHandler) GetAnalyticsAPI(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "Error loading analytics data", http.StatusInternalServerError)
 		return
 	}
-	
+
 	// Return JSON
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(analyticsData)
-	
+
 	logger.Debugf("Analytics API data returned for season %d", season)
 }
 
@@ -310,8 +312,8 @@ func (h *AnalyticsHandler) calculateUserStats(users []models.User, picks []model
 	userStatsMap := make(map[int]*UserStats)
 	for _, user := range users {
 		userStatsMap[user.ID] = &UserStats{
-			UserID:   user.ID,
-			UserName: user.Name,
+			UserID:    user.ID,
+			UserName:  user.Name,
 			TeamStats: make(map[string]TeamPickStats),
 		}
 	}
@@ -493,7 +495,7 @@ func (h *AnalyticsHandler) calculateTeamStats(games []models.Game) []TeamLeagueS
 	if err != nil {
 		return []TeamLeagueStats{}
 	}
-	
+
 	// Initialize team stats map
 	teamStatsMap := make(map[string]*TeamLeagueStats)
 	for _, team := range allTeams {
@@ -501,34 +503,34 @@ func (h *AnalyticsHandler) calculateTeamStats(games []models.Game) []TeamLeagueS
 		if team.Abbr == "OVR" || team.Abbr == "UND" {
 			continue
 		}
-		
+
 		teamStatsMap[team.Abbr] = &TeamLeagueStats{
 			TeamAbbr: team.Abbr,
 			TeamName: team.DisplayName(),
 		}
 	}
-	
+
 	// Process each game
 	for _, game := range games {
 		if !game.IsCompleted() || !game.HasOdds() {
 			continue
 		}
-		
+
 		homeStats := teamStatsMap[game.Home]
 		awayStats := teamStatsMap[game.Away]
-		
+
 		if homeStats == nil || awayStats == nil {
 			continue
 		}
-		
+
 		// Calculate results
 		homeWon := game.HomeScore > game.AwayScore
 		awayWon := game.AwayScore > game.HomeScore
 		tie := game.HomeScore == game.AwayScore
-		
+
 		spreadResult := game.SpreadResult()
 		totalPoints := game.HomeScore + game.AwayScore
-		
+
 		// Update straight up records
 		if homeWon {
 			homeStats.SURecord.Wins++
@@ -542,7 +544,7 @@ func (h *AnalyticsHandler) calculateTeamStats(games []models.Game) []TeamLeagueS
 		}
 		homeStats.SURecord.Total++
 		awayStats.SURecord.Total++
-		
+
 		// Update ATS records
 		if spreadResult == "home-covered" {
 			homeStats.ATSRecord.Wins++
@@ -556,7 +558,7 @@ func (h *AnalyticsHandler) calculateTeamStats(games []models.Game) []TeamLeagueS
 		}
 		homeStats.ATSRecord.Total++
 		awayStats.ATSRecord.Total++
-		
+
 		// Update O/U records (both teams get same result)
 		if float64(totalPoints) > game.Odds.OU {
 			// Over hit
@@ -573,7 +575,7 @@ func (h *AnalyticsHandler) calculateTeamStats(games []models.Game) []TeamLeagueS
 		}
 		homeStats.OURecord.Total++
 		awayStats.OURecord.Total++
-		
+
 		// Update upset records (games with spreads >= 5 points)
 		if game.Odds.Spread <= -5.0 || game.Odds.Spread >= 5.0 {
 			// Home team heavily favored (negative spread) or away team heavily favored (positive spread)
@@ -601,7 +603,7 @@ func (h *AnalyticsHandler) calculateTeamStats(games []models.Game) []TeamLeagueS
 			awayStats.UpsetRecord.Total++
 		}
 	}
-	
+
 	// Calculate win percentages and convert to slice
 	var result []TeamLeagueStats
 	for _, stats := range teamStatsMap {
@@ -618,44 +620,44 @@ func (h *AnalyticsHandler) calculateTeamStats(games []models.Game) []TeamLeagueS
 		if stats.UpsetRecord.Total > 0 {
 			stats.UpsetRecord.WinPct = float64(stats.UpsetRecord.Wins) / float64(stats.UpsetRecord.Total)
 		}
-		
+
 		result = append(result, *stats)
 	}
-	
+
 	// Sort by win percentage
 	sort.Slice(result, func(i, j int) bool {
 		return result[i].SURecord.WinPct > result[j].SURecord.WinPct
 	})
-	
+
 	return result
 }
 
 func (h *AnalyticsHandler) calculateLeagueStats(games []models.Game) LeagueStats {
 	var leagueStats LeagueStats
-	
+
 	// Process each game
 	for _, game := range games {
 		if !game.IsCompleted() || !game.HasOdds() {
 			continue
 		}
-		
+
 		// Calculate results
 		homeWon := game.HomeScore > game.AwayScore
 		awayWon := game.AwayScore > game.HomeScore
 		tie := game.HomeScore == game.AwayScore
-		
+
 		spreadResult := game.SpreadResult()
 		totalPoints := game.HomeScore + game.AwayScore
-		
+
 		// Determine favorite (negative spread means home favored)
 		homeFavored := game.Odds.Spread < 0
 		awayFavored := game.Odds.Spread > 0
 		pickEm := game.Odds.Spread == 0
-		
+
 		// Update favored ATS stats
 		if !pickEm {
 			leagueStats.FavoredATS.Total++
-			
+
 			if homeFavored && spreadResult == "home-covered" {
 				// Home favorite covered
 				leagueStats.FavoredATS.Wins++
@@ -669,7 +671,7 @@ func (h *AnalyticsHandler) calculateLeagueStats(games []models.Game) LeagueStats
 				leagueStats.FavoredATS.Losses++
 			}
 		}
-		
+
 		// Update home ATS stats
 		leagueStats.HomeATS.Total++
 		if spreadResult == "home-covered" {
@@ -679,11 +681,11 @@ func (h *AnalyticsHandler) calculateLeagueStats(games []models.Game) LeagueStats
 		} else if spreadResult == "push" {
 			leagueStats.HomeATS.Pushes++
 		}
-		
+
 		// Update favored SU (straight up) stats
 		if !pickEm {
 			leagueStats.FavoredSU.Total++
-			
+
 			if homeFavored && homeWon {
 				// Home favorite won
 				leagueStats.FavoredSU.Wins++
@@ -697,11 +699,11 @@ func (h *AnalyticsHandler) calculateLeagueStats(games []models.Game) LeagueStats
 				leagueStats.FavoredSU.Losses++
 			}
 		}
-		
+
 		// Update upset SU stats (spreads >= 5 points)
 		if game.Odds.Spread <= -5.0 || game.Odds.Spread >= 5.0 {
 			leagueStats.UpsetSU.Total++
-			
+
 			// Check if underdog won
 			if (game.Odds.Spread <= -5.0 && awayWon) || (game.Odds.Spread >= 5.0 && homeWon) {
 				// Upset occurred
@@ -713,7 +715,7 @@ func (h *AnalyticsHandler) calculateLeagueStats(games []models.Game) LeagueStats
 				leagueStats.UpsetSU.Losses++
 			}
 		}
-		
+
 		// Update over/under stats
 		leagueStats.OverUnder.Total++
 		if float64(totalPoints) > game.Odds.OU {
@@ -726,7 +728,7 @@ func (h *AnalyticsHandler) calculateLeagueStats(games []models.Game) LeagueStats
 			// Push
 			leagueStats.OverUnder.Pushes++
 		}
-		
+
 		// Update extreme totals stats
 		if game.Odds.OU >= 50.0 {
 			// High total game (50+)
@@ -739,7 +741,7 @@ func (h *AnalyticsHandler) calculateLeagueStats(games []models.Game) LeagueStats
 				leagueStats.ExtremeOVR.Pushes++
 			}
 		}
-		
+
 		if game.Odds.OU <= 40.0 {
 			// Low total game (40 or less)
 			leagueStats.ExtremeUND.Total++
@@ -754,7 +756,7 @@ func (h *AnalyticsHandler) calculateLeagueStats(games []models.Game) LeagueStats
 			}
 		}
 	}
-	
+
 	// Calculate win percentages
 	if leagueStats.FavoredATS.Total > 0 {
 		leagueStats.FavoredATS.WinPct = float64(leagueStats.FavoredATS.Wins) / float64(leagueStats.FavoredATS.Total)
@@ -777,7 +779,7 @@ func (h *AnalyticsHandler) calculateLeagueStats(games []models.Game) LeagueStats
 	if leagueStats.ExtremeUND.Total > 0 {
 		leagueStats.ExtremeUND.WinPct = float64(leagueStats.ExtremeUND.Wins) / float64(leagueStats.ExtremeUND.Total)
 	}
-	
+
 	return leagueStats
 }
 

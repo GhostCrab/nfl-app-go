@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"nfl-app-go/models"
 	"nfl-app-go/database"
+	"nfl-app-go/models"
 )
 
 // PickServiceInterface defines the methods needed from PickService for result updates
@@ -42,7 +42,7 @@ func (s *ResultCalculationService) ProcessGameCompletion(ctx context.Context, ga
 		return fmt.Errorf("game %d is not completed yet", game.ID)
 	}
 
-	log.Printf("Processing game completion for game %d: %s @ %s (Final: %d-%d)", 
+	log.Printf("Processing game completion for game %d: %s @ %s (Final: %d-%d)",
 		game.ID, game.Away, game.Home, game.AwayScore, game.HomeScore)
 
 	// Get all picks for this game from WeeklyPicks documents
@@ -113,11 +113,11 @@ func (s *ResultCalculationService) calculateSpreadResult(pick *models.Pick, game
 
 	// Determine which team was picked based on TeamID
 	var isHomePick bool
-	
+
 	// Get team abbreviations from game data to match with pick
 	homeTeamID := s.getTeamIDFromAbbreviation(game.Home)
 	awayTeamID := s.getTeamIDFromAbbreviation(game.Away)
-	
+
 	if pick.TeamID == homeTeamID {
 		isHomePick = true
 	} else if pick.TeamID == awayTeamID {
@@ -129,9 +129,9 @@ func (s *ResultCalculationService) calculateSpreadResult(pick *models.Pick, game
 	}
 
 	// Calculate spread result
-	scoreDiff := game.HomeScore - game.AwayScore // Positive = home winning
+	scoreDiff := game.HomeScore - game.AwayScore        // Positive = home winning
 	spreadDiff := float64(scoreDiff) + game.Odds.Spread // Apply spread
-	
+
 	if isHomePick {
 		// Home team pick - need home team to cover
 		if spreadDiff > 0 {
@@ -162,10 +162,10 @@ func (s *ResultCalculationService) calculateOverUnderResult(pick *models.Pick, g
 
 	totalScore := float64(game.HomeScore + game.AwayScore)
 	overUnderLine := game.Odds.OU
-	
+
 	// TeamID 99 = Over, TeamID 98 = Under (legacy convention)
 	isOverPick := pick.TeamID == 99
-	
+
 	if isOverPick {
 		// Over pick
 		if totalScore > overUnderLine {
@@ -190,16 +190,16 @@ func (s *ResultCalculationService) calculateOverUnderResult(pick *models.Pick, g
 // calculateMoneylineResult determines the result of a moneyline pick
 func (s *ResultCalculationService) calculateMoneylineResult(pick *models.Pick, game *models.Game) models.PickResult {
 	winner := game.Winner()
-	
+
 	if winner == "" {
 		// Tie game - moneyline bets typically push
 		return models.PickResultPush
 	}
-	
+
 	// Determine which team was picked
 	homeTeamID := s.getTeamIDFromAbbreviation(game.Home)
 	awayTeamID := s.getTeamIDFromAbbreviation(game.Away)
-	
+
 	var pickedTeam string
 	if pick.TeamID == homeTeamID {
 		pickedTeam = game.Home
@@ -209,7 +209,7 @@ func (s *ResultCalculationService) calculateMoneylineResult(pick *models.Pick, g
 		log.Printf("Could not determine team for moneyline pick (User: %d, Game: %d, TeamID: %d)", pick.UserID, pick.GameID, pick.TeamID)
 		return models.PickResultPending
 	}
-	
+
 	if pickedTeam == winner {
 		return models.PickResultWin
 	} else {
@@ -222,28 +222,28 @@ func (s *ResultCalculationService) calculateMoneylineResult(pick *models.Pick, g
 func (s *ResultCalculationService) getTeamIDFromAbbreviation(abbr string) int {
 	// ESPN team ID mapping (simplified version)
 	teamMap := map[string]int{
-		"ARI": 22, "ATL": 1,  "BAL": 33, "BUF": 2,  "CAR": 29, "CHI": 3,
-		"CIN": 4,  "CLE": 5,  "DAL": 6,  "DEN": 7,  "DET": 8,  "GB":  9,
-		"HOU": 34, "IND": 11, "JAX": 30, "KC":  12, "LV":  13, "LAC": 24,
-		"LAR": 14, "MIA": 15, "MIN": 16, "NE":  17, "NO":  18, "NYG": 19,
-		"NYJ": 20, "PHI": 21, "PIT": 23, "SF":  25, "SEA": 26, "TB":  27,
+		"ARI": 22, "ATL": 1, "BAL": 33, "BUF": 2, "CAR": 29, "CHI": 3,
+		"CIN": 4, "CLE": 5, "DAL": 6, "DEN": 7, "DET": 8, "GB": 9,
+		"HOU": 34, "IND": 11, "JAX": 30, "KC": 12, "LV": 13, "LAC": 24,
+		"LAR": 14, "MIA": 15, "MIN": 16, "NE": 17, "NO": 18, "NYG": 19,
+		"NYJ": 20, "PHI": 21, "PIT": 23, "SF": 25, "SEA": 26, "TB": 27,
 		"TEN": 10, "WSH": 28,
 	}
-	
+
 	if id, exists := teamMap[abbr]; exists {
 		return id
 	}
-	
+
 	log.Printf("Unknown team abbreviation: %s", abbr)
 	return 0
 }
 
 // GamePickStats represents statistics for picks on a specific game
 type GamePickStats struct {
-	GameID     int                               `json:"game_id"`
-	TotalPicks int                               `json:"total_picks"`
-	Results    map[models.PickResult]int         `json:"results"`
-	PickTypes  map[models.PickType]int           `json:"pick_types"`
+	GameID     int                       `json:"game_id"`
+	TotalPicks int                       `json:"total_picks"`
+	Results    map[models.PickResult]int `json:"results"`
+	PickTypes  map[models.PickType]int   `json:"pick_types"`
 }
 
 // ValidatePickAgainstGame validates that a pick is valid for the given game
@@ -258,22 +258,22 @@ func (s *ResultCalculationService) ValidatePickAgainstGame(pick *models.Pick, ga
 		if !game.HasOdds() {
 			return fmt.Errorf("game has no spread odds available")
 		}
-		
+
 		homeTeamID := s.getTeamIDFromAbbreviation(game.Home)
 		awayTeamID := s.getTeamIDFromAbbreviation(game.Away)
-		
+
 		if pick.TeamID != homeTeamID && pick.TeamID != awayTeamID {
-			return fmt.Errorf("invalid team ID %d for spread pick (valid: %d, %d)", 
+			return fmt.Errorf("invalid team ID %d for spread pick (valid: %d, %d)",
 				pick.TeamID, homeTeamID, awayTeamID)
 		}
 	}
 
-	// Validate over/under picks  
+	// Validate over/under picks
 	if pick.PickType == models.PickTypeOverUnder {
 		if !game.HasOdds() {
 			return fmt.Errorf("game has no over/under odds available")
 		}
-		
+
 		if pick.TeamID != 98 && pick.TeamID != 99 {
 			return fmt.Errorf("invalid team ID %d for over/under pick (must be 98=Under or 99=Over)", pick.TeamID)
 		}

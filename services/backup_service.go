@@ -14,10 +14,10 @@ import (
 )
 
 type BackupService struct {
-	db           *database.MongoDB
-	backupDir    string
-	logger       *logging.Logger
-	collections  []string
+	db          *database.MongoDB
+	backupDir   string
+	logger      *logging.Logger
+	collections []string
 }
 
 type BackupConfig struct {

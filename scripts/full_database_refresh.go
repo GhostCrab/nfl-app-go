@@ -117,7 +117,6 @@ func main() {
 	}
 	log.Printf("✓ Deleted %d weekly picks documents", result.DeletedCount)
 
-
 	log.Println("✓ Database cleared successfully")
 
 	// STEP 2: Re-import legacy data
@@ -169,7 +168,6 @@ func main() {
 	} else {
 		log.Printf("✓ Total weekly picks documents in database: %d", weeklyPicksCount)
 	}
-
 
 	// Final summary
 	log.Println("\n" + strings.Repeat("=", 60))

@@ -39,7 +39,7 @@ func getEnvWithDevelOverride(key, develKey, defaultValue string) string {
 
 func main() {
 	log.Println("=== NFL Legacy Data Import ===")
-	
+
 	// Load .env file
 	if err := godotenv.Load(); err != nil {
 		log.Printf("Warning: Could not load .env file: %v", err)
@@ -53,9 +53,9 @@ func main() {
 		Password: getEnv("DB_PASSWORD", ""),
 		Database: getEnv("DB_NAME", "nfl_app"),
 	}
-	
+
 	log.Printf("Connecting to MongoDB: %s:%s/%s", dbConfig.Host, dbConfig.Port, dbConfig.Database)
-	
+
 	db, err := database.NewMongoConnection(dbConfig)
 	if err != nil {
 		log.Fatalf("Failed to connect to MongoDB: %v", err)
@@ -66,7 +66,7 @@ func main() {
 	if err := db.TestConnection(); err != nil {
 		log.Fatalf("MongoDB connection test failed: %v", err)
 	}
-	
+
 	log.Println("MongoDB connection successful")
 
 	// Create repositories
@@ -82,15 +82,15 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to get current directory: %v", err)
 	}
-	
+
 	// Path to legacy-dbs directory
 	legacyDbsPath := filepath.Join(cwd, "legacy-dbs")
-	
+
 	// Check if legacy-dbs directory exists
 	if _, err := os.Stat(legacyDbsPath); os.IsNotExist(err) {
 		log.Fatalf("Legacy-dbs directory not found at: %s", legacyDbsPath)
 	}
-	
+
 	log.Printf("Using legacy-dbs directory: %s", legacyDbsPath)
 
 	// First, show what we would import
@@ -106,10 +106,10 @@ func main() {
 	log.Println("  2. Import all user picks WITH SEASON TRACKING")
 	log.Println("  3. Preserve existing 2025 data")
 	log.Println()
-	
+
 	// For automation, we'll proceed automatically
 	// In production, you might want to add a confirmation prompt
-	
+
 	// Import all legacy data
 	if err := importService.ImportAllLegacyData(legacyDbsPath); err != nil {
 		log.Fatalf("Failed to import legacy data: %v", err)

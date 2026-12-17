@@ -57,16 +57,16 @@ type GameOddsInfo struct {
 
 // TeamRecords holds record information for both teams
 type TeamRecords struct {
-	HomeRecord   string
-	HomeWinPct   float64
-	HomeWins     int
-	HomeLosses   int
-	HomePushes   int
-	AwayRecord   string
-	AwayWinPct   float64
-	AwayWins     int
-	AwayLosses   int
-	AwayPushes   int
+	HomeRecord string
+	HomeWinPct float64
+	HomeWins   int
+	HomeLosses int
+	HomePushes int
+	AwayRecord string
+	AwayWinPct float64
+	AwayWins   int
+	AwayLosses int
+	AwayPushes int
 }
 
 // RecommendedPick represents a suggested pick with analysis
@@ -287,7 +287,9 @@ func (h *OddsDetailHandler) GetOddsData(ctx context.Context, season int, week in
 
 // getGamesForSeason fetches all games for a specific season from the database
 func (h *OddsDetailHandler) getGamesForSeason(season int) ([]models.Game, error) {
-	if gameServiceWithSeason, ok := h.gameService.(interface{ GetGamesBySeason(int) ([]models.Game, error) }); ok {
+	if gameServiceWithSeason, ok := h.gameService.(interface {
+		GetGamesBySeason(int) ([]models.Game, error)
+	}); ok {
 		return gameServiceWithSeason.GetGamesBySeason(season)
 	}
 	return nil, fmt.Errorf("game service does not support season queries")
@@ -303,7 +305,9 @@ func (h *OddsDetailHandler) getGamesForWeek(season int, week int) ([]models.Game
 	}
 
 	// Fallback: get all games and filter
-	if gameServiceWithSeason, ok := h.gameService.(interface{ GetGamesBySeason(int) ([]models.Game, error) }); ok {
+	if gameServiceWithSeason, ok := h.gameService.(interface {
+		GetGamesBySeason(int) ([]models.Game, error)
+	}); ok {
 		games, err := gameServiceWithSeason.GetGamesBySeason(season)
 		if err != nil {
 			return nil, err

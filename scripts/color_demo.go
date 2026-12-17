@@ -169,7 +169,7 @@ func colorDemo() {
 
 	for color, name := range popularColors {
 		fmt.Printf("\033[38;5;%dm%3d %-15s\033[0m ", color, color, name)
-		if (len(fmt.Sprintf("%3d %-15s", color, name)) * 2) % 80 > 60 {
+		if (len(fmt.Sprintf("%3d %-15s", color, name))*2)%80 > 60 {
 			fmt.Println()
 		}
 	}

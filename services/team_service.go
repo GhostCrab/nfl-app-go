@@ -18,44 +18,44 @@ func GetTeamData() map[string]TeamData {
 		"MIA": {Name: "Dolphins", City: "Miami"},
 		"NE":  {Name: "Patriots", City: "New England"},
 		"NYJ": {Name: "Jets", City: "New York"},
-		
+
 		// AFC North
 		"BAL": {Name: "Ravens", City: "Baltimore"},
 		"CIN": {Name: "Bengals", City: "Cincinnati"},
 		"CLE": {Name: "Browns", City: "Cleveland"},
 		"PIT": {Name: "Steelers", City: "Pittsburgh"},
-		
+
 		// AFC South
 		"HOU": {Name: "Texans", City: "Houston"},
 		"IND": {Name: "Colts", City: "Indianapolis"},
 		"JAX": {Name: "Jaguars", City: "Jacksonville"},
 		"TEN": {Name: "Titans", City: "Tennessee"},
-		
+
 		// AFC West
 		"DEN": {Name: "Broncos", City: "Denver"},
 		"KC":  {Name: "Chiefs", City: "Kansas City"},
 		"LV":  {Name: "Raiders", City: "Las Vegas"},
 		"LAC": {Name: "Chargers", City: "Los Angeles"},
-		
+
 		// NFC East
 		"DAL": {Name: "Cowboys", City: "Dallas"},
 		"NYG": {Name: "Giants", City: "New York"},
 		"PHI": {Name: "Eagles", City: "Philadelphia"},
 		"WAS": {Name: "Commanders", City: "Washington"},
 		"WSH": {Name: "Commanders", City: "Washington"}, // Alternative abbreviation
-		
+
 		// NFC North
 		"CHI": {Name: "Bears", City: "Chicago"},
 		"DET": {Name: "Lions", City: "Detroit"},
 		"GB":  {Name: "Packers", City: "Green Bay"},
 		"MIN": {Name: "Vikings", City: "Minnesota"},
-		
+
 		// NFC South
 		"ATL": {Name: "Falcons", City: "Atlanta"},
 		"CAR": {Name: "Panthers", City: "Carolina"},
 		"NO":  {Name: "Saints", City: "New Orleans"},
 		"TB":  {Name: "Buccaneers", City: "Tampa Bay"},
-		
+
 		// NFC West
 		"ARI": {Name: "Cardinals", City: "Arizona"},
 		"LAR": {Name: "Rams", City: "Los Angeles"},
@@ -79,21 +79,21 @@ type StaticTeamService struct {
 func NewStaticTeamService() *StaticTeamService {
 	teamData := GetTeamData()
 	teams := make([]models.Team, 0, len(teamData)+2)
-	
+
 	// Convert existing team data to models.Team
 	for abbr, data := range teamData {
 		teams = append(teams, models.Team{
-			Abbr:    abbr,
-			Name:    data.Name,
-			City:    data.City,
-			Active:  true,
+			Abbr:   abbr,
+			Name:   data.Name,
+			City:   data.City,
+			Active: true,
 		})
 	}
-	
+
 	// Add O/U teams
 	teams = append(teams, models.Team{Abbr: "OVR", Name: "Over", City: "", Active: true})
 	teams = append(teams, models.Team{Abbr: "UND", Name: "Under", City: "", Active: true})
-	
+
 	return &StaticTeamService{teams: teams}
 }
 

@@ -15,13 +15,13 @@ func ContextWithTimeout(timeout time.Duration) (context.Context, context.CancelF
 const (
 	// ShortTimeout for quick operations like create, update, delete single documents
 	ShortTimeout = 5 * time.Second
-	
+
 	// MediumTimeout for queries that might return multiple documents or complex operations
 	MediumTimeout = 10 * time.Second
-	
+
 	// LongTimeout for bulk operations, migrations, or complex aggregations
 	LongTimeout = 30 * time.Second
-	
+
 	// VeryLongTimeout for maintenance operations like full data imports
 	VeryLongTimeout = 60 * time.Second
 )
@@ -30,4 +30,3 @@ const (
 func WithShortTimeout() (context.Context, context.CancelFunc) {
 	return ContextWithTimeout(ShortTimeout)
 }
-

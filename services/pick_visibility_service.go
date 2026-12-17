@@ -104,19 +104,19 @@ func (s *PickVisibilityService) FilterVisibleUserPicks(ctx context.Context, user
 
 		// Get hidden pick counts for this user - collect ALL picks from all arrays
 		allPicks := make([]models.Pick, 0)
-		
+
 		// Add picks from all arrays to get complete count
 		allPicks = append(allPicks, userPicksEntry.Picks...)
 		allPicks = append(allPicks, userPicksEntry.BonusThursdayPicks...)
 		allPicks = append(allPicks, userPicksEntry.BonusFridayPicks...)
-		
+
 		// For modern seasons, also check DailyPickGroups
 		if userPicksEntry.DailyPickGroups != nil {
 			for _, dayPicks := range userPicksEntry.DailyPickGroups {
 				allPicks = append(allPicks, dayPicks...)
 			}
 		}
-		
+
 		// Remove duplicates by GameID and UserID to avoid counting same pick multiple times
 		seenPicks := make(map[string]bool)
 		uniquePicks := make([]models.Pick, 0)
@@ -127,7 +127,7 @@ func (s *PickVisibilityService) FilterVisibleUserPicks(ctx context.Context, user
 				uniquePicks = append(uniquePicks, pick)
 			}
 		}
-		
+
 		hiddenCounts := s.visibilityModel.GetHiddenPickCounts(uniquePicks, games, viewingUserID)
 
 		// Add hidden count metadata (we'll extend UserPicks model for this)

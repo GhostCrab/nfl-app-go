@@ -1009,7 +1009,6 @@ func (s *PickService) populateTeamName(pick *models.Pick, game *models.Game) {
 	}
 }
 
-
 // checkAndTriggerScoring checks if any parlay categories are now complete and triggers scoring
 // Only triggers scoring for categories with completed games - not for pending games
 func (s *PickService) checkAndTriggerScoring(ctx context.Context, season, week int, gameMap map[int]models.Game) {

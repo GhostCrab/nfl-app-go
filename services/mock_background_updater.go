@@ -171,18 +171,18 @@ func (mu *MockBackgroundUpdater) generateInProgressGameData(original *models.Gam
 
 	// Set game status with live information
 	game.SetStatus(
-		clock,                    // displayClock
-		"STATUS_IN_PROGRESS",     // statusName
-		possession,               // possession
-		possession + " 35",       // possessionText (fake field position)
-		"1st & 10",              // downDistanceText
-		"1st & 10",              // shortDownDistanceText
-		1,                        // down
-		35,                       // yardLine
-		10,                       // distance
-		3,                        // homeTimeouts
-		3,                        // awayTimeouts
-		false,                    // isRedZone
+		clock,                // displayClock
+		"STATUS_IN_PROGRESS", // statusName
+		possession,           // possession
+		possession+" 35",     // possessionText (fake field position)
+		"1st & 10",           // downDistanceText
+		"1st & 10",           // shortDownDistanceText
+		1,                    // down
+		35,                   // yardLine
+		10,                   // distance
+		3,                    // homeTimeouts
+		3,                    // awayTimeouts
+		false,                // isRedZone
 	)
 
 	return &game
@@ -224,18 +224,18 @@ func (mu *MockBackgroundUpdater) generateCompletedGameData(original *models.Game
 
 	// Set final game status
 	game.SetStatus(
-		"0:00",                   // displayClock
-		"STATUS_FINAL",           // statusName
-		"",                       // possession (none in final)
-		"",                       // possessionText
-		"",                       // downDistanceText
-		"",                       // shortDownDistanceText
-		0,                        // down
-		0,                        // yardLine
-		0,                        // distance
-		0,                        // homeTimeouts
-		0,                        // awayTimeouts
-		false,                    // isRedZone
+		"0:00",         // displayClock
+		"STATUS_FINAL", // statusName
+		"",             // possession (none in final)
+		"",             // possessionText
+		"",             // downDistanceText
+		"",             // shortDownDistanceText
+		0,              // down
+		0,              // yardLine
+		0,              // distance
+		0,              // homeTimeouts
+		0,              // awayTimeouts
+		false,          // isRedZone
 	)
 
 	return &game
@@ -256,4 +256,3 @@ func (mu *MockBackgroundUpdater) generateRandomClock() string {
 func (mu *MockBackgroundUpdater) getCurrentWeek() int {
 	return models.CurrentWeekOrFallback(mu.currentSeason, time.Now())
 }
-

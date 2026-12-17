@@ -2,12 +2,12 @@ package models
 
 // Team represents an NFL team
 type Team struct {
-	ID       int    `json:"id"`
-	Name     string `json:"name"`
-	City     string `json:"city"`
-	Abbr     string `json:"abbr"`
-	IconURL  string `json:"iconURL"`
-	Active   bool   `json:"active"`
+	ID      int    `json:"id"`
+	Name    string `json:"name"`
+	City    string `json:"city"`
+	Abbr    string `json:"abbr"`
+	IconURL string `json:"iconURL"`
+	Active  bool   `json:"active"`
 }
 
 // String returns a string representation of the team
