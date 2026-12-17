@@ -15,4 +15,5 @@ Also drop the stale note about the interface package's parameter order disagreei
 - [ ] A whole-module build succeeds from a clean checkout
 - [ ] A whole-module vet is either clean or its remaining findings are documented as accepted
 - [ ] `CLAUDE.md`'s Commands section recommends the whole-module build
+- [ ] `scripts/check.sh` builds and vets the whole module, so a change to a CLI tool under `cmd/` or `scripts/` is compiled by the check (today it builds only the root package and skips them)
 - [ ] The "fails repo-wide" caveat and the interface parameter-order note are removed from `CLAUDE.md`

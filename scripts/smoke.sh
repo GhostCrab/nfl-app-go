@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Start the app the way the owner would, check it boots cleanly, call /mcp, stop it.
+# Start the app the way the owner would, check it boots cleanly, render the
+# dashboard and analytics pages, call /mcp, stop it.
 #
 #   scripts/smoke.sh               member 4, port 8097
 #   SMOKE_MEMBER=0 SMOKE_PORT=8098 scripts/smoke.sh
@@ -124,6 +125,23 @@ print(json.dumps(json.loads(lines[0] if lines else body).get("result",{})))'
   fi
 fi
 fi # dev access
+
+# Pages render, signed out. A template error is caught twice: the page stops
+# short of </html>, and the handler logs it as an ERROR (checked below).
+for page in "/" "/?season=2023&week=1" "/analytics" "/analytics?season=2023"; do
+  body=$(curl -s -w '\n%{http_code}' "http://localhost:$port$page")
+  status=${body##*$'\n'}
+  if [[ "$status" == 200 && "$body" == *"</html>"* ]]; then
+    echo "page $page: rendered"
+  else
+    echo "page $page: $status, $([[ "$body" == *"</html>"* ]] && echo complete || echo incomplete)"
+    unanswered+="page $page did not render completely (status $status)"$'\n'
+  fi
+done
+# The dashboard's week switch: HTMX asks for the dashboard content alone.
+status=$(curl -s -o /dev/null -w '%{http_code}' -H "HX-Request: true" "http://localhost:$port/?season=2023&week=18")
+echo "dashboard week switch (HTMX): $status"
+[[ "$status" == 200 ]] || unanswered+="the dashboard's HTMX week switch answered $status"$'\n'
 
 # Agent sign-in: the metadata an agent host discovers, and a 401 pointing at it
 # for a token the app never issued (dev access only covers requests without one).

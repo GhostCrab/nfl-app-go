@@ -13,7 +13,7 @@ These come from the project owner and override default instincts:
 - **HTMX is the bible.** Follow [htmx.org/docs](https://htmx.org/docs/), the [SSE extension](https://htmx.org/extensions/sse/), and [hx-swap-oob](https://htmx.org/attributes/hx-swap-oob/). Review the SSE docs before changing real-time behavior.
 - **Minimal JavaScript.** Server-side rendering and HTMX attributes over custom JS.
 - **The owner runs the app and owns the port.** To verify it starts, run `scripts/smoke.sh`: it boots the app on a spare port against the dev database (a copy of ops on port 27018; `scripts/refresh_dev_db.sh` re-copies it), checks the logs, calls `/mcp`, and stops. `SMOKE_SERVE=1` leaves it running for a browser or agent test (`SMOKE_DEV_ACCESS=0` to require real sign-in). `.env` points a plain `go run .` at the ops database, so start every run of your own through the smoke script. The owner tests actual functionality.
-- **Search the whole codebase, unrestricted.** `grep -r "pattern" .` from the repo root, no path narrowing on the first pass.
+- **Search the whole codebase, unrestricted.** `grep -r "pattern" .` from the repo root, no path narrowing (no `--include=*.go`) on the first pass: templates hold domain logic too, in inline JS (season and week navigation) and `{{if}}` branches on the season.
 
 ## Commands
 
