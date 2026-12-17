@@ -17,7 +17,7 @@ Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, go
 - **Club member IDs start at 0.** The seeded members are 0–6, so 0 is a real member. Represent "no member" with its own flag or -1, and validate an ID with `>= 0`.
 - **Weeks come from the schedule index** (`models.CurrentWeek`, `GetNFLWeekForDate`). Game Days are Pacific-time dates. Calendar arithmetic for weeks is a defect.
 - **Score changes go through `MemoryParlayScorer`**, so in-memory, broadcast, and stored scores stay aligned.
-- **Pick writes go through `UpdateUserPicksForScheduledGames`** (or a method built on it), so picks on started games are preserved and the change stream fans the write out to dashboards.
+- **Pick writes go through `UpdateUserPicksForScheduledGames`** (or a method built on it), so the change stream fans the write out to dashboards. It keeps a started game's stored picks only when the caller sends no pick for that game. A pick sent for a started game replaces the stored one. So callers send only picks on still-scheduled games, judged by fresh game states, as `mcpserver.ServiceClubData.ReplaceScheduledPicks` does. The site's submission doesn't yet: [ticket 10](.scratch/mcp-server/issues/10-site-submission-can-overwrite-started-picks.md).
 
 ## Visibility and access
 
@@ -29,4 +29,5 @@ Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, go
 - **Tests assert observable behaviour** at the agreed seams: tool results, HTTP responses, stored documents. They avoid internal call order or private structs.
 - **Time-dependent tests fix "now" in `America/Los_Angeles`**, in the style of `models/schedule_test.go`. Use a table when cases differ only in their inputs, and a named test per scenario when the setup or assertions differ.
 - **Database-backed tests use the test harness** (its own prefixed throwaway database) and never contact ESPN or the ops database.
+- **A rule's test is shown to bite.** For each rule a change adds, `scripts/mutate.sh` breaks it and the tests come back `KILLED`. `DID NOT BUILD` proves nothing; reword the mutation until it compiles.
 - **Pin the visibility clock away from kickoffs.** `PickVisibilityService.SetDebugDateTime` makes the visibility model invent a random in-progress state for any game in the four hours after its kickoff. A test that pins the clock keeps it outside those windows.

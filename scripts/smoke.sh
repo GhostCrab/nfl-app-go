@@ -3,6 +3,7 @@
 #
 #   scripts/smoke.sh               member 4, port 8097
 #   SMOKE_MEMBER=0 SMOKE_PORT=8098 scripts/smoke.sh
+#   SMOKE_WRITES=1 scripts/smoke.sh   also sets and restores one real pick in dev
 #
 # It always runs against the dev database (mongodb-dev on port 27018, a copy of
 # ops data; refresh it with scripts/refresh_dev_db.sh), never ops, so writes made
@@ -71,6 +72,41 @@ for call in 'set_pick {"game_id":0,"pick_type":"spread","side":"DET"}' 'remove_p
   echo "$tool on game 0 (member $member): ${summary:-<no answer>}"
   [[ "$summary" == *"is not a game in the"* ]] || unanswered+="$tool did not refuse game 0"$'\n'
 done
+
+# SMOKE_WRITES=1: one real write round trip on dev through the adapter and
+# PickService. Set an over pick on the week's first unstarted game, check
+# get_my_picks shows it, then put the member's pick back as it was.
+if [[ "${SMOKE_WRITES:-}" == 1 ]]; then
+  # mcp <tool> <arguments JSON> prints the call's result JSON.
+  mcp() {
+    curl -s "${hdr[@]}" -H "Mcp-Session-Id: $sid" -X POST "$url" \
+      -d '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"'"$1"'","arguments":'"$2"'}}' \
+      | python -c 'import sys,json
+body=sys.stdin.read(); lines=[l[5:] for l in body.splitlines() if l.startswith("data:")]
+print(json.dumps(json.loads(lines[0] if lines else body).get("result",{})))'
+  }
+  # field <python expression over r, the result JSON> reads one value from stdin.
+  field() { python -c 'import sys,json; r=json.load(sys.stdin); print('"$1"')'; }
+
+  game=$(mcp list_games '{}' | field 'next((g["game_id"] for g in r["structuredContent"]["games"] if g["state"]=="scheduled"), "")')
+  if [[ -z "$game" ]]; then
+    echo "writes: skipped, no unstarted game in the current week"
+  else
+    set_reply=$(mcp set_pick '{"game_id":'"$game"',"pick_type":"over_under","side":"over"}')
+    action=$(field 'r["structuredContent"]["action"]' <<<"$set_reply")
+    before=$(field '(r["structuredContent"].get("previous") or {}).get("side","")' <<<"$set_reply")
+    echo "writes: set_pick over on game $game: $action (before: ${before:-none})"
+    shown=$(mcp get_my_picks '{}' | field 'any(p["game_id"]=='"$game"' and p["pick_type"]=="over_under" and p["side"]=="over" for d in r["structuredContent"]["game_days"] for p in d["picks"])')
+    [[ "$shown" == True ]] || unanswered+="get_my_picks did not show the over just set on game $game"$'\n'
+    case "$action:$before" in
+      created:) restore=$(mcp remove_pick '{"game_id":'"$game"',"pick_type":"over_under"}') ;;
+      changed:*) restore=$(mcp set_pick '{"game_id":'"$game"',"pick_type":"over_under","side":"'"$before"'"}') ;;
+      *) restore='{"structuredContent":{"action":"nothing to restore"}}' ;;
+    esac
+    echo "writes: restored: $(field 'r["structuredContent"]["action"]' <<<"$restore")"
+    [[ "$action" == created || "$action" == changed || "$action" == unchanged ]] || unanswered+="set_pick on game $game answered $action"$'\n'
+  fi
+fi
 
 problems=$(grep -E "ERROR|FATAL|panic" "$log" || true)
 echo "== warnings"
