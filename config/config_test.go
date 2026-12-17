@@ -1,8 +1,11 @@
 package config
 
 import (
+	"reflect"
 	"strings"
 	"testing"
+
+	"nfl-app-go/models"
 )
 
 func validLocalConfig() *Config {
@@ -55,6 +58,26 @@ func TestMCPDevAccessIsRefusedOutsideLocalDevelopment(t *testing.T) {
 				t.Errorf("Validate() = %v, want an error naming %s", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+// Rolling to a new season is a .env change alone: the configured season joins
+// the list of seasons with data without any Go source edit.
+func TestANewlyConfiguredSeasonJoinsTheSeasonsWithData(t *testing.T) {
+	t.Setenv("ENVIRONMENT", "development")
+	t.Setenv("USE_TLS", "false")
+	t.Setenv("MCP_DEV_ACCESS", "false")
+	t.Setenv("CURRENT_SEASON", "2027")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() = %v", err)
+	}
+
+	got := models.SeasonsWithData(cfg.App.CurrentSeason)
+	want := []int{2023, 2024, 2025, 2026, 2027}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("seasons with data for CURRENT_SEASON=2027 = %v, want %v", got, want)
 	}
 }
 

@@ -3,11 +3,14 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"io/ioutil"
 	"log"
 	"nfl-app-go/database"
 	"nfl-app-go/models"
+	"os"
 	"path/filepath"
 	"time"
 )
@@ -57,26 +60,23 @@ func NewLegacyImportService(gameRepo *database.MongoGameRepository, userRepo *da
 	}
 }
 
-// ImportAllLegacyData imports both games and picks from legacy-dbs directory
-func (s *LegacyImportService) ImportAllLegacyData(legacyDbsPath string) error {
+// ImportAllLegacyData imports both games and picks from the legacy-dbs
+// directory for every season with data through currentSeason. A season with no
+// legacy games file is skipped: seasons the app tracked from the start have none.
+func (s *LegacyImportService) ImportAllLegacyData(legacyDbsPath string, currentSeason int) error {
 	log.Println("LegacyImport: Starting legacy data import...")
 
-	// Import games for each season
-	seasons := []int{2023, 2024, 2025, 2026}
-
-	for _, season := range seasons {
+	for _, season := range legacySeasons(legacyDbsPath, currentSeason) {
 		log.Printf("LegacyImport: Importing %d season data...", season)
 
 		// Import games
-		gamesFile := filepath.Join(legacyDbsPath, fmt.Sprintf("%d_games", season))
-		if err := s.ImportGames(gamesFile, season); err != nil {
+		if err := s.ImportGames(legacyFile(legacyDbsPath, season, "games"), season); err != nil {
 			log.Printf("LegacyImport: Error importing %d games: %v", season, err)
 			return err
 		}
 
 		// Import picks
-		picksFile := filepath.Join(legacyDbsPath, fmt.Sprintf("%d_picks", season))
-		if err := s.ImportPicks(picksFile, season); err != nil {
+		if err := s.ImportPicks(legacyFile(legacyDbsPath, season, "picks"), season); err != nil {
 			log.Printf("LegacyImport: Error importing %d picks: %v", season, err)
 			return err
 		}
@@ -84,6 +84,26 @@ func (s *LegacyImportService) ImportAllLegacyData(legacyDbsPath string) error {
 
 	log.Println("LegacyImport: Successfully imported all legacy data!")
 	return nil
+}
+
+// legacySeasons lists the seasons with data through currentSeason that have a
+// legacy games file. Seasons the app tracked from the start have none and are
+// skipped.
+func legacySeasons(legacyDbsPath string, currentSeason int) []int {
+	var seasons []int
+	for _, season := range models.SeasonsWithData(currentSeason) {
+		if _, err := os.Stat(legacyFile(legacyDbsPath, season, "games")); errors.Is(err, fs.ErrNotExist) {
+			log.Printf("LegacyImport: No legacy files for %d season, skipping", season)
+			continue
+		}
+		seasons = append(seasons, season)
+	}
+	return seasons
+}
+
+// legacyFile names a season's legacy file of the given kind, "games" or "picks".
+func legacyFile(legacyDbsPath string, season int, kind string) string {
+	return filepath.Join(legacyDbsPath, fmt.Sprintf("%d_%s", season, kind))
 }
 
 // ImportGames imports games from a legacy games JSON file
@@ -309,17 +329,17 @@ func (s *LegacyImportService) ImportPicks(filePath string, season int) error {
 	return nil
 }
 
-// GetImportSummary returns a summary of what would be imported
-func (s *LegacyImportService) GetImportSummary(legacyDbsPath string) error {
+// GetImportSummary logs a summary of what ImportAllLegacyData would import
+// through currentSeason
+func (s *LegacyImportService) GetImportSummary(legacyDbsPath string, currentSeason int) error {
 	log.Println("LegacyImport: Analyzing legacy data files...")
 
-	seasons := []int{2023, 2024, 2025, 2026}
 	totalGames := 0
 	totalPicks := 0
 
-	for _, season := range seasons {
+	for _, season := range legacySeasons(legacyDbsPath, currentSeason) {
 		// Analyze games file
-		gamesFile := filepath.Join(legacyDbsPath, fmt.Sprintf("%d_games", season))
+		gamesFile := legacyFile(legacyDbsPath, season, "games")
 		gamesData, err := ioutil.ReadFile(gamesFile)
 		if err != nil {
 			log.Printf("LegacyImport: Cannot read %s: %v", gamesFile, err)
@@ -333,7 +353,7 @@ func (s *LegacyImportService) GetImportSummary(legacyDbsPath string) error {
 		}
 
 		// Analyze picks file
-		picksFile := filepath.Join(legacyDbsPath, fmt.Sprintf("%d_picks", season))
+		picksFile := legacyFile(legacyDbsPath, season, "picks")
 		picksData, err := ioutil.ReadFile(picksFile)
 		if err != nil {
 			log.Printf("LegacyImport: Cannot read %s: %v", picksFile, err)

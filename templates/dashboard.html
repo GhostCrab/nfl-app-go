@@ -118,7 +118,7 @@
                             </option>
                         {{end}}
                     </select>
-                    <input type="hidden" name="season" value="{{.CurrentSeason}}">
+                    <input type="hidden" name="season" value="{{.CurrentSeason}}" data-first-season="{{.FirstSeason}}" data-last-season="{{.LastSeason}}">
                     {{if .IsAdminMode}}
                         <input type="hidden" name="admin" value="true">
                     {{end}}
@@ -792,7 +792,7 @@ This prevents the picks-container from becoming empty during week switching.
             if (event.key === 'ArrowLeft') {
                 if (currentWeek > 1) {
                     newWeek = currentWeek - 1;
-                } else if (currentSeason > 2023) {
+                } else if (currentSeason > parseInt(seasonInput.dataset.firstSeason)) {
                     // Wrap to previous season, week 18
                     newWeek = 18;
                     newSeason = currentSeason - 1;
@@ -800,7 +800,7 @@ This prevents the picks-container from becoming empty during week switching.
             } else if (event.key === 'ArrowRight') {
                 if (currentWeek < 18) {
                     newWeek = currentWeek + 1;
-                } else if (currentSeason < 2026) {
+                } else if (currentSeason < parseInt(seasonInput.dataset.lastSeason)) {
                     // Wrap to next season, week 1
                     newWeek = 1;
                     newSeason = currentSeason + 1;
@@ -859,7 +859,7 @@ This prevents the picks-container from becoming empty during week switching.
                     // Swipe left-to-right: go to previous week (same as ArrowLeft)
                     if (currentWeek > 1) {
                         newWeek = currentWeek - 1;
-                    } else if (currentSeason > 2023) {
+                    } else if (currentSeason > parseInt(seasonInput.dataset.firstSeason)) {
                         // Wrap to previous season, week 18
                         newWeek = 18;
                         newSeason = currentSeason - 1;
@@ -868,7 +868,7 @@ This prevents the picks-container from becoming empty during week switching.
                     // Swipe right-to-left: go to next week (same as ArrowRight)
                     if (currentWeek < 18) {
                         newWeek = currentWeek + 1;
-                    } else if (currentSeason < 2026) {
+                    } else if (currentSeason < parseInt(seasonInput.dataset.lastSeason)) {
                         // Wrap to next season, week 1
                         newWeek = 1;
                         newSeason = currentSeason + 1;

@@ -3,9 +3,11 @@ package main
 import (
 	"log"
 	"nfl-app-go/database"
+	"nfl-app-go/models"
 	"nfl-app-go/services"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/joho/godotenv"
@@ -93,29 +95,35 @@ func main() {
 
 	log.Printf("Using legacy-dbs directory: %s", legacyDbsPath)
 
+	// Legacy files are imported for every season with data through CURRENT_SEASON
+	currentSeason, err := strconv.Atoi(os.Getenv("CURRENT_SEASON"))
+	if err != nil {
+		log.Fatalf("CURRENT_SEASON must name the current season (set it in .env): %v", err)
+	}
+
 	// First, show what we would import
 	log.Println("\n--- ANALYSIS PHASE ---")
-	if err := importService.GetImportSummary(legacyDbsPath); err != nil {
+	if err := importService.GetImportSummary(legacyDbsPath, currentSeason); err != nil {
 		log.Fatalf("Failed to analyze legacy data: %v", err)
 	}
 
 	// Ask for confirmation
 	log.Println("\n--- IMPORT PHASE ---")
 	log.Println("Ready to import legacy data. This will:")
-	log.Println("  1. Import all games from 2023 and 2024 seasons")
+	log.Printf("  1. Import all games with legacy files, %d through %d", models.FirstSeasonWithData, currentSeason)
 	log.Println("  2. Import all user picks WITH SEASON TRACKING")
-	log.Println("  3. Preserve existing 2025 data")
+	log.Println("  3. Skip any season whose picks are already stored")
 	log.Println()
 
 	// For automation, we'll proceed automatically
 	// In production, you might want to add a confirmation prompt
 
 	// Import all legacy data
-	if err := importService.ImportAllLegacyData(legacyDbsPath); err != nil {
+	if err := importService.ImportAllLegacyData(legacyDbsPath, currentSeason); err != nil {
 		log.Fatalf("Failed to import legacy data: %v", err)
 	}
 
 	log.Println("\n=== IMPORT COMPLETE ===")
 	log.Println("Legacy data has been successfully imported into MongoDB!")
-	log.Println("You can now access historical games from 2023 and 2024 seasons.")
+	log.Println("You can now access historical games from the imported seasons.")
 }

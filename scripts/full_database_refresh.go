@@ -7,6 +7,7 @@ import (
 	"nfl-app-go/services"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/joho/godotenv"
@@ -92,6 +93,12 @@ func main() {
 		log.Fatalf("Legacy-dbs directory not found at: %s", legacyDbsPath)
 	}
 
+	// Legacy files are imported for every season with data through CURRENT_SEASON
+	currentSeason, err := strconv.Atoi(os.Getenv("CURRENT_SEASON"))
+	if err != nil {
+		log.Fatalf("CURRENT_SEASON must name the current season (set it in .env): %v", err)
+	}
+
 	// STEP 1: Clear existing data
 	log.Println("\n" + strings.Repeat("=", 50))
 	log.Println("STEP 1: CLEARING DATABASE")
@@ -138,13 +145,13 @@ func main() {
 
 	// Show what we're about to import
 	log.Printf("Analyzing legacy data in: %s", legacyDbsPath)
-	if err := importService.GetImportSummary(legacyDbsPath); err != nil {
+	if err := importService.GetImportSummary(legacyDbsPath, currentSeason); err != nil {
 		log.Fatalf("Failed to analyze legacy data: %v", err)
 	}
 
 	// Import all legacy data
 	log.Println("Importing legacy data...")
-	if err := importService.ImportAllLegacyData(legacyDbsPath); err != nil {
+	if err := importService.ImportAllLegacyData(legacyDbsPath, currentSeason); err != nil {
 		log.Fatalf("Failed to import legacy data: %v", err)
 	}
 	log.Println("✓ Legacy data imported successfully with pick enrichment")

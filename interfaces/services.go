@@ -24,7 +24,6 @@ type PickService interface {
 
 	// Analytics and reporting
 	GetPicksForAnalytics(ctx context.Context, season int, week *int, allSeasons bool) ([]models.Pick, error)
-	GetPickStats(ctx context.Context) (map[string]interface{}, error)
 
 	// Pick data enrichment
 	EnrichPickWithGameData(pick *models.Pick) error

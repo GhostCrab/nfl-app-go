@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"runtime"
 	"sort"
-	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
@@ -452,28 +451,6 @@ func (s *PickService) ProcessGameCompletion(ctx context.Context, game *models.Ga
 	}
 
 	return nil
-}
-
-// GetPickStats returns statistics about picks in the system
-func (s *PickService) GetPickStats(ctx context.Context) (map[string]interface{}, error) {
-	totalWeeklyPicksDocuments, err := s.weeklyPicksRepo.Count(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to count weekly picks documents: %w", err)
-	}
-
-	stats := map[string]interface{}{
-		"total_weekly_picks_documents": totalWeeklyPicksDocuments,
-		"last_updated":                 time.Now(),
-	}
-
-	// Add season-specific stats
-	seasons := []int{2023, 2024, 2025, 2026}
-	for _, season := range seasons {
-		// This would require additional aggregation queries to get detailed stats per season
-		stats[fmt.Sprintf("season_%d", season)] = fmt.Sprintf("Season %d data", season)
-	}
-
-	return stats, nil
 }
 
 // EnrichPickWithGameData populates the display fields of a pick with game information

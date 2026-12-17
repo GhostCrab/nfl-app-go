@@ -1,0 +1,13 @@
+# Ticket 01 rules, each shown KILLED. Run: scripts/mutate.sh -f <this file>
+# Fields are tab-separated: label, file, old, new, packages.
+the list starts at the first season	models/season.go	for season := FirstSeasonWithData; season	for season := FirstSeasonWithData + 1; season
+the list includes the current season	models/season.go	season <= currentSeason	season < currentSeason	./models/ ./config/ ./services/
+the first season with data is 2023	models/season.go	const FirstSeasonWithData = 2023	const FirstSeasonWithData = 2022
+CURRENT_SEASON configures the current season	config/config.go	getIntEnv("CURRENT_SEASON", 2026)	getIntEnv("CURRENT_SEASON_UNREAD", 2026)
+club scores honour the season passed	services/memory_parlay_scorer.go	range models.SeasonsWithData(currentSeason) {	range models.SeasonsWithData(2026) {
+club scores stop at the season passed	services/memory_parlay_scorer.go	range models.SeasonsWithData(currentSeason) {	range models.SeasonsWithData(currentSeason + 1) {
+legacy import runs through the current season	services/legacy_import.go	for _, season := range models.SeasonsWithData(currentSeason) {	for _, season := range models.SeasonsWithData(2026) {
+legacy import stops at the current season	services/legacy_import.go	for _, season := range models.SeasonsWithData(currentSeason) {	for _, season := range models.SeasonsWithData(currentSeason + 1) {
+legacy import skips seasons without files	services/legacy_import.go	errors.Is(err, fs.ErrNotExist) {	errors.Is(err, fs.ErrNotExist) && false {
+legacy import reads the season's games file	services/legacy_import.go	if err := s.ImportGames(legacyFile(legacyDbsPath, season, "games"), season)	if err := s.ImportGames(legacyFile(legacyDbsPath, season+1, "games"), season)
+legacy import reads the season's picks file	services/legacy_import.go	if err := s.ImportPicks(legacyFile(legacyDbsPath, season, "picks"), season)	if err := s.ImportPicks(legacyFile(legacyDbsPath, season, "games"), season)

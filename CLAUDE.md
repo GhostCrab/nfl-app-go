@@ -122,13 +122,7 @@ JWT in an `auth_token` cookie, verified by [middleware/auth.go](middleware/auth.
 
 ## Season rollover
 
-`CURRENT_SEASON` in `.env` drives most things, but three hardcoded season arrays must also be extended or the new year silently drops out of imports, scoring, and queries:
-
-- `services/legacy_import.go` (two places)
-- `services/memory_parlay_scorer.go`
-- `services/pick_service.go`
-
-The README's "Annual Season Updates" section has the full checklist and current line numbers.
+Rolling to a new season is a `.env` change: set `CURRENT_SEASON`. Every list of seasons comes from `models.SeasonsWithData` ([models/season.go](models/season.go)), which runs from `FirstSeasonWithData` through the configured season, so the new year joins legacy imports, club-score initialization, and the season dropdown and arrow navigation with no Go edit. Build any new season list from it. The README's "Annual Season Updates" section has the deploy checklist.
 
 ## Agent skills
 

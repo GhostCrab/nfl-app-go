@@ -210,6 +210,8 @@ func (h *GameDisplayHandler) GetGames(w http.ResponseWriter, r *http.Request) {
 		Weeks             []int
 		CurrentWeek       int
 		CurrentSeason     int
+		FirstSeason       int
+		LastSeason        int
 		DisplayIDTooltips bool
 		IsAdminMode       bool
 	}{
@@ -221,6 +223,8 @@ func (h *GameDisplayHandler) GetGames(w http.ResponseWriter, r *http.Request) {
 		Weeks:             weeks,
 		CurrentWeek:       currentWeek,
 		CurrentSeason:     season,
+		FirstSeason:       models.FirstSeasonWithData,
+		LastSeason:        h.config.App.CurrentSeason,
 		DisplayIDTooltips: h.config != nil && h.config.App.DisplayIDTooltips,
 		IsAdminMode:       isAdminMode,
 	}

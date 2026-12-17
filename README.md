@@ -476,39 +476,19 @@ When transitioning to a new NFL season (e.g., 2026 → 2027), follow these steps
    CURRENT_SEASON=2027
    ```
 
-2. **Update Season Arrays** (3 locations):
+   No Go source changes: every list of seasons is derived from `CURRENT_SEASON` by `models.SeasonsWithData`, from the first season with data (2023) through the configured one.
 
-   **File: `services/legacy_import.go`** (lines 65 and 316):
-   ```go
-   seasons := []int{2023, 2024, 2025, 2026, 2027}  // Add new season
-   ```
-
-   **File: `services/memory_parlay_scorer.go`** (line 161):
-   ```go
-   seasons := []int{2023, 2024, 2025, 2026, 2027}  // Add new season
-   ```
-
-   **File: `services/pick_service.go`** (line 470):
-   ```go
-   seasons := []int{2023, 2024, 2025, 2026, 2027}  // Add new season
-   ```
-
-3. **Rebuild and Deploy**:
+2. **Restart the app** so it reads the new `.env` (no rebuild needed):
    ```bash
-   # Build new binary
-   go build -o nfl-app
-
-   # For production
-   CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-w -s" -o nfl-app
-
-   # Restart service
    sudo systemctl restart nfl-app
    ```
 
 ### What Updates Automatically
 
 The following components will automatically use the new season from `CURRENT_SEASON`:
-- Analytics dashboard and season dropdown
+- Analytics season dropdown, and the arrow-key and swipe season navigation on the dashboard and analytics pages
+- Club score initialization at startup (every season with data, through the new one)
+- Legacy imports (`scripts/full_database_refresh.go`, `cmd/import_legacy.go`), which skip any season without a legacy-dbs file
 - Game display and odds details pages
 - Background game updates and odds enrichment
 - Pick reminder emails
@@ -518,7 +498,6 @@ The following components will automatically use the new season from `CURRENT_SEA
 
 After updating to a new season:
 - [ ] Verify `.env` has correct `CURRENT_SEASON`
-- [ ] Confirm all 3 season arrays updated
 - [ ] Test analytics page shows new season in dropdown
 - [ ] Check odds updates are working for new season games
 - [ ] Verify pick reminders trigger correctly

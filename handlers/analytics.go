@@ -783,11 +783,7 @@ func (h *AnalyticsHandler) calculateLeagueStats(games []models.Game) LeagueStats
 	return leagueStats
 }
 
-// getAvailableSeasons returns list of seasons from 2023 to current season
+// getAvailableSeasons returns every season with data, through the current season
 func (h *AnalyticsHandler) getAvailableSeasons() []int {
-	seasons := []int{}
-	for year := 2023; year <= h.currentSeason; year++ {
-		seasons = append(seasons, year)
-	}
-	return seasons
+	return models.SeasonsWithData(h.currentSeason)
 }

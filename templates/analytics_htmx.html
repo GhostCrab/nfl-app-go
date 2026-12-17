@@ -292,7 +292,7 @@
                     } else if (currentWeek === 1) {
                         // Go to "All Weeks" view of current season
                         newWeek = 0;
-                    } else if (currentSeason > 2023) {
+                    } else if (currentSeason > Math.min(...Array.from(seasonSelect.options, o => parseInt(o.value)))) {
                         // Wrap to previous season, week 18
                         newWeek = 18;
                         newSeason = currentSeason - 1;
@@ -304,7 +304,7 @@
                         newWeek = 1;
                     } else if (currentWeek < 18) {
                         newWeek = currentWeek + 1;
-                    } else if (currentSeason < 2025) {
+                    } else if (currentSeason < Math.max(...Array.from(seasonSelect.options, o => parseInt(o.value)))) {
                         // Wrap to next season, "All Weeks"
                         newWeek = 0;
                         newSeason = currentSeason + 1;
@@ -377,7 +377,7 @@
                         } else if (currentWeek === 1) {
                             // Go to "All Weeks" view of current season
                             newWeek = 0;
-                        } else if (currentSeason > 2023) {
+                        } else if (currentSeason > Math.min(...Array.from(seasonSelect.options, o => parseInt(o.value)))) {
                             // Wrap to previous season, week 18
                             newWeek = 18;
                             newSeason = currentSeason - 1;
@@ -389,7 +389,7 @@
                             newWeek = 1;
                         } else if (currentWeek < 18) {
                             newWeek = currentWeek + 1;
-                        } else if (currentSeason < 2025) {
+                        } else if (currentSeason < Math.max(...Array.from(seasonSelect.options, o => parseInt(o.value)))) {
                             // Wrap to next season, "All Weeks"
                             newWeek = 0;
                             newSeason = currentSeason + 1;
