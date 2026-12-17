@@ -6,6 +6,7 @@ The MCP path is not affected: `mcpserver.ServiceClubData.ReplaceScheduledPicks` 
 
 **What to build:** The Kickoff lock moves into the pick service, so every write path gets it. A pick on a game can be made, changed or removed only before the game's **Kickoff**, which means while its reported state is `scheduled`. The posted start time plays no part in it. The club's admin keeps a separate, named way to make an **Admin Correction** after Kickoff. See the glossary for both terms.
 
+- One `models.Game` method answers whether the game is past Kickoff (its reported state is no longer `scheduled`). The service lock, the pick form and `set_pick`'s `lockedReason` all call it.
 - `UpdateUserPicksForScheduledGames` reads the week's games itself through `gameRepo`, and its `gameMap` parameter goes. It ignores incoming picks on games past Kickoff, so their stored picks stay as they were, and it returns the games it ignored.
 - A separate method (for example `CorrectUserPicks`) shares the internals and skips the lock. It keeps today's immediate result calculation for picks on started games and the `MemoryParlayScorer` re-score for completed ones. Only the admin branch of `/submit-picks` calls it.
 - The pick form locks each game by its reported state, not `game.Date` (`canSubmitPicksArray`). The handler's week-level `canSubmitPicksForWeek` check goes, because the service lock covers it.
@@ -13,6 +14,7 @@ The MCP path is not affected: `mcpserver.ServiceClubData.ReplaceScheduledPicks` 
 - `ServiceClubData.ReplaceScheduledPicks` drops its own scheduled-state filter. `set_pick`'s `lockedReason` and its `storedAfterWrite` read-back stay as they are.
 - `PickService.CreatePick` and `PickService.ReplaceUserPicksForWeek` have no callers and write without the lock: delete them. The legacy importer's direct repository writes are untouched.
 - The CODING_STANDARDS "Pick writes" bullet says the service enforces Kickoff and admin goes through the correction method. Callers no longer have to filter.
+- A new CODING_STANDARDS rule for the reviewer: Kickoff is judged only through that `models.Game` method. A `game.Date` comparison means the posted start time, which only Reveal Time, Game Day grouping and Pick Alert use.
 
 **Out of scope:** Reveal Time keeps the posted start time for Wednesday and Monday games, Game Days stay grouped by posted date, and Pick Alert timing is unchanged.
 

@@ -10,8 +10,8 @@ Tickets under `.scratch/<feature>/issues/` are worked one per session in a fixed
    - every **open decision** (judgement calls the ticket or spec left unsettled, deviations, follow-ups)
 
    Then set `Status: resolved` and commit.
-3. **Grill open decisions.** Start this step yourself the moment step 2 commits: run the `grilling` and `domain-modeling` skills on the open decisions, updating `GLOSSARY.md`, ADRs, the spec and later tickets as answers land. Commit when the frontier is empty. With no open decisions, say so and move on.
+3. **Grill open decisions.** Start this step yourself the moment step 2 commits: run the `grilling` and `domain-modeling` skills on the open decisions that are club rules (CLAUDE.md, "The owner decides club rules"), updating `GLOSSARY.md`, ADRs, the spec and later tickets as answers land. Settle the rest yourself under "Decided without asking". Commit when the frontier is empty. With no club-rule decisions open, say so and move on.
 4. **Retro.** Prompt the owner to run `/retro`. Apply the changes they accept, then commit.
-5. **Next.** State whether the work is ready to deploy, from the Deploy notes and any manual checks still open. Then name the next frontier ticket (its blockers all `resolved`) and give the owner the exact commands: `/clear`, then `/implement <path>`.
+5. **Next.** When the ticket just resolved was the last open one under its spec, set the spec's `Status:` to `resolved`. State whether the work is ready to deploy, from the Deploy notes and any manual checks still open. Then name the next frontier ticket (its blockers all `resolved`) and give the owner the exact commands: `/clear`, then `/implement <path>`.
 
 Commit directly on `main`, one commit per step, unless the owner names another branch. The pre-commit hook runs `scripts/check.sh --staged`; fix what it reports rather than bypassing it. Pushing belongs to the owner.
