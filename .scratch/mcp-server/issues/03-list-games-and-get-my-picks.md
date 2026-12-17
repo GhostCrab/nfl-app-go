@@ -55,3 +55,14 @@ What was built:
 4. **`get_my_picks` lists every Game Day in the week, including days with no picks** (status `not_eligible`), so an agent can see where picks are missing. I also added a week `points` total and a per-day `first_kickoff`, which the ticket didn't ask for. There's no per-day Pick Alert; that stays in `get_today`.
 5. **`week: 0` means the current week**, the same as omitting it. The input is a plain `int` so the schema stays a simple optional integer. A negative week is refused.
 6. **`line_locked` beside `lines_lock_at`.** The reviewer flagged the singular/plural mix. Both names come from the spec and the ticket, so I kept them. They are cheap to align now and costly once agents depend on them.
+
+**Open decisions settled 2026-12-16** (grilling, owner said yes to all):
+
+1. The Seam 1 `connect` helper keeps registering the fake's schedule in the global index. Its comment now says tests in the package must not call `t.Parallel`. A pure `CurrentWeek` over `[]models.Game` waits until parallel tests are wanted.
+2. A week is in the season when the schedule has games for it (regular season only). The spec's "current season only" bullet says so.
+3. A defaulted week with no games stays an error. No doc change.
+4. `get_my_picks` lists every Game Day of the week, including days without picks, and includes the week's `points` total. The spec's `get_my_picks` bullet says so.
+5. `week: 0` stays the same as omitting it.
+6. `lines_lock_at` is renamed `line_locks_at`, matching the glossary's singular **Locked Line**. The code, tests and spec are updated, and ticket 06's `set_pick` returns the same `line_locked` / `line_locks_at` pair.
+
+No glossary or ADR changes: every term used is already defined.

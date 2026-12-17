@@ -94,6 +94,7 @@ func connect(t *testing.T, club mcpserver.ClubData, now time.Time) *mcp.ClientSe
 	ctx := context.Background()
 	if fake, ok := club.(*fakeClub); ok {
 		// main indexes the season's schedule at boot; week defaults come from it.
+		// The index is process-global, so tests in this package must not call t.Parallel.
 		models.RegisterSchedule(season, fake.games)
 	}
 	server := mcpserver.NewServer(mcpserver.Options{

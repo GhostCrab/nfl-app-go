@@ -2,7 +2,7 @@
 
 **What to build:** An agent can act on a club member's picks:
 
-- **`set_pick(game_id, pick_type, side)`** makes or switches a spread pick or an over/under pick on any game this season that hasn't kicked off. It returns `created`, `changed` or `unchanged`, with the previous and current pick, a sentence like "Changed DET @ KC spread pick from DET to KC", and the week's line lock status.
+- **`set_pick(game_id, pick_type, side)`** makes or switches a spread pick or an over/under pick on any game this season that hasn't kicked off. It returns `created`, `changed` or `unchanged`, with the previous and current pick, a sentence like "Changed DET @ KC spread pick from DET to KC", and the week's line lock status (`line_locked` and `line_locks_at`, the same pair `list_games` returns).
 - **`remove_pick(game_id, pick_type)`** removes a pick from an unstarted game.
 
 Picks on started games are refused with a clear reason. Every other pick the member has that week, especially locked ones, is untouched. Writes go through the existing "replace picks for scheduled games" service path, so the change appears on everyone's open dashboards through the change stream and scores identically to a site pick.

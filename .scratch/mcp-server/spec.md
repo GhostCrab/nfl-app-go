@@ -128,13 +128,13 @@ The app exposes a remote MCP server that any MCP-capable agent can connect to: C
 Every tool returns structured content with a declared output schema, deliberately rich, plus a one- or two-sentence text summary. Read tools are annotated read-only. `set_pick` and `remove_pick` are annotated as non-read-only, and `set_pick` as idempotent.
 
 - **`get_today`**: today's Pacific date and Game Day. Each game: matchup, kickoff (Pacific), spread, total, state, score. The member's picks today with side and status/result. The count of unstarted games. Daily Parlay status (see above) and points. Pick Alert (`active`, `picks_made`, `picks_needed`, `unstarted_games`). On a day with no games: `has_games: false` plus a `next_game_day` block with the same Game Day fields and the Pick Alert that block *would* raise.
-- **`list_games(week?)`**: the week's games (default current week), with per-week `line_locked` and `lines_lock_at`.
-- **`get_my_picks(week?)`**: the member's picks grouped by Game Day, each with Daily Parlay status (same statuses as `get_today`) and points.
+- **`list_games(week?)`**: the week's games (default current week), with per-week `line_locked` and `line_locks_at`.
+- **`get_my_picks(week?)`**: the member's picks grouped by Game Day, each with Daily Parlay status (same statuses as `get_today`) and points, plus the week's `points` total. Every Game Day of the week appears, including days without picks (`not_eligible`), so an agent can see where picks are missing.
 - **`get_club_picks(week?)`**: other members' picks for the week, exactly as `FilterVisibleUserPicks` allows for this member. This tool follows from the decision that agents see what the member sees on the site; it was not in the original tool list.
 - **`get_standings`**: club scores for the current season.
 - **`set_pick(game_id, pick_type: spread|over_under, side: team abbreviation | over | under)`**: returns `action: created|changed|unchanged`, `previous`, `current`, plus the week's line lock status.
 - **`remove_pick(game_id, pick_type)`**: returns `action: removed|not_found` and the removed pick.
-- All tools operate on the current season only. A week outside it, or an unknown game, is a clear error.
+- All tools operate on the current season only. A week is in the season when the schedule has games for it (regular season only, since the ESPN fetch is). A week outside it, or an unknown game, is a clear error.
 
 ### Pick Alert rule
 

@@ -21,7 +21,7 @@ type weekGamesOut struct {
 	Season      int       `json:"season"`
 	Week        int       `json:"week"`
 	LineLocked  bool      `json:"line_locked"`
-	LinesLockAt string    `json:"lines_lock_at"`
+	LineLocksAt string    `json:"line_locks_at"`
 	Games       []gameOut `json:"games"`
 }
 
@@ -132,8 +132,8 @@ func TestListGamesReportsTheWeeksLockedLine(t *testing.T) {
 			var out weekGamesOut
 			summary := callTool(t, session, "list_games", map[string]any{"week": tt.week}, &out)
 
-			if out.LineLocked != tt.wantLocked || out.LinesLockAt != tt.wantLockAt {
-				t.Errorf("line_locked %t lines_lock_at %q, want %t %q", out.LineLocked, out.LinesLockAt, tt.wantLocked, tt.wantLockAt)
+			if out.LineLocked != tt.wantLocked || out.LineLocksAt != tt.wantLockAt {
+				t.Errorf("line_locked %t line_locks_at %q, want %t %q", out.LineLocked, out.LineLocksAt, tt.wantLocked, tt.wantLockAt)
 			}
 			wantPhrase := "Lines lock"
 			if tt.wantLocked {
@@ -284,7 +284,7 @@ func TestGetMyPicksListsEveryGameDayEvenWithoutPicks(t *testing.T) {
 
 func TestWeekToolsAreReadOnlyWithOutputSchemasAndSummaries(t *testing.T) {
 	wantFields := map[string][]string{
-		"list_games":   {"season", "week", "line_locked", "lines_lock_at", "games"},
+		"list_games":   {"season", "week", "line_locked", "line_locks_at", "games"},
 		"get_my_picks": {"season", "week", "points", "game_days"},
 	}
 	session := connect(t, newFakeClub(week16Games()), pt(17, 9, 0))
