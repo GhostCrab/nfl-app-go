@@ -226,9 +226,16 @@ func main() {
 	parlayService.SetBroadcaster(sseHandler)
 
 	// MCP server for club members' agents. Built after the two-phase wiring
-	// above; never served in demo mode.
+	// above; never served in demo mode. It shares the website's visibility
+	// service and in-memory scorer, so agents see what the site shows.
 	mcpHandler := mcpserver.NewHandler(mcpserver.HandlerOptions{
-		Club:        mcpserver.NewServiceClubData(gameService, weeklyPicksRepo),
+		Club: mcpserver.NewServiceClubData(mcpserver.ClubServices{
+			Games:       gameService,
+			WeeklyPicks: weeklyPicksRepo,
+			Members:     userRepo,
+			Visibility:  visibilityService,
+			Scores:      memoryScorer,
+		}),
 		Season:      currentSeason,
 		DevAccess:   cfg.IsMCPDevAccessEnabled(),
 		DevMemberID: cfg.MCP.DevMemberID,

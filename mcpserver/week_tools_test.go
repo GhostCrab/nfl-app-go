@@ -147,7 +147,7 @@ func TestListGamesReportsTheWeeksLockedLine(t *testing.T) {
 }
 
 func TestWeekToolsRefuseAWeekOutsideTheCurrentSeason(t *testing.T) {
-	for _, tool := range []string{"list_games", "get_my_picks"} {
+	for _, tool := range []string{"list_games", "get_my_picks", "get_club_picks"} {
 		for _, week := range []int{15, 25, -1} {
 			t.Run(fmt.Sprintf("%s week %d", tool, week), func(t *testing.T) {
 				session := connect(t, newFakeClub(week16Games()), pt(17, 9, 0))
@@ -284,8 +284,9 @@ func TestGetMyPicksListsEveryGameDayEvenWithoutPicks(t *testing.T) {
 
 func TestWeekToolsAreReadOnlyWithOutputSchemasAndSummaries(t *testing.T) {
 	wantFields := map[string][]string{
-		"list_games":   {"season", "week", "line_locked", "line_locks_at", "games"},
-		"get_my_picks": {"season", "week", "points", "game_days"},
+		"list_games":     {"season", "week", "line_locked", "line_locks_at", "games"},
+		"get_my_picks":   {"season", "week", "points", "game_days"},
+		"get_club_picks": {"season", "week", "members"},
 	}
 	session := connect(t, newFakeClub(week16Games()), pt(17, 9, 0))
 

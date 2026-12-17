@@ -77,6 +77,27 @@ func (mps *MemoryParlayScorer) GetWeekScores(season, week int) []*models.ParlayS
 	return scores
 }
 
+// SeasonPoints returns every scored user's total points for each scored week
+// of a season, as userID -> week -> points, in one consistent read.
+func (mps *MemoryParlayScorer) SeasonPoints(season int) map[int]map[int]int {
+	mps.mu.RLock()
+	defer mps.mu.RUnlock()
+
+	points := make(map[int]map[int]int)
+	for _, weekScores := range mps.weeklyScores {
+		if weekScores.Season != season {
+			continue
+		}
+		for userID, score := range weekScores.UserScores {
+			if points[userID] == nil {
+				points[userID] = make(map[int]int)
+			}
+			points[userID][weekScores.Week] = score.TotalPoints
+		}
+	}
+	return points
+}
+
 // CalculateAndStoreWeekScores calculates and stores scores for all users in a specific week
 func (mps *MemoryParlayScorer) CalculateAndStoreWeekScores(ctx context.Context, season, week int) error {
 	// Get all users who made picks for this week
@@ -199,4 +220,3 @@ func (mps *MemoryParlayScorer) GetUserSeasonTotal(season, throughWeek, userID in
 
 	return totalPoints
 }
-

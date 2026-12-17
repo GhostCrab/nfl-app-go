@@ -425,7 +425,7 @@ MCP_DEV_MEMBER_ID=4   # the club member's user ID
 claude mcp add --transport http parlay-club http://localhost:8080/mcp
 ```
 
-Then ask Claude Code to call `get_today`, `list_games` or `get_my_picks` (the last two take an optional `week`). The server logs a loud warning while dev access is on. `scripts/smoke.sh` calls each of these tools once against the dev database.
+Then ask Claude Code to call `get_today`, `list_games`, `get_my_picks`, `get_club_picks` or `get_standings` (`list_games`, `get_my_picks` and `get_club_picks` take an optional `week`). The server logs a loud warning while dev access is on. `scripts/smoke.sh` calls each of these tools once against the dev database.
 
 ### Building Scripts
 

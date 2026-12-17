@@ -54,7 +54,7 @@ curl -s -o /dev/null "${hdr[@]}" -H "Mcp-Session-Id: $sid" -X POST "$url" \
   -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
 # Each read tool once, printing its text summary.
 unanswered=""
-for tool in get_today list_games get_my_picks; do
+for tool in get_today list_games get_my_picks get_club_picks get_standings; do
   summary=$(curl -s "${hdr[@]}" -H "Mcp-Session-Id: $sid" -X POST "$url" \
     -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"'"$tool"'","arguments":{}}}' \
     | sed -n 's/.*"type":"text","text":"\([^"]*\)".*/\1/p')

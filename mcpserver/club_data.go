@@ -20,4 +20,27 @@ type ClubData interface {
 	// MemberPicks returns a club member's stored picks for one week. A week
 	// with no picks returns an empty slice and no error.
 	MemberPicks(ctx context.Context, memberID, season, week int) ([]models.Pick, error)
+	// VisiblePicks returns every club member's picks for one week exactly as
+	// the website would show them to viewerID right now: the site's visibility
+	// filter has already withheld every pick whose reveal time hasn't come.
+	// The viewer's own picks are included, since the site always shows them.
+	VisiblePicks(ctx context.Context, season, week, viewerID int) ([]MemberPicks, error)
+	// SeasonScores returns each club member's Daily Parlay points for every
+	// scored week of a season, read from the in-memory parlay scorer.
+	SeasonScores(ctx context.Context, season int) ([]MemberScores, error)
+}
+
+// MemberPicks is one club member's picks for a week, after visibility filtering.
+type MemberPicks struct {
+	MemberID int
+	Name     string
+	Picks    []models.Pick // only the picks the viewer may see
+	Hidden   int           // how many of the member's picks the filter withheld
+}
+
+// MemberScores is one club member's points in a season, week by week.
+type MemberScores struct {
+	MemberID   int
+	Name       string
+	WeekPoints map[int]int // week -> points; weeks without a score are absent
 }

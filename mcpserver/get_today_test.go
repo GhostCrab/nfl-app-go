@@ -56,12 +56,35 @@ func week16Games() []models.Game {
 
 // fakeClub is the club data port, seeded in memory.
 type fakeClub struct {
-	games []models.Game
-	picks map[[2]int][]models.Pick // (memberID, week) -> picks
+	games  []models.Game
+	picks  map[[2]int][]models.Pick // (memberID, week) -> picks
+	names  map[int]string           // memberID -> name
+	hidden map[int]bool             // games whose picks the fake visibility filter withholds
+	scores map[int]map[int]int      // memberID -> week -> points in the parlay scorer
 }
 
 func newFakeClub(games []models.Game) *fakeClub {
-	return &fakeClub{games: games, picks: map[[2]int][]models.Pick{}}
+	return &fakeClub{
+		games:  games,
+		picks:  map[[2]int][]models.Pick{},
+		names:  map[int]string{},
+		hidden: map[int]bool{},
+		scores: map[int]map[int]int{},
+	}
+}
+
+// addMember names a club member.
+func (f *fakeClub) addMember(member int, name string) { f.names[member] = name }
+
+// hide makes the fake visibility filter withhold other members' picks on a game.
+func (f *fakeClub) hide(gameID int) { f.hidden[gameID] = true }
+
+// score records a member's points for a week in the fake parlay scorer.
+func (f *fakeClub) score(member, week, points int) {
+	if f.scores[member] == nil {
+		f.scores[member] = map[int]int{}
+	}
+	f.scores[member][week] = points
 }
 
 func (f *fakeClub) addPick(member, week, gameID, teamID int, result models.PickResult) {
@@ -86,6 +109,42 @@ func (f *fakeClub) MemberPicks(_ context.Context, member, s, week int) ([]models
 		return nil, nil
 	}
 	return f.picks[[2]int{member, week}], nil
+}
+
+// VisiblePicks applies a fake visibility filter: every member's picks on a
+// hidden game are withheld, except the viewer's own, as on the site.
+func (f *fakeClub) VisiblePicks(_ context.Context, s, week, viewerID int) ([]mcpserver.MemberPicks, error) {
+	if s != season {
+		return nil, nil
+	}
+	var out []mcpserver.MemberPicks
+	for key, picks := range f.picks {
+		member, pickWeek := key[0], key[1]
+		if pickWeek != week {
+			continue
+		}
+		entry := mcpserver.MemberPicks{MemberID: member, Name: f.names[member]}
+		for _, p := range picks {
+			if f.hidden[p.GameID] && member != viewerID {
+				entry.Hidden++
+				continue
+			}
+			entry.Picks = append(entry.Picks, p)
+		}
+		out = append(out, entry)
+	}
+	return out, nil
+}
+
+func (f *fakeClub) SeasonScores(_ context.Context, s int) ([]mcpserver.MemberScores, error) {
+	if s != season {
+		return nil, nil
+	}
+	var out []mcpserver.MemberScores
+	for member, name := range f.names {
+		out = append(out, mcpserver.MemberScores{MemberID: member, Name: name, WeekPoints: f.scores[member]})
+	}
+	return out, nil
 }
 
 // connect starts the MCP server for one club member and returns a connected client.
