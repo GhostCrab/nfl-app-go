@@ -119,21 +119,22 @@ The app exposes a remote MCP server that any MCP-capable agent can connect to: C
 
 ### Schema changes
 
-- **Pick gains `source`** (`web` | `agent`). The site's submission path sets `web`, and the MCP path sets `agent`. Existing picks without the field are treated as `web`. The field is stored only and never rendered or returned to other members.
+- **Pick gains `source`** (`web` | `agent`). The site's submission path sets `web`, and the MCP path sets `agent`. A pick re-submitted unchanged (same game, same side) keeps its stored source, because the site re-submits every unstarted pick on each save, so `source` records who made that exact pick. Existing picks without the field are treated as `web`. The field is stored only and never rendered or returned to other members.
 - **New collection for OAuth clients** (dynamically registered agent hosts: client ID, name, redirect URIs, created time).
 - **New collection for agent connections / grants**: member, client, hashed access token, hashed refresh token, issued time, expiry, last-used time, revoked flag. Raw tokens are never stored.
 
 ### Tools (API contract)
 
-Every tool returns structured content with a declared output schema, deliberately rich, plus a one- or two-sentence text summary. Read tools are annotated read-only. `set_pick` and `remove_pick` are annotated as non-read-only, and `set_pick` as idempotent.
+Every tool returns structured content with a declared output schema, deliberately rich, plus a one- or two-sentence text summary. Read tools are annotated read-only. `set_pick` and `remove_pick` are annotated as non-read-only and destructive (switching or removing a pick discards the previous one, so a host may ask the member first), and `set_pick` as idempotent.
 
 - **`get_today`**: today's Pacific date and Game Day. Each game: matchup, kickoff (Pacific), spread, total, state, score. The member's picks today with side and status/result. The count of unstarted games. Daily Parlay status (see above) and points. Pick Alert (`active`, `picks_made`, `picks_needed`, `unstarted_games`). On a day with no games: `has_games: false` plus a `next_game_day` block with the same Game Day fields and the Pick Alert that block *would* raise.
 - **`list_games(week?)`**: the week's games (default current week), with per-week `line_locked` and `line_locks_at`.
 - **`get_my_picks(week?)`**: the member's picks grouped by Game Day, each with Daily Parlay status (same statuses as `get_today`) and points, plus the week's `points` total. Every Game Day of the week appears, including days without picks (`not_eligible`), so an agent can see where picks are missing.
 - **`get_club_picks(week?)`**: other members' picks for the week, exactly as `FilterVisibleUserPicks` allows for this member, grouped by Game Day, with a total `hidden_picks` count per member. Members are named, never identified by ID, and listed only if they have a visible or hidden pick that week. There is no Daily Parlay status for other members: Monday and Wednesday picks reveal at each kickoff, so a Game Day can be partly visible, and a status computed from the visible picks could mislead. This tool follows from the decision that agents see what the member sees on the site; it was not in the original tool list.
 - **`get_standings`**: club scores for the current season. Every club member, by name, with rank (ties share a rank), season points, the current week's points and points week by week, counted through `models.CurrentWeek` as the site caps them.
-- **`set_pick(game_id, pick_type: spread|over_under, side: team abbreviation | over | under)`**: returns `action: created|changed|unchanged`, `previous`, `current`, plus the week's line lock status.
-- **`remove_pick(game_id, pick_type)`**: returns `action: removed|not_found` and the removed pick.
+- **`set_pick(game_id, pick_type: spread|over_under, side: team abbreviation | over | under)`**: returns `action: created|changed|unchanged|refused`, `previous`, `current`, plus the week's line lock status. The summary names the side but never a spread or total, so an agent can't present a pick as locked at the number it saw.
+- **`remove_pick(game_id, pick_type)`**: returns `action: removed|not_found|refused` and the removed pick.
+- **Refusals and errors in the write tools.** A pick on a game that has kicked off, including one that kicks off before the write lands, is a normal result with `action: refused` and a `reason`, so the reason reaches the agent in both structured and text output. An unknown game, a game outside the current season, an invalid side or an unknown pick type is a tool error.
 - All tools operate on the current season only. A week is in the season when the schedule has games for it (regular season only, since the ESPN fetch is). A week outside it, or an unknown game, is a clear error.
 
 ### Pick Alert rule

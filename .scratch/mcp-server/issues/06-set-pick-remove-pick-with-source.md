@@ -86,3 +86,15 @@ What was built:
 6. **The fake's write doesn't keep sources.** The Seam 1 fake replaces scheduled picks without the `models` source-keeping rule. The rule is covered in `models` and Seam 3.
 7. **Two functions, one table.** The checkbox says "one `models` function". The code has `ESPNTeamID` and `TeamAbbreviation` over one map. In `mcpserver`, `TeamAbbreviation` is only `pickSide`'s fallback for a team ID that matches neither team in the game.
 8. **No numbers in write summaries.** Summaries name the side ("DET", "under") but never the spread or total, so an agent can't read a pick as locked at the number it saw. The structured `line_locked`/`line_locks_at` and the lock sentence carry that.
+
+**Open decisions settled 2026-12-16** (grilling, owner said yes to all):
+
+1. A site re-save keeps an agent pick's `source`. The spec's "Schema changes" bullet says so.
+2. Kickoff refusals are normal results with `action: refused` and `reason`. Unknown games, invalid sides and unknown pick types are tool errors. Both tool bullets in the spec now list `refused`, and a new spec bullet covers refusals and errors.
+3. Both write tools are annotated destructive. The spec's annotation line says so.
+4. The read-back after each write stays. No doc change.
+5. The site path's gap is tracked in [10-site-submission-can-overwrite-started-picks.md](10-site-submission-can-overwrite-started-picks.md) (`needs-triage`). It isn't fixed here.
+6. The Seam 1 fake stays without source-keeping.
+7. `ESPNTeamID` / `TeamAbbreviation` over one table meet the "one `models` function" checkbox.
+8. Write summaries never name a spread or total. The spec's `set_pick` bullet says so.
+9. No glossary or ADR changes.
