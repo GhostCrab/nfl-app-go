@@ -319,6 +319,11 @@ func (f *fakeConnections) update(change func(*agentauth.Connection)) {
 // testClock is the sign-in server's clock. It starts at the real time, since
 // the SDK checks token expiry against the real clock too, and moves forward on
 // demand.
+//
+// A fixed past time (pt(...)) still works for /register, /authorize, /token
+// and the account page, but /mcp then refuses the token: the SDK compares its
+// expiry with time.Now. To show a past "last used", set LastUsedAt through
+// connections.update instead of calling /mcp.
 type testClock struct {
 	mu  sync.Mutex
 	now time.Time

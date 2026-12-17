@@ -77,7 +77,10 @@ def mutate(file, old, new, pkgs):
                              capture_output=True, text=True, encoding="utf-8", errors="replace")
     lines = (run.stdout + run.stderr).splitlines()
     if any(re.search(r"\[(build|setup) failed\]", l) or l.startswith("# ") for l in lines):
-        return "DID NOT BUILD", [l for l in lines if not re.match(r"(ok|FAIL|---|=== )", l)][:10]
+        detail = [l for l in lines if not re.match(r"(ok|FAIL|---|=== )", l)][:10]
+        if any("declared and not used" in l for l in detail):
+            detail.insert(0, "hint: keep the variable used, e.g. `if cond && false {` instead of `if false {`")
+        return "DID NOT BUILD", detail
     if run.returncode != 0:
         return "KILLED", [l for l in lines if re.match(r"\s*--- FAIL", l)]
     return "SURVIVED", []
@@ -93,7 +96,8 @@ def mutations(path):
             continue
         fields = line.split("\t")
         if len(fields) not in (4, 5):
-            sys.exit(f"{path}:{n}: want label, file, old, new and optional packages separated by tabs")
+            sys.exit(f"{path}:{n}: found {len(fields)} tab-separated fields; want label, file, old, new and optional packages. "
+                     "Write a tab inside old or new as \\t, never a literal tab")
         pkgs = fields[4].split() if len(fields) == 5 else []
         found.append((fields[0], fields[1], unescape(fields[2]), unescape(fields[3]), pkgs))
     return found

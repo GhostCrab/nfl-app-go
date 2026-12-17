@@ -143,6 +143,11 @@ echo "signed-out account page: $account"
 [[ "$account" == "303 http://localhost:$port/login?next=/account" ]] \
   || unanswered+="a signed-out /account did not redirect to the login page"$'\n'
 
+# Agent sign-in's own log: approvals, revokes, and agent hosts the hourly
+# prune deleted at boot, which previews what a deploy does to ops.
+echo "== sign-in log"
+grep "agentauth:" "$log" || echo "none"
+
 problems=$(grep -E "ERROR|FATAL|panic" "$log" || true)
 echo "== warnings"
 grep "WARN" "$log" || echo "none"
