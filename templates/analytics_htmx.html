@@ -180,7 +180,7 @@
         <div class="flex-expand"></div>
         <div class="nav-controls">
             {{if .User}}
-                <span class="user-info">{{.User.Name}}</span>
+                <a href="/account" class="user-info">{{.User.Name}}</a>
                 <a href="/logout" class="logout-button">Logout</a>
             {{else}}
                 <a href="/login" class="login-button">Login</a>

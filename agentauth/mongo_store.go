@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"nfl-app-go/database"
@@ -95,12 +96,74 @@ func (s *MongoStore) RotateTokens(ctx context.Context, id, oldRefreshTokenHash s
 	return res.MatchedCount == 1, nil
 }
 
+func (s *MongoStore) ListMemberConnections(ctx context.Context, memberID int) ([]Connection, error) {
+	cur, err := s.connections.Find(ctx, bson.M{"member_id": memberID, "revoked": false})
+	if err != nil {
+		return nil, err
+	}
+	var out []Connection
+	if err := cur.All(ctx, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (s *MongoStore) RevokeConnection(ctx context.Context, id string) error {
 	_, err := s.connections.UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": bson.M{"revoked": true}})
 	return err
 }
 
+func (s *MongoStore) RevokeMemberConnection(ctx context.Context, memberID int, id string) (bool, error) {
+	res, err := s.connections.UpdateOne(ctx,
+		bson.M{"_id": id, "member_id": memberID},
+		bson.M{"$set": bson.M{"revoked": true}})
+	if err != nil {
+		return false, err
+	}
+	return res.MatchedCount == 1, nil
+}
+
 func (s *MongoStore) MarkConnectionUsed(ctx context.Context, id string, at time.Time) error {
 	_, err := s.connections.UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": bson.M{"last_used_at": at}})
 	return err
+}
+
+// PruneUnusedClients deletes agent hosts that registered more than
+// unusedClientTTL before now and never got a connection. /register is open to
+// anyone, so this keeps abandoned and junk registrations from piling up. A
+// host with any connection, revoked or not, stays, since the connection names
+// it. It reports how many it deleted.
+func (s *MongoStore) PruneUnusedClients(ctx context.Context, now time.Time) (int64, error) {
+	connected, err := s.connections.Distinct(ctx, "client_id", bson.M{})
+	if err != nil {
+		return 0, err
+	}
+	res, err := s.clients.DeleteMany(ctx, bson.M{
+		"created_at": bson.M{"$lt": now.Add(-unusedClientTTL)},
+		"_id":        bson.M{"$nin": connected},
+	})
+	if err != nil {
+		return 0, err
+	}
+	return res.DeletedCount, nil
+}
+
+// PruneUnusedClientsEvery runs PruneUnusedClients now and then at every
+// interval until ctx ends.
+func (s *MongoStore) PruneUnusedClientsEvery(ctx context.Context, every time.Duration) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		switch deleted, err := s.PruneUnusedClients(ctx, time.Now()); {
+		case err != nil:
+			log.Printf("agentauth: delete agent hosts that never connected: %v", err)
+		case deleted > 0:
+			log.Printf("agentauth: deleted %d agent hosts that never connected", deleted)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
 }

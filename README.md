@@ -436,6 +436,8 @@ The app is its own OAuth 2.1 server ([agentauth/](agentauth/), [ADR 0001](docs/a
 - **Discovery.** Metadata lives at `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`.
 - **Sign-in flow.** Dynamic client registration is at `/register`, and the consent screen at `/authorize`. `/token` takes an authorization code with PKCE S256, bound to the `/mcp` resource.
 - **Tokens.** Access tokens are opaque and last an hour. `/token` also issues a refresh token, which the host swaps for a new pair when the access token runs out; each refresh token works once and lasts `MCP_REFRESH_TOKEN_DAYS`. Both are stored only as hashes in `agent_connections`, with the connection's last `/mcp` use, and registered hosts live in `oauth_clients`. Replaying an authorization code revokes the connection its first exchange made.
+- **Connected agents.** A signed-in member's account page (`/account`, linked from their name in the navigation) lists their agent connections: the agent's name from `oauth_clients`, when it was connected, and when it last used `/mcp`. Each row's Revoke button (`hx-delete`) ends that connection at once, so both its tokens are refused, and leaves the member's browser session alone. A connection whose access and refresh tokens have both expired drops off the list.
+- **Cleanup.** `/register` is open to anyone, so once an hour the app deletes registered hosts more than a day old that never got a connection.
 
 URLs are built from the request's Host header. Behind the proxy (`BEHIND_PROXY=true`), `X-Forwarded-Proto: https` makes them https, and `/mcp` turns off the SDK's DNS-rebinding check, which would otherwise refuse cloudflared's localhost requests that carry the public Host header.
 

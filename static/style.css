@@ -217,6 +217,17 @@ body {
     margin-right: 8px;
 }
 
+/* The member's name links to their account page. */
+a.user-info {
+    text-decoration: none;
+}
+
+a.user-info:hover,
+a.user-info[aria-current="page"] {
+    color: white;
+    text-decoration: underline;
+}
+
 .login-button, .logout-button {
     padding: 8px 16px;
     background: var(--accent-color);

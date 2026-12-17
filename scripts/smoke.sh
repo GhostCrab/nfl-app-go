@@ -137,6 +137,11 @@ challenge=$(curl -s -D - -o /dev/null "${hdr[@]}" -H "Authorization: Bearer not-
 echo "bogus token challenge: ${challenge:-<none>}"
 [[ "$challenge" == *"resource_metadata=\"http://localhost:$port/.well-known/oauth-protected-resource/mcp\""* ]] \
   || unanswered+="a bogus token did not get a 401 pointing at the resource metadata"$'\n'
+# The account page ("Connected agents") sends a signed-out browser to sign in.
+account=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "http://localhost:$port/account")
+echo "signed-out account page: $account"
+[[ "$account" == "303 http://localhost:$port/login?next=/account" ]] \
+  || unanswered+="a signed-out /account did not redirect to the login page"$'\n'
 
 problems=$(grep -E "ERROR|FATAL|panic" "$log" || true)
 echo "== warnings"

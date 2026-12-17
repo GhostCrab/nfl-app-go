@@ -36,6 +36,9 @@ const (
 	// DefaultRefreshTokenTTL is how long a refresh token works when Options
 	// doesn't say. Each refresh starts a new one.
 	DefaultRefreshTokenTTL = 90 * 24 * time.Hour
+	// unusedClientTTL is how long a registered agent host that never got a
+	// connection is kept.
+	unusedClientTTL = 24 * time.Hour
 )
 
 // grantTypes are the grants the token endpoint takes.
@@ -95,9 +98,16 @@ type ConnectionStore interface {
 	// rotates once however many requests race with it. It reports whether it
 	// did.
 	RotateTokens(ctx context.Context, id, oldRefreshTokenHash string, t Tokens) (bool, error)
+	// ListMemberConnections returns a club member's unrevoked connections.
+	ListMemberConnections(ctx context.Context, memberID int) ([]Connection, error)
 	// RevokeConnection ends a connection: neither of its tokens works again.
-	// Revoking an unknown ID does nothing.
+	// Revoking an unknown ID does nothing. It checks no member, because a code
+	// replay has none to check; a member's own revoke is RevokeMemberConnection.
 	RevokeConnection(ctx context.Context, id string) error
+	// RevokeMemberConnection ends a connection only if it belongs to the club
+	// member, and reports whether it does. Revoking one already revoked
+	// reports true, so a second Revoke from a stale page still clears its row.
+	RevokeMemberConnection(ctx context.Context, memberID int, id string) (bool, error)
 	// MarkConnectionUsed records when the connection's agent last used /mcp.
 	MarkConnectionUsed(ctx context.Context, id string, at time.Time) error
 }
@@ -146,6 +156,10 @@ func (s *Server) Register(r *mux.Router, siteAuth *middleware.AuthMiddleware) {
 	// other site can approve an agent on a member's behalf.
 	r.Handle("/authorize", http.NewCrossOriginProtection().Handler(siteAuth.OptionalAuth(http.HandlerFunc(s.consent)))).Methods(http.MethodPost)
 	r.HandleFunc("/token", s.token).Methods(http.MethodPost, http.MethodOptions)
+	// The member's account page lists their agent connections, and each row's
+	// Revoke button sends a DELETE. Like consent, no other site may send it.
+	r.Handle(accountPath, siteAuth.OptionalAuth(http.HandlerFunc(s.account))).Methods(http.MethodGet)
+	r.Handle(accountPath+"/agents/{id}", http.NewCrossOriginProtection().Handler(siteAuth.OptionalAuth(http.HandlerFunc(s.revokeAgent)))).Methods(http.MethodDelete)
 }
 
 // issuer is the site's public origin as this request reached it, which is

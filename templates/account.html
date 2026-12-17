@@ -1,0 +1,112 @@
+{{/* The club member's account page (agentauth). For now it holds only the
+     "Connected agents" list. Revoke is hx-delete on the row: the server
+     answers with an empty body, and hx-swap="outerHTML" swaps the row out
+     (htmx.org/examples/delete-row). The only script is the dashboard's
+     theme-on-load snippet in <head>. */}}
+{{define "account"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    {{template "app-head-meta" .}}
+    <title>{{.Title}}</title>
+    <script>
+        // Apply dark theme by default, as the dashboard does
+        (function() {
+            if ((localStorage.getItem('theme') || 'dark') === 'light') {
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+        })();
+    </script>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    <style>
+        .account-container {
+            max-width: 640px;
+            margin: var(--toolbar-total) auto 0;
+            padding: 20px 16px;
+            color: var(--text-primary);
+        }
+        .account-container h1 { font-size: 1.6rem; margin: 8px 0 20px; }
+        .account-section {
+            background: var(--card-bg);
+            border-radius: 8px;
+            box-shadow: 0 2px 10px var(--shadow);
+            padding: 16px 20px;
+        }
+        .account-section h2 { font-size: 1.15rem; margin-bottom: 4px; }
+        .account-note { color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 12px; }
+        .agent-list { list-style: none; }
+        .agent-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 0;
+            border-top: 1px solid var(--border-color);
+        }
+        .agent-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        .agent-name { font-weight: 600; overflow-wrap: anywhere; }
+        .agent-meta { color: var(--text-secondary); font-size: 0.85rem; }
+        .agent-revoke {
+            flex: none;
+            padding: 8px 16px;
+            background: transparent;
+            color: var(--text-primary);
+            border: 1px solid var(--accent-color);
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .agent-revoke:hover { background: var(--accent-color); color: white; }
+        .agent-revoke.htmx-request { opacity: 0.6; }
+        /* Shown only while the list is empty, including after the last revoke. */
+        .agent-list:has(.agent-row) ~ .agents-empty { display: none; }
+        .agents-empty { color: var(--text-secondary); padding: 12px 0; border-top: 1px solid var(--border-color); }
+    </style>
+</head>
+<body>
+    <mat-toolbar class="mat-toolbar">
+        <a href="/" class="nav-brand">PC '26</a>
+        <div class="nav-links">
+            <a href="/" class="nav-link">Dashboard</a>
+            <a href="/analytics" class="nav-link">Statistics</a>
+        </div>
+        <div class="flex-expand"></div>
+        <div class="nav-controls">
+            <a href="/account" class="user-info" aria-current="page">{{.User.Name}}</a>
+            <a href="/logout" class="logout-button">Logout</a>
+        </div>
+    </mat-toolbar>
+
+    <div class="mobile-return-button">
+        <a href="/" class="return-button">← Return to Dashboard</a>
+    </div>
+
+    <main class="account-container">
+        <h1>Your account</h1>
+        <section class="account-section" aria-labelledby="connected-agents">
+            <h2 id="connected-agents">Connected agents</h2>
+            <p class="account-note">AI agents you've connected to the club can see your picks and make picks for you. Revoking one stops it right away. It doesn't sign you out here.</p>
+            <ul class="agent-list">
+                {{range .Agents}}
+                <li class="agent-row" id="agent-{{.ID}}">
+                    <div class="agent-info">
+                        <span class="agent-name">{{.Name}}</span>
+                        <span class="agent-meta">Connected {{.ConnectedAt}}</span>
+                        <span class="agent-meta">Last used {{.LastUsed}}</span>
+                    </div>
+                    <button class="agent-revoke"
+                            hx-delete="/account/agents/{{.ID}}"
+                            hx-target="closest .agent-row"
+                            hx-swap="outerHTML"
+                            hx-confirm="Revoke {{.Name}}? It stops working right away.">Revoke</button>
+                </li>
+                {{end}}
+            </ul>
+            <p class="agents-empty">No agents are connected.</p>
+        </section>
+    </main>
+</body>
+</html>
+{{end}}

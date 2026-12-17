@@ -112,12 +112,13 @@ All started from `main` and all optional via env flags:
 - **`MockBackgroundUpdater`** (`MOCK_UPDATER_ENABLED`) fabricates game updates every 10s for testing the live UI without ESPN.
 - **`BackupService`** (`BACKUP_ENABLED`) dumps `weekly_picks` and `games` nightly at `BACKUP_TIME` with `BACKUP_RETENTION_DAYS` retention.
 - **`PickReminderService`** emails users missing picks — 12 PM PT weekdays, 8 AM PT weekends.
+- **`agentauth.MongoStore.PruneUnusedClientsEvery`** (always on) deletes registered agent hosts more than a day old that never got a connection, hourly, since `/register` is open to anyone.
 
 ### Auth and routing
 
 JWT in an `auth_token` cookie, verified by [middleware/auth.go](middleware/auth.go). Routes are `gorilla/mux`, and the distinction matters: `OptionalAuth` wraps public pages that merely personalize when signed in (`/`, `/games`, `/events`, `/analytics`, `/odds-details`), while `RequireAuth` guards `/pick-picker`, `/submit-picks`, and the `/api` subrouter. Users are seeded on first run by `UserSeeder`.
 
-`/mcp` ([mcpserver/](mcpserver/)) serves club members' agents and authenticates separately: an OAuth access token rather than the cookie, with each MCP session acting as one club member. The app issues those tokens itself ([agentauth/](agentauth/)) through the site's login page and a consent screen at `/authorize`, which bounces through the site to reach the Strict cookie ([ADR 0002](docs/adr/0002-strict-session-cookie-with-same-site-bounce-for-agent-sign-in.md)). `MCP_DEV_ACCESS` stands in for sign-in locally. Design and remaining tickets: [.scratch/mcp-server/spec.md](.scratch/mcp-server/spec.md).
+`/mcp` ([mcpserver/](mcpserver/)) serves club members' agents and authenticates separately: an OAuth access token rather than the cookie, with each MCP session acting as one club member. The app issues those tokens itself ([agentauth/](agentauth/)) through the site's login page and a consent screen at `/authorize`, which bounces through the site to reach the Strict cookie ([ADR 0002](docs/adr/0002-strict-session-cookie-with-same-site-bounce-for-agent-sign-in.md)). `agentauth` also serves the member's account page, `/account`, where they see and revoke their agent connections. `MCP_DEV_ACCESS` stands in for sign-in locally. Design and remaining tickets: [.scratch/mcp-server/spec.md](.scratch/mcp-server/spec.md).
 
 ## Season rollover
 

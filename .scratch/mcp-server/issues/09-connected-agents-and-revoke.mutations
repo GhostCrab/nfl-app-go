@@ -1,0 +1,20 @@
+# Ticket 09 rules, each shown KILLED. Run: scripts/mutate.sh -f <this file>
+# Fields are tab-separated: label, file, old, new, packages.
+list: only the member's connections	agentauth/mongo_store.go	bson.M{"member_id": memberID, "revoked": false})	bson.M{"revoked": false})	./mcpserver/
+list: only unrevoked	agentauth/mongo_store.go	bson.M{"member_id": memberID, "revoked": false})	bson.M{"member_id": memberID})	./mcpserver/
+mongo: revoke matches the member	agentauth/mongo_store.go	bson.M{"_id": id, "member_id": memberID},	bson.M{"_id": id},	./mcpserver/
+mongo: revoking again still clears the row	agentauth/mongo_store.go	bson.M{"_id": id, "member_id": memberID},	bson.M{"_id": id, "member_id": memberID, "revoked": false},	./mcpserver/
+mongo: member revoke revokes	agentauth/mongo_store.go	\t\tbson.M{"$set": bson.M{"revoked": true}})	\t\tbson.M{"$set": bson.M{"revoked": false}})	./mcpserver/
+revoke as the signed-in member	agentauth/account.go	RevokeMemberConnection(r.Context(), member.ID, id)	RevokeMemberConnection(r.Context(), -1, id)	./mcpserver/
+revoking someone else's agent is a 404	agentauth/account.go	if !revoked {	if !revoked && false {	./mcpserver/
+signed-out revoke refused	agentauth/account.go	if member == nil {\n\t\thttp.Error(w, "Sign in	if member == nil && false {\n\t\thttp.Error(w, "Sign in	./mcpserver/
+cross-site revoke refused	agentauth/agentauth.go	http.NewCrossOriginProtection().Handler(siteAuth.OptionalAuth(http.HandlerFunc(s.revokeAgent)))	siteAuth.OptionalAuth(http.HandlerFunc(s.revokeAgent))	./mcpserver/
+signed out: sign in, then back to the account page	agentauth/account.go	"/login?next="+accountPath	"/login"	./mcpserver/
+list leaves out dead connections	agentauth/account.go	if !now.Before(c.AccessExpiresAt) && !now.Before(c.RefreshExpiresAt) {	if !now.Before(c.AccessExpiresAt) && !now.Before(c.RefreshExpiresAt) && false {	./mcpserver/
+list keeps a connection that can still refresh	agentauth/account.go	if !now.Before(c.AccessExpiresAt) && !now.Before(c.RefreshExpiresAt) {	if !now.Before(c.AccessExpiresAt) {	./mcpserver/
+list newest first	agentauth/account.go	b.IssuedAt.Compare(a.IssuedAt)	a.IssuedAt.Compare(b.IssuedAt)	./mcpserver/
+agent name from oauth_clients	agentauth/account.go	names[c.ClientID] = client.Name	names[c.ClientID] = c.ClientID	./mcpserver/
+last used shown	agentauth/account.go	lastUsed = pacificTime(*c.LastUsedAt)	lastUsed = "never"	./mcpserver/
+times in Pacific	agentauth/account.go	t.In(models.GetPacificTimeLocation())	t.UTC()	./mcpserver/
+prune: after a day	agentauth/mongo_store.go	now.Add(-unusedClientTTL)	now	./mcpserver/
+prune: keeps connected hosts	agentauth/mongo_store.go	bson.M{"$nin": connected}	bson.M{"$nin": connected[:0]}	./mcpserver/

@@ -268,6 +268,28 @@ func (f *fakeConnections) RevokeConnection(_ context.Context, id string) error {
 	return nil
 }
 
+func (f *fakeConnections) ListMemberConnections(_ context.Context, memberID int) ([]agentauth.Connection, error) {
+	var out []agentauth.Connection
+	for _, c := range f.all() {
+		if c.MemberID == memberID && !c.Revoked {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeConnections) RevokeMemberConnection(_ context.Context, memberID int, id string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i, c := range f.connections {
+		if c.ID == id && c.MemberID == memberID {
+			f.connections[i].Revoked = true
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (f *fakeConnections) MarkConnectionUsed(_ context.Context, id string, at time.Time) error {
 	f.update(func(c *agentauth.Connection) {
 		if c.ID == id {

@@ -240,6 +240,8 @@ func main() {
 		BehindProxy:     cfg.Server.BehindProxy,
 		RefreshTokenTTL: time.Duration(cfg.MCP.RefreshTokenDays) * 24 * time.Hour,
 	})
+	// /register is open to anyone: drop agent hosts that never connected.
+	go agentStore.PruneUnusedClientsEvery(ctx, time.Hour)
 
 	// MCP server for club members' agents. Built after the two-phase wiring
 	// above; never served in demo mode. It shares the website's visibility
@@ -388,7 +390,8 @@ func main() {
 	// MCP endpoint for club members' agents (Streamable HTTP: POST, GET and DELETE).
 	// The handler authenticates every request itself.
 	r.Handle("/mcp", mcpHandler)
-	// Agent sign-in: OAuth metadata, /register, /authorize (consent) and /token.
+	// Agent sign-in: OAuth metadata, /register, /authorize (consent) and /token,
+	// plus the member's account page with its "Connected agents" list and revoke.
 	agentSignIn.Register(r, authMiddleware)
 
 	// Protected API routes

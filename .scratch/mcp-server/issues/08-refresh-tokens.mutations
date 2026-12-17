@@ -19,8 +19,8 @@ last used at the request time	agentauth/token.go	MarkConnectionUsed(ctx, conn.ID
 refresh grant advertised	agentauth/agentauth.go	var grantTypes = []string{"authorization_code", "refresh_token"}	var grantTypes = []string{"authorization_code"}	./mcpserver/
 mongo: sparse refresh index	agentauth/mongo_store.go	SetUnique(true).SetSparse(true)	SetUnique(true)	./mcpserver/
 mongo: rotate only the current token	agentauth/mongo_store.go	"refresh_token_hash": oldRefreshTokenHash, 		./mcpserver/
-mongo: rotate only unrevoked	agentauth/mongo_store.go	, "revoked": false},	},	./mcpserver/
-mongo: revoke	agentauth/mongo_store.go	bson.M{"revoked": true}	bson.M{"revoked": false}	./mcpserver/
+mongo: rotate only unrevoked	agentauth/mongo_store.go	"refresh_token_hash": oldRefreshTokenHash, "revoked": false},	"refresh_token_hash": oldRefreshTokenHash},	./mcpserver/
+mongo: revoke	agentauth/mongo_store.go	bson.M{"_id": id}, bson.M{"$set": bson.M{"revoked": true}}	bson.M{"_id": id}, bson.M{"$set": bson.M{"revoked": false}}	./mcpserver/
 mongo: last used	agentauth/mongo_store.go	bson.M{"last_used_at": at}	bson.M{"last_used_at": time.Time{}}	./mcpserver/
 refresh lifetime at least a day	config/config.go	if c.MCP.RefreshTokenDays < 1 {	if false {	./config/
 replay during the first exchange	agentauth/token.go	if s.codes.wasReplayed(form.Get("code")) {	if false {	./mcpserver/
