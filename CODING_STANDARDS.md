@@ -1,6 +1,6 @@
 # Coding Standards
 
-Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, gofmt, no `interfaces/` imports, doc links resolve) are enforced by `scripts/check.sh` and are not repeated here.
+Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, gofmt, doc links resolve) are enforced by `scripts/check.sh` and are not repeated here.
 
 ## Front end
 

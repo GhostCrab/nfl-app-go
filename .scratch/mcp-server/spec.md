@@ -218,6 +218,6 @@ Every tool returns structured content with a declared output schema, deliberatel
 ## Further Notes
 
 - The MCP depends on the tunnel's public HTTPS hostname. Agent hosts like claude.ai connect from the internet, not the LAN.
-- The `interfaces/` package is dead and must not be extended for the club data port. Define the port in the MCP package, where it is consumed.
+- Define the club data port in the MCP package, where it is consumed. (The dead `interfaces/` package this note once warned against extending was deleted in codebase-cleanup ticket 02.)
 - Season rollover: no new hardcoded season arrays. The MCP uses the configured current season.
 - Suggested build order: (1) `/mcp` with `get_today` behind dev access, plus the Seam 1 pattern; (2) the remaining read tools; (3) the Mongo harness and adapter; (4) `set_pick` / `remove_pick` with `source`; (5) OAuth and the connected-agents page; (6) remove the reliance on dev access for production. `/to-tickets` decides the final slicing.

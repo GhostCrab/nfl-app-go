@@ -29,10 +29,7 @@ go test ./models/ -run TestCurrentWeekRollsForwardWhenAWeekFinishes -v   # singl
 
 `scripts/check.sh` is the source of truth for what "passing" means. The pre-commit hook runs it on staged files once a clone has `git config core.hooksPath .githooks`. Review standards live in [CODING_STANDARDS.md](CODING_STANDARDS.md).
 
-**`go build ./...` and `go vet ./...` fail repo-wide, and not because of your change.** Three packages are permanently broken:
-
-- `cmd/` and `scripts/` each hold several standalone `package main` tools in one directory, so `main`/`getEnv` collide. Build or run them one file at a time: `go run scripts/manual_backup.go`, `go build -o scripts/restore_backup scripts/restore_backup.go`.
-- `interfaces/compliance.go` asserts service implementations with `var _ Iface = (*impl)(nil)` against signatures in `interfaces/` that have drifted from `services/`. The package does not compile. Nothing imports it — `main.go` wires concrete types directly — so it is dead weight, not a contract. Don't trust it as a description of a service's API; read the service.
+**`go build ./...` and `go vet ./...` fail repo-wide, and not because of your change.** `cmd/` and `scripts/` each hold several standalone `package main` tools in one directory, so `main`/`getEnv` collide. Build or run them one file at a time: `go run scripts/manual_backup.go`, `go build -o scripts/restore_backup scripts/restore_backup.go`.
 
 Always scope builds and vets to `.` plus the packages you touched. `go vet` also emits pre-existing warnings (unkeyed `primitive.E` literals, IPv6 address formats in `email_service.go`) — don't read those as regressions.
 
@@ -82,7 +79,7 @@ Don't compute an NFL week from the calendar. At boot, `main` calls `models.Regis
 
 Opponents' picks are hidden until a per-game deadline, so the view layer can never just render all picks. [models/pick_visibility.go](models/pick_visibility.go) defines the rules (`thursday_5pm_pt`, `weekend_10am_pt`, `thanksgiving_10am_pt`, `wednesday_midnight_pt`, plus in-progress/completed), all evaluated in `America/Los_Angeles`. `services.PickVisibilityService.FilterVisibleUserPicks` is the filter handlers call; `VisibilityTimerService` fires at each upcoming deadline and triggers an SSE pick-container refresh so the UI reveals picks without a reload. Both services support `SetDebugDateTime` for testing a fake "now".
 
-**Two different types share the name `PickVisibilityService`** — `models.PickVisibilityService` (rule evaluation, `NewPickVisibilityService()` with no args) and `services.PickVisibilityService` (the handler-facing filter, `NewPickVisibilityService(gameService)`). Check the import before calling either. Note also that `FilterVisibleUserPicks` takes `(ctx, userPicks, season, week, viewingUserID)` — the `interfaces/` declarations put `viewingUserID` third, and they're wrong.
+**Two different types share the name `PickVisibilityService`** — `models.PickVisibilityService` (rule evaluation, `NewPickVisibilityService()` with no args) and `services.PickVisibilityService` (the handler-facing filter, `NewPickVisibilityService(gameService)`). Check the import before calling either.
 
 ### Real-time: SSE + out-of-band swaps
 
