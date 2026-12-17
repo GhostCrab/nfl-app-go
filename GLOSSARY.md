@@ -22,15 +22,19 @@ A pick that the game's combined score lands over or under the posted total.
 _Avoid_: Totals pick, O/U (in prose)
 
 **Locked Line**:
-The spread and total a week's picks are graded against, frozen at a set time before that week's first game so every club member is graded on the same numbers. Making a pick does not lock a line.
+The spread and total a week's picks are graded against, frozen at a set time before that week's first game so every club member is graded on the same numbers. Making a pick does not lock a line. A game added to a week after its Locked Line has taken effect has no line and cannot be picked.
 _Avoid_: Final line, closing line
 
 **Push**:
 A pick whose game lands exactly on the Locked Line, so it neither wins nor loses. It counts toward a Daily Parlay's two-pick minimum but earns no point.
 _Avoid_: Tie
 
+**Void**:
+A pick whose game is postponed or cancelled, so it is never graded. It scores like a **Push**: it counts toward a Daily Parlay's two-pick minimum but earns no point. A postponed game that is later replayed comes back as a new game, picked on its own. If the game is later reported as played after all, its picks are graded on the result. The admin can change or remove a Void pick through an **Admin Correction**.
+_Avoid_: Cancelled pick, no action
+
 **Game Day**:
-The set of games whose posted start times fall on the same Pacific-time calendar date. The unit a Daily Parlay is scored over.
+The set of games whose posted start times fall on the same Pacific-time calendar date. The unit a Daily Parlay is scored over. A game moved to a new start time belongs to the Game Day of its new time, and picks already made on it go with it.
 _Avoid_: Slate, matchday
 
 **Daily Parlay**:
@@ -51,7 +55,7 @@ A change the club's admin makes to a **Club Member**'s picks after **Kickoff**, 
 ### Reminders
 
 **Pick Alert**:
-A notice that a club member has fewer than two picks on today's game day while at least one of today's games has yet to reach its posted start time. Two picks on a single game satisfy it.
+A notice that a club member has fewer than two picks on today's game day while at least one of today's games has yet to reach its posted start time. Two picks on a single game satisfy it, and a **Void** pick counts.
 _Avoid_: Missing picks
 
 ### Agents
