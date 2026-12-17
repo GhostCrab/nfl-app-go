@@ -9,6 +9,7 @@ import (
 	"nfl-app-go/database"
 	"nfl-app-go/handlers"
 	"nfl-app-go/logging"
+	"nfl-app-go/mcpserver"
 	"nfl-app-go/middleware"
 	"nfl-app-go/models"
 	"nfl-app-go/services"
@@ -224,6 +225,25 @@ func main() {
 	pickService.SetBroadcaster(sseHandler)
 	parlayService.SetBroadcaster(sseHandler)
 
+	// MCP server for club members' agents. Built after the two-phase wiring
+	// above; never served in demo mode.
+	mcpHandler := mcpserver.NewHandler(mcpserver.HandlerOptions{
+		Club:        mcpserver.NewServiceClubData(gameService, weeklyPicksRepo),
+		Season:      currentSeason,
+		DevAccess:   cfg.IsMCPDevAccessEnabled(),
+		DevMemberID: cfg.MCP.DevMemberID,
+	})
+	if cfg.IsMCPDevAccessEnabled() {
+		devMember, err := userRepo.GetUserByID(cfg.MCP.DevMemberID)
+		if err != nil || devMember == nil {
+			logging.Fatalf("MCP_DEV_MEMBER_ID=%d does not name a club member: %v", cfg.MCP.DevMemberID, err)
+		}
+		logging.Warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+		logging.Warnf("!!! MCP DEV ACCESS IS ON: /mcp acts as %s (member %d) with NO sign-in.", devMember.Name, devMember.ID)
+		logging.Warn("!!! Local development only. Turn MCP_DEV_ACCESS off before exposing this server.")
+		logging.Warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+	}
+
 	// Start background ESPN API updater
 	if cfg.IsBackgroundUpdaterEnabled() {
 		backgroundUpdater := services.NewBackgroundUpdater(espnService, gameRepo, pickService, parlayService, currentSeason)
@@ -337,6 +357,10 @@ func main() {
 	// Pick management routes (require authentication)
 	r.Handle("/pick-picker", authMiddleware.RequireAuth(http.HandlerFunc(pickManagementHandler.ShowPickPicker))).Methods("GET")
 	r.Handle("/submit-picks", authMiddleware.RequireAuth(http.HandlerFunc(pickManagementHandler.SubmitPicks))).Methods("POST")
+
+	// MCP endpoint for club members' agents (Streamable HTTP: POST, GET and DELETE).
+	// The handler authenticates every request itself.
+	r.Handle("/mcp", mcpHandler)
 
 	// Protected API routes
 	apiRouter := r.PathPrefix("/api").Subrouter()

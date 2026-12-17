@@ -1,0 +1,58 @@
+package config
+
+import (
+	"strings"
+	"testing"
+)
+
+func validLocalConfig() *Config {
+	return &Config{
+		Server:   ServerConfig{Port: "8080", UseTLS: false, BehindProxy: false},
+		Database: DatabaseConfig{Host: "localhost", Port: "27017", Database: "nfl_app"},
+		Auth:     AuthConfig{JWTSecret: "test-secret"},
+		App:      AppConfig{CurrentSeason: 2026, IsDevelopment: true},
+	}
+}
+
+func TestMCPDevAccessIsRefusedOutsideLocalDevelopment(t *testing.T) {
+	tests := []struct {
+		name        string
+		devAccess   bool
+		devMember   int
+		behindProxy bool
+		useTLS      bool
+		wantErr     string
+	}{
+		{name: "off is fine behind the proxy", devAccess: false, devMember: -1, behindProxy: true},
+		{name: "on for a local plain-HTTP server", devAccess: true, devMember: 7},
+		{name: "member 0 is a real club member", devAccess: true, devMember: 0},
+		{name: "on behind the proxy is refused", devAccess: true, devMember: 7, behindProxy: true, wantErr: "BEHIND_PROXY"},
+		{name: "on with TLS is refused", devAccess: true, devMember: 7, useTLS: true, wantErr: "USE_TLS"},
+		{name: "on without a member is refused", devAccess: true, devMember: -1, wantErr: "MCP_DEV_MEMBER_ID"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := validLocalConfig()
+			cfg.MCP.DevAccess = tt.devAccess
+			cfg.MCP.DevMemberID = tt.devMember
+			cfg.Server.BehindProxy = tt.behindProxy
+			cfg.Server.UseTLS = tt.useTLS
+			if tt.useTLS {
+				// TLS validation needs cert files; dev access must be refused before that matters.
+				cfg.Server.CertFile, cfg.Server.KeyFile = "missing.crt", "missing.key"
+			}
+
+			err := cfg.Validate()
+
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Errorf("Validate() = %v, want no error", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("Validate() = %v, want an error naming %s", err, tt.wantErr)
+			}
+		})
+	}
+}

@@ -1,0 +1,498 @@
+package mcpserver_test
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"nfl-app-go/mcpserver"
+	"nfl-app-go/models"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// These tests sit at Seam 1: an in-memory MCP client calls tools exactly as an
+// agent would, against a fake club data port with a fixed "now" in Pacific time.
+
+const (
+	season   = 2026
+	memberID = 7
+)
+
+var pacific = mustLoad("America/Los_Angeles")
+
+func mustLoad(name string) *time.Location {
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		panic(err)
+	}
+	return loc
+}
+
+// pt builds a Pacific wall-clock time in December 2026.
+func pt(day, hour, minute int) time.Time {
+	return time.Date(2026, time.December, day, hour, minute, 0, 0, pacific)
+}
+
+// Week 16 of the 2026 fixture schedule. Thursday Dec 17 has one late kickoff
+// (01:15 UTC on Dec 18), Friday Dec 18 has none, Saturday Dec 19 has two.
+// Week 17's Christmas game sits on Friday Dec 25.
+const (
+	thuLARatSEA = 501
+	satDETatGB  = 502
+	satBUFatNE  = 503
+	friDALatPHI = 601
+)
+
+func week16Games() []models.Game {
+	return []models.Game{
+		{ID: thuLARatSEA, Season: season, Week: 16, Away: "LAR", Home: "SEA", Date: pt(17, 17, 15), State: models.GameStateScheduled, Odds: &models.Odds{Spread: -3.5, OU: 44.5}},
+		{ID: satDETatGB, Season: season, Week: 16, Away: "DET", Home: "GB", Date: pt(19, 13, 30), State: models.GameStateScheduled, Odds: &models.Odds{Spread: 2.5, OU: 48}},
+		{ID: satBUFatNE, Season: season, Week: 16, Away: "BUF", Home: "NE", Date: pt(19, 17, 15), State: models.GameStateScheduled, Odds: &models.Odds{Spread: 6, OU: 41.5}},
+		{ID: friDALatPHI, Season: season, Week: 17, Away: "DAL", Home: "PHI", Date: pt(25, 13, 30), State: models.GameStateScheduled},
+	}
+}
+
+// fakeClub is the club data port, seeded in memory.
+type fakeClub struct {
+	games []models.Game
+	picks map[[2]int][]models.Pick // (memberID, week) -> picks
+}
+
+func newFakeClub(games []models.Game) *fakeClub {
+	return &fakeClub{games: games, picks: map[[2]int][]models.Pick{}}
+}
+
+func (f *fakeClub) addPick(member, week, gameID, teamID int, result models.PickResult) {
+	key := [2]int{member, week}
+	f.picks[key] = append(f.picks[key], models.Pick{
+		GameID:   gameID,
+		TeamID:   teamID,
+		PickType: models.DeterminePickTypeFromLegacyTeamID(teamID),
+		Result:   result,
+	})
+}
+
+func (f *fakeClub) SeasonGames(_ context.Context, s int) ([]models.Game, error) {
+	if s != season {
+		return nil, nil
+	}
+	return f.games, nil
+}
+
+func (f *fakeClub) MemberPicks(_ context.Context, member, s, week int) ([]models.Pick, error) {
+	if s != season {
+		return nil, nil
+	}
+	return f.picks[[2]int{member, week}], nil
+}
+
+// connect starts the MCP server for one club member and returns a connected client.
+func connect(t *testing.T, club mcpserver.ClubData, now time.Time) *mcp.ClientSession {
+	t.Helper()
+	ctx := context.Background()
+	server := mcpserver.NewServer(mcpserver.Options{
+		Club:     club,
+		Season:   season,
+		MemberID: memberID,
+		Now:      func() time.Time { return now },
+	})
+	serverT, clientT := mcp.NewInMemoryTransports()
+	serverSession, err := server.Connect(ctx, serverT, nil)
+	if err != nil {
+		t.Fatalf("server connect: %v", err)
+	}
+	t.Cleanup(func() { _ = serverSession.Close() })
+
+	client := mcp.NewClient(&mcp.Implementation{Name: "test-agent", Version: "v0"}, nil)
+	session, err := client.Connect(ctx, clientT, nil)
+	if err != nil {
+		t.Fatalf("client connect: %v", err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	return session
+}
+
+// The wire contract of get_today, as an agent decodes it.
+type todayOut struct {
+	Today       string      `json:"today"`
+	HasGames    bool        `json:"has_games"`
+	GameDay     *gameDayOut `json:"game_day"`
+	NextGameDay *gameDayOut `json:"next_game_day"`
+}
+
+type gameDayOut struct {
+	Date           string    `json:"date"`
+	Week           int       `json:"week"`
+	FirstKickoff   string    `json:"first_kickoff"`
+	Games          []gameOut `json:"games"`
+	MyPicks        []pickOut `json:"my_picks"`
+	UnstartedGames int       `json:"unstarted_games"`
+	DailyParlay    struct {
+		Status string `json:"status"`
+		Points int    `json:"points"`
+	} `json:"daily_parlay"`
+	PickAlert alertOut `json:"pick_alert"`
+}
+
+type gameOut struct {
+	GameID     int      `json:"game_id"`
+	Matchup    string   `json:"matchup"`
+	Kickoff    string   `json:"kickoff"`
+	HomeSpread *float64 `json:"home_spread"`
+	Spread     string   `json:"spread"`
+	Total      *float64 `json:"total"`
+	State      string   `json:"state"`
+	Score      *struct {
+		Away int `json:"away"`
+		Home int `json:"home"`
+	} `json:"score"`
+}
+
+type pickOut struct {
+	GameID    int    `json:"game_id"`
+	Matchup   string `json:"matchup"`
+	PickType  string `json:"pick_type"`
+	Side      string `json:"side"`
+	Result    string `json:"result"`
+	GameState string `json:"game_state"`
+}
+
+type alertOut struct {
+	Active         bool `json:"active"`
+	PicksMade      int  `json:"picks_made"`
+	PicksNeeded    int  `json:"picks_needed"`
+	UnstartedGames int  `json:"unstarted_games"`
+}
+
+// callToday calls get_today and returns the decoded structured content and the text summary.
+func callToday(t *testing.T, session *mcp.ClientSession) (todayOut, string) {
+	t.Helper()
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "get_today"})
+	if err != nil {
+		t.Fatalf("call get_today: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("get_today returned a tool error: %v", textOf(res))
+	}
+	raw, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		t.Fatalf("marshal structured content: %v", err)
+	}
+	var out todayOut
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatalf("decode structured content %s: %v", raw, err)
+	}
+	return out, textOf(res)
+}
+
+func textOf(res *mcp.CallToolResult) string {
+	var parts []string
+	for _, c := range res.Content {
+		if tc, ok := c.(*mcp.TextContent); ok {
+			parts = append(parts, tc.Text)
+		}
+	}
+	return strings.Join(parts, "\n")
+}
+
+func TestGetTodayRaisesPickAlertWhenMemberHasNoPicksAndGamesRemain(t *testing.T) {
+	session := connect(t, newFakeClub(week16Games()), pt(17, 9, 0))
+
+	out, summary := callToday(t, session)
+
+	if out.Today != "2026-12-17" || !out.HasGames || out.GameDay == nil {
+		t.Fatalf("want today 2026-12-17 with games, got %+v", out)
+	}
+	day := out.GameDay
+	if len(day.Games) != 1 || day.Games[0].Matchup != "LAR @ SEA" {
+		t.Fatalf("want only LAR @ SEA today, got %+v", day.Games)
+	}
+	want := alertOut{Active: true, PicksMade: 0, PicksNeeded: 2, UnstartedGames: 1}
+	if day.PickAlert != want {
+		t.Errorf("pick alert = %+v, want %+v", day.PickAlert, want)
+	}
+	if !strings.Contains(summary, "Pick Alert") {
+		t.Errorf("summary should mention the Pick Alert, got %q", summary)
+	}
+}
+
+func TestGetTodayTwoPicksOnOneGameSatisfyThePickAlert(t *testing.T) {
+	club := newFakeClub(week16Games())
+	club.addPick(memberID, 16, thuLARatSEA, 99, models.PickResultPending) // over
+	club.addPick(memberID, 16, thuLARatSEA, 14, models.PickResultPending) // LAR spread
+	club.addPick(memberID+1, 16, thuLARatSEA, 26, models.PickResultPending)
+	session := connect(t, club, pt(17, 9, 0))
+
+	out, summary := callToday(t, session)
+
+	day := out.GameDay
+	want := alertOut{Active: false, PicksMade: 2, PicksNeeded: 0, UnstartedGames: 1}
+	if day.PickAlert != want {
+		t.Errorf("pick alert = %+v, want %+v", day.PickAlert, want)
+	}
+	wantPicks := []pickOut{
+		{GameID: thuLARatSEA, Matchup: "LAR @ SEA", PickType: "spread", Side: "LAR", Result: "pending", GameState: "scheduled"},
+		{GameID: thuLARatSEA, Matchup: "LAR @ SEA", PickType: "over_under", Side: "over", Result: "pending", GameState: "scheduled"},
+	}
+	if len(day.MyPicks) != len(wantPicks) {
+		t.Fatalf("my picks = %+v, want %+v", day.MyPicks, wantPicks)
+	}
+	for i := range wantPicks {
+		if day.MyPicks[i] != wantPicks[i] {
+			t.Errorf("pick %d = %+v, want %+v", i, day.MyPicks[i], wantPicks[i])
+		}
+	}
+	if strings.Contains(summary, "Pick Alert") {
+		t.Errorf("summary should not raise a Pick Alert, got %q", summary)
+	}
+}
+
+func TestGetTodayRaisesNoPickAlertOnceEveryGameHasKickedOff(t *testing.T) {
+	games := week16Games()
+	games[1].State, games[1].AwayScore, games[1].HomeScore = models.GameStateCompleted, 27, 20 // DET @ GB
+	games[2].State, games[2].AwayScore, games[2].HomeScore = models.GameStateInPlay, 7, 3      // BUF @ NE
+	club := newFakeClub(games)
+	club.addPick(memberID, 16, satDETatGB, 8, models.PickResultWin)
+	session := connect(t, club, pt(19, 18, 0))
+
+	out, summary := callToday(t, session)
+
+	day := out.GameDay
+	if day == nil || day.Date != "2026-12-19" {
+		t.Fatalf("want Saturday's Game Day, got %+v", out)
+	}
+	want := alertOut{Active: false, PicksMade: 1, PicksNeeded: 1, UnstartedGames: 0}
+	if day.PickAlert != want {
+		t.Errorf("pick alert = %+v, want %+v", day.PickAlert, want)
+	}
+	if day.UnstartedGames != 0 {
+		t.Errorf("unstarted games = %d, want 0", day.UnstartedGames)
+	}
+	if day.DailyParlay.Status != "not_eligible" || day.DailyParlay.Points != 0 {
+		t.Errorf("daily parlay = %+v, want not_eligible with 0 points", day.DailyParlay)
+	}
+	final := day.Games[0]
+	if final.Matchup != "DET @ GB" || final.State != "completed" || final.Score == nil || final.Score.Away != 27 || final.Score.Home != 20 {
+		t.Errorf("want DET @ GB final 27-20, got %+v", final)
+	}
+	if strings.Contains(summary, "Pick Alert") {
+		t.Errorf("summary should not raise a Pick Alert, got %q", summary)
+	}
+}
+
+func TestGetTodayLeavesScoreOutBeforeKickoff(t *testing.T) {
+	session := connect(t, newFakeClub(week16Games()), pt(17, 9, 0))
+
+	out, _ := callToday(t, session)
+
+	g := out.GameDay.Games[0]
+	if g.Score != nil {
+		t.Errorf("scheduled game should have no score, got %+v", g.Score)
+	}
+	if g.Kickoff != "2026-12-17T17:15:00-08:00" {
+		t.Errorf("kickoff = %q, want the Pacific time 2026-12-17T17:15:00-08:00", g.Kickoff)
+	}
+	if g.HomeSpread == nil || *g.HomeSpread != -3.5 || g.Spread != "SEA -3.5" || g.Total == nil || *g.Total != 44.5 {
+		t.Errorf("want SEA -3.5 with total 44.5, got spread %v %q total %v", g.HomeSpread, g.Spread, g.Total)
+	}
+}
+
+func TestGetTodayReportsDailyParlayStatusAndPoints(t *testing.T) {
+	const (
+		win     = models.PickResultWin
+		loss    = models.PickResultLoss
+		push    = models.PickResultPush
+		pending = models.PickResultPending
+	)
+	tests := []struct {
+		name       string
+		results    [3]models.PickResult // DET spread, BUF spread, BUF@NE over
+		wantStatus string
+		wantPoints int
+	}{
+		{"all three win", [3]models.PickResult{win, win, win}, "won", 3},
+		{"a push neither scores nor fails", [3]models.PickResult{win, push, win}, "won", 2},
+		{"any loss zeroes the day even with picks pending", [3]models.PickResult{loss, pending, pending}, "lost", 0},
+		{"a pending pick holds the day", [3]models.PickResult{win, win, pending}, "pending", 0},
+		{"every pick pushed", [3]models.PickResult{push, push, push}, "push", 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			club := newFakeClub(week16Games())
+			club.addPick(memberID, 16, satDETatGB, 8, tt.results[0])
+			club.addPick(memberID, 16, satBUFatNE, 2, tt.results[1])
+			club.addPick(memberID, 16, satBUFatNE, 99, tt.results[2])
+			session := connect(t, club, pt(19, 22, 0))
+
+			out, _ := callToday(t, session)
+
+			got := out.GameDay.DailyParlay
+			if got.Status != tt.wantStatus || got.Points != tt.wantPoints {
+				t.Errorf("daily parlay = %+v, want %s with %d points", got, tt.wantStatus, tt.wantPoints)
+			}
+		})
+	}
+}
+
+func TestGetTodayOnADayWithNoGamesDescribesTheNextGameDay(t *testing.T) {
+	club := newFakeClub(week16Games())
+	club.addPick(memberID, 16, satBUFatNE, 17, models.PickResultPending) // NE spread
+	session := connect(t, club, pt(18, 9, 0))                            // Friday: no games
+
+	out, summary := callToday(t, session)
+
+	if out.Today != "2026-12-18" || out.HasGames || out.GameDay != nil {
+		t.Fatalf("want Friday 2026-12-18 with no games, got %+v", out)
+	}
+	next := out.NextGameDay
+	if next == nil {
+		t.Fatalf("want a next_game_day block, got none")
+	}
+	if next.Date != "2026-12-19" || next.Week != 16 || next.FirstKickoff != "2026-12-19T13:30:00-08:00" {
+		t.Errorf("next game day = %s week %d first kickoff %s, want 2026-12-19 week 16 at 13:30 PT", next.Date, next.Week, next.FirstKickoff)
+	}
+	if len(next.Games) != 2 || next.Games[0].Matchup != "DET @ GB" || next.Games[1].Matchup != "BUF @ NE" {
+		t.Errorf("next game day games = %+v, want DET @ GB then BUF @ NE", next.Games)
+	}
+	if len(next.MyPicks) != 1 || next.MyPicks[0].Side != "NE" {
+		t.Errorf("next game day picks = %+v, want the NE Spread Pick", next.MyPicks)
+	}
+	want := alertOut{Active: true, PicksMade: 1, PicksNeeded: 1, UnstartedGames: 2}
+	if next.PickAlert != want {
+		t.Errorf("would-be pick alert = %+v, want %+v", next.PickAlert, want)
+	}
+	for _, phrase := range []string{"No games today", "2026-12-19", "1:30 PM PT"} {
+		if !strings.Contains(summary, phrase) {
+			t.Errorf("summary %q should mention %q", summary, phrase)
+		}
+	}
+}
+
+func TestGetTodayAfterTheLastGameDayHasNoNextGameDay(t *testing.T) {
+	session := connect(t, newFakeClub(week16Games()), pt(28, 9, 0))
+
+	out, summary := callToday(t, session)
+
+	if out.HasGames || out.GameDay != nil || out.NextGameDay != nil {
+		t.Errorf("want no games and no next Game Day after the season, got %+v", out)
+	}
+	if !strings.Contains(summary, "No games today") {
+		t.Errorf("summary %q should say there are no games today", summary)
+	}
+}
+
+func TestGetTodayUsesThePacificDate(t *testing.T) {
+	// LAR @ SEA kicks off Thursday 5:15 PM PT, which is already Friday in UTC.
+	tests := []struct {
+		name         string
+		now          time.Time
+		wantToday    string
+		wantHasGames bool
+	}{
+		{"Thursday afternoon PT is already Friday UTC", time.Date(2026, time.December, 18, 0, 30, 0, 0, time.UTC), "2026-12-17", true},
+		{"Thursday 11:59 PM PT still counts Thursday's game", pt(17, 23, 59), "2026-12-17", true},
+		{"Friday PT does not inherit the late Thursday kickoff", pt(18, 0, 1), "2026-12-18", false},
+		{"Friday morning UTC is still Thursday PT", time.Date(2026, time.December, 18, 7, 0, 0, 0, time.UTC), "2026-12-17", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			session := connect(t, newFakeClub(week16Games()), tt.now)
+
+			out, _ := callToday(t, session)
+
+			if out.Today != tt.wantToday || out.HasGames != tt.wantHasGames {
+				t.Errorf("today = %s has_games = %t, want %s %t", out.Today, out.HasGames, tt.wantToday, tt.wantHasGames)
+			}
+			if tt.wantHasGames && (len(out.GameDay.Games) != 1 || out.GameDay.Games[0].GameID != thuLARatSEA) {
+				t.Errorf("want only LAR @ SEA, got %+v", out.GameDay.Games)
+			}
+		})
+	}
+}
+
+func TestGetTodayIsReadOnlyWithAnOutputSchema(t *testing.T) {
+	session := connect(t, newFakeClub(week16Games()), pt(17, 9, 0))
+
+	tools, err := session.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("list tools: %v", err)
+	}
+	var tool *mcp.Tool
+	for _, candidate := range tools.Tools {
+		if candidate.Name == "get_today" {
+			tool = candidate
+		}
+	}
+	if tool == nil {
+		t.Fatalf("get_today is not listed")
+	}
+	if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
+		t.Errorf("get_today should be annotated read-only, got %+v", tool.Annotations)
+	}
+	schema, _ := tool.OutputSchema.(map[string]any)
+	props, _ := schema["properties"].(map[string]any)
+	for _, field := range []string{"today", "has_games", "game_day", "next_game_day"} {
+		if _, ok := props[field]; !ok {
+			t.Errorf("output schema should declare %q, got %v", field, tool.OutputSchema)
+		}
+	}
+}
+
+func TestServerInstructionsExplainTheClubRules(t *testing.T) {
+	session := connect(t, newFakeClub(week16Games()), pt(17, 9, 0))
+
+	instructions := strings.ToLower(session.InitializeResult().Instructions)
+
+	for _, rule := range []string{
+		"daily parlay",
+		"pacific",
+		"at least two picks",
+		"push",
+		"spread pick and an over/under pick",
+		"kickoff",
+		"locked line",
+		"making a pick does not lock",
+		"wednesday 10 pm pt",
+	} {
+		if !strings.Contains(instructions, rule) {
+			t.Errorf("server instructions should cover %q", rule)
+		}
+	}
+}
+
+func TestGetTodayDecodesPickTypeFromTheStoredTeamID(t *testing.T) {
+	club := newFakeClub(week16Games())
+	key := [2]int{memberID, 16}
+	// Older documents can lack pick_type; the team ID still says what the pick is.
+	club.picks[key] = append(club.picks[key],
+		models.Pick{GameID: thuLARatSEA, TeamID: 98, Result: models.PickResultPending},
+		models.Pick{GameID: thuLARatSEA, TeamID: 26, Result: models.PickResultPending},
+	)
+	session := connect(t, club, pt(17, 9, 0))
+
+	out, _ := callToday(t, session)
+
+	picks := out.GameDay.MyPicks
+	if len(picks) != 2 ||
+		picks[0].PickType != "spread" || picks[0].Side != "SEA" ||
+		picks[1].PickType != "over_under" || picks[1].Side != "under" {
+		t.Errorf("want the SEA Spread Pick then the under, got %+v", picks)
+	}
+}
+
+func TestGetTodayDoesNotCountAPostponedGameAsUnstarted(t *testing.T) {
+	games := week16Games()
+	games[1].State = models.GameStatePostponed                                            // DET @ GB
+	games[2].State, games[2].AwayScore, games[2].HomeScore = models.GameStateInPlay, 0, 7 // BUF @ NE
+	session := connect(t, newFakeClub(games), pt(19, 18, 0))
+
+	out, _ := callToday(t, session)
+
+	want := alertOut{Active: false, PicksMade: 0, PicksNeeded: 2, UnstartedGames: 0}
+	if out.GameDay.PickAlert != want {
+		t.Errorf("pick alert = %+v, want %+v", out.GameDay.PickAlert, want)
+	}
+}

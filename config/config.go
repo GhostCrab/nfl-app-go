@@ -34,6 +34,9 @@ type Config struct {
 
 	// Backup configuration
 	Backup BackupConfig `json:"backup"`
+
+	// MCP server configuration
+	MCP MCPConfig `json:"mcp"`
 }
 
 // ServerConfig holds server-related configuration
@@ -92,10 +95,20 @@ type AppConfig struct {
 
 // BackupConfig holds backup configuration
 type BackupConfig struct {
-	Enabled        bool   `json:"enabled"`
-	BackupDir      string `json:"backup_dir"`
-	BackupTime     string `json:"backup_time"`
-	RetentionDays  int    `json:"retention_days"`
+	Enabled       bool   `json:"enabled"`
+	BackupDir     string `json:"backup_dir"`
+	BackupTime    string `json:"backup_time"`
+	RetentionDays int    `json:"retention_days"`
+}
+
+// MCPConfig holds configuration for the /mcp endpoint served to club members' agents
+type MCPConfig struct {
+	// DevAccess makes /mcp act as the club member DevMemberID without OAuth.
+	// Local development only; Validate refuses it behind the proxy or with TLS on.
+	DevAccess bool `json:"dev_access"`
+	// DevMemberID is the club member dev access acts as. Member IDs start at 0,
+	// so -1 means unset.
+	DevMemberID int `json:"dev_member_id"`
 }
 
 // Load loads configuration from environment variables and .env file
@@ -175,6 +188,10 @@ func Load() (*Config, error) {
 			BackupTime:    getEnv("BACKUP_TIME", "02:00"),
 			RetentionDays: getIntEnv("BACKUP_RETENTION_DAYS", 30),
 		},
+		MCP: MCPConfig{
+			DevAccess:   getBoolEnv("MCP_DEV_ACCESS", false),
+			DevMemberID: getIntEnv("MCP_DEV_MEMBER_ID", -1),
+		},
 	}
 
 	// Validate configuration
@@ -190,6 +207,19 @@ func (c *Config) Validate() error {
 	// Validate server configuration
 	if c.Server.Port == "" {
 		return fmt.Errorf("server port is required")
+	}
+
+	// MCP dev access skips sign-in, so it must never be reachable from outside
+	if c.MCP.DevAccess {
+		if c.Server.BehindProxy {
+			return fmt.Errorf("MCP_DEV_ACCESS=true with BEHIND_PROXY=true: MCP dev access is for local development only")
+		}
+		if c.Server.UseTLS {
+			return fmt.Errorf("MCP_DEV_ACCESS=true with USE_TLS=true: MCP dev access is for local development only")
+		}
+		if c.MCP.DevMemberID < 0 {
+			return fmt.Errorf("MCP_DEV_ACCESS=true needs MCP_DEV_MEMBER_ID set to the club member to act as")
+		}
 	}
 
 	if c.Server.UseTLS && !c.Server.BehindProxy {
@@ -272,6 +302,11 @@ func (c *Config) GetBackupRetentionDays() int {
 	return c.Backup.RetentionDays
 }
 
+// IsMCPDevAccessEnabled reports whether /mcp acts as a fixed club member without OAuth
+func (c *Config) IsMCPDevAccessEnabled() bool {
+	return c.MCP.DevAccess
+}
+
 // LogConfiguration logs the current configuration (without sensitive data)
 func (c *Config) LogConfiguration() {
 	logging.Info("=== Application Configuration ===")
@@ -329,4 +364,3 @@ func getDurationEnv(key string, defaultValue time.Duration) time.Duration {
 	}
 	return defaultValue
 }
-

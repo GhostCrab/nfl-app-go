@@ -256,6 +256,8 @@ When deployed as a systemd service:
 | `LOG_LEVEL` | `info` | Logging level (debug/info/warn/error) |
 | `LOG_FILE` | `false` | Enable file logging (production: true) |
 | `LOG_DIR` | `./logs` | Log file directory |
+| `MCP_DEV_ACCESS` | `false` | Dev only: `/mcp` acts as club member `MCP_DEV_MEMBER_ID` without sign-in. Refused with `BEHIND_PROXY=true` or `USE_TLS=true` |
+| `MCP_DEV_MEMBER_ID` | *(unset)* | The club member (user ID) that MCP dev access acts as |
 
 ### Database Setup
 
@@ -391,6 +393,22 @@ ENVIRONMENT=development go run main.go
 # Run with hot reload (requires air)
 air
 ```
+
+### Trying the MCP server locally
+
+`/mcp` serves club members' agents over MCP (Streamable HTTP). Until OAuth sign-in exists it rejects every request, unless dev access is on. To call its tools from Claude Code as one club member:
+
+```bash
+# .env (local only): the server refuses to start with dev access behind the proxy or with TLS
+BEHIND_PROXY=false
+USE_TLS=false
+MCP_DEV_ACCESS=true
+MCP_DEV_MEMBER_ID=4   # the club member's user ID
+
+claude mcp add --transport http parlay-club http://localhost:8080/mcp
+```
+
+Then ask Claude Code to call `get_today`. The server logs a loud warning while dev access is on.
 
 ### Building Scripts
 

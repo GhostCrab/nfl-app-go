@@ -157,6 +157,20 @@ func DeterminePickTypeFromLegacyTeamID(teamID int) PickType {
 	return PickTypeSpread
 }
 
+// OverUnderSideFromLegacyTeamID decodes the side of an Over/Under Pick from
+// its legacy team ID: 99 is "over", 98 is "under". Any other ID is a Spread
+// Pick and returns "".
+func OverUnderSideFromLegacyTeamID(teamID int) string {
+	switch teamID {
+	case 99:
+		return "over"
+	case 98:
+		return "under"
+	default:
+		return ""
+	}
+}
+
 // CreatePickFromLegacyData creates a Pick from legacy import data
 // Season and week must be provided since legacy data doesn't include them
 func CreatePickFromLegacyData(userID, gameID, teamID, season, week int) *Pick {
