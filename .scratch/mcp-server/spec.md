@@ -160,7 +160,7 @@ Every tool returns structured content with a declared output schema, deliberatel
 
 ### Test harness for Mongo
 
-- Database-backed tests read a test Mongo connection string from a dedicated test-only environment variable. If it's unset or unreachable, they **skip** with a message saying how to start one. They never read the app's normal database settings.
+- Database-backed tests connect to the local test Mongo's fixed address, which a dedicated test-only environment variable can override. If it's unreachable, they **skip** with a message saying how to start one. (Changed at the ticket 04 retro: an unset variable used to mean skip, which let a direct `go test` run skip silently.) They never read the app's normal database settings.
 - Safety rails: each test creates a uniquely named throwaway database (with a fixed test prefix) and drops it afterwards. The harness refuses to run if the target database name equals the app's configured database name or lacks the test prefix.
 - **No external data sources, ever.** Tests never run app startup, the data loader, the background updaters, or the ESPN client. Every database-backed test seeds its own small set of hand-built games and picks (a few documents), so it controls game states, kickoff times and "now" exactly, and makes zero network calls. A test that needs ESPN-shaped data uses a fixture in code, not a live fetch.
 - **The test Mongo is persistent; the per-test databases are not.** A documented one-liner (Docker) starts a single-node replica-set Mongo once, with a named volume, and it's left running between test runs. A replica set lets change-stream behaviour be exercised too. Only the per-test databases inside it are created and dropped.

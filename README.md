@@ -405,11 +405,9 @@ Database-backed tests (the `database/mongotest` harness) run against a **persist
 
 ```bash
 docker run -d --name nfl-test-mongo --restart unless-stopped --hostname nfl-test-mongo -p 27019:27017 -v nfl-test-mongo-data:/data/db --health-cmd 'mongosh --quiet --eval "try { rs.status() } catch (e) { rs.initiate() }"' --health-interval 5s mongo:8.0 --replSet rs0 --bind_ip_all
-
-export NFL_TEST_MONGO_URI='mongodb://localhost:27019/?directConnection=true'
 ```
 
-The health check initiates the replica set a few seconds after the first start. Tests find the test Mongo only through `NFL_TEST_MONGO_URI`, never through `DB_*` settings or `.env`. Each test gets its own `nfltest_<random>` database and drops it afterwards, and the harness refuses any other name. `scripts/check.sh` sets the variable to that address when it's unset, and prints a `NOTE` when the container isn't reachable. With the variable unset in a plain `go test`, or the container stopped, those tests skip with these instructions, and everything else still passes. No test contacts ESPN or the ops database.
+The health check initiates the replica set a few seconds after the first start. Tests find the test Mongo at `mongodb://localhost:27019/?directConnection=true`, or at whatever `NFL_TEST_MONGO_URI` names, never through `DB_*` settings or `.env`. Each test gets its own `nfltest_<random>` database and drops it afterwards, and the harness refuses any other name. Any `go test` run uses it, including a single test; `scripts/check.sh` also prints a `NOTE` when the container isn't reachable. With the container stopped, those tests skip with these instructions, and everything else still passes. No test contacts ESPN or the ops database.
 
 ### Trying the MCP server locally
 

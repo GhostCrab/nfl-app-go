@@ -2,10 +2,10 @@
 // each test its own throwaway database on a persistent local test Mongo and
 // drops it when the test finishes.
 //
-// The test Mongo is found only through the NFL_TEST_MONGO_URI environment
-// variable, never through the app's database settings or .env. When it is
-// unset, unreachable or not yet a writable primary, database-backed tests skip
-// with startHint, the Docker one-liner that starts it. It is a persistent
+// The test Mongo is the local container startHint starts, on port 27019, or
+// whatever the NFL_TEST_MONGO_URI environment variable names; the app's
+// database settings and .env are never read. When it is unreachable or not yet
+// a writable primary, database-backed tests skip with startHint. It is a persistent
 // single-node replica set (so change streams work against it too), started
 // once and left running; see the README's testing notes.
 package mongotest
@@ -29,9 +29,12 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
-// envURI names the test-only environment variable holding the test Mongo's
-// connection string.
+// envURI names the test-only environment variable that overrides defaultURI.
 const envURI = "NFL_TEST_MONGO_URI"
+
+// defaultURI is the local test Mongo that startHint starts. Neither the ops
+// (27017) nor the dev (27018) database listens on its port.
+const defaultURI = "mongodb://localhost:27019/?directConnection=true"
 
 // prefix starts every throwaway database's name. The harness creates and
 // drops only databases carrying it.
@@ -40,7 +43,7 @@ const prefix = "nfltest_"
 // startHint tells a developer how to get the skipped tests running.
 const startHint = `start the test Mongo once and leave it running:
   docker run -d --name nfl-test-mongo --restart unless-stopped --hostname nfl-test-mongo -p 27019:27017 -v nfl-test-mongo-data:/data/db --health-cmd 'mongosh --quiet --eval "try { rs.status() } catch (e) { rs.initiate() }"' --health-interval 5s mongo:8.0 --replSet rs0 --bind_ip_all
-then set ` + envURI + `=mongodb://localhost:27019/?directConnection=true (see the README's testing notes)`
+tests find it at ` + defaultURI + ` (` + envURI + ` overrides that; see the README's testing notes)`
 
 // New returns a database handle on a fresh, uniquely named throwaway database
 // that is dropped when t finishes. It skips t when no test Mongo is available.
@@ -113,13 +116,13 @@ func sharedClient() (*mongo.Client, error) {
 func dialTestMongo() (*mongo.Client, error) {
 	uri := os.Getenv(envURI)
 	if uri == "" {
-		return nil, fmt.Errorf("%s is not set", envURI)
+		uri = defaultURI
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	c, err := mongo.Connect(ctx, options.Client().ApplyURI(uri).SetServerSelectionTimeout(3*time.Second))
 	if err != nil {
-		return nil, fmt.Errorf("test Mongo at %s: %w", envURI, err)
+		return nil, fmt.Errorf("test Mongo at %s: %w", uri, err)
 	}
 	// A fresh replica set answers pings before its health check has initiated
 	// it, but cannot take writes until it is primary.
@@ -128,11 +131,11 @@ func dialTestMongo() (*mongo.Client, error) {
 	}
 	if err := c.Database("admin").RunCommand(ctx, bson.D{{Key: "hello", Value: 1}}).Decode(&hello); err != nil {
 		_ = c.Disconnect(context.Background())
-		return nil, fmt.Errorf("test Mongo at %s is unreachable: %w", envURI, err)
+		return nil, fmt.Errorf("test Mongo at %s is unreachable: %w", uri, err)
 	}
 	if !hello.IsWritablePrimary {
 		_ = c.Disconnect(context.Background())
-		return nil, fmt.Errorf("test Mongo at %s is not a writable primary yet (its replica set initiates a few seconds after first start)", envURI)
+		return nil, fmt.Errorf("test Mongo at %s is not a writable primary yet (its replica set initiates a few seconds after first start)", uri)
 	}
 	return c, nil
 }

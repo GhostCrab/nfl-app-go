@@ -21,7 +21,7 @@ Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, go
 
 ## Visibility and access
 
-- **Other members' picks pass through `services.PickVisibilityService.FilterVisibleUserPicks`** before reaching any page, API, or MCP tool. Showing a pick before its deadline is the most damaging bug this app can have, so any diff that exposes picks gets a line-by-line read of that path.
+- **Other members' picks pass through `services.PickVisibilityService.FilterVisibleUserPicks`** before reaching any page, API, or MCP tool. Showing a pick before its Reveal Time is the most damaging bug this app can have, so any diff that exposes picks gets a line-by-line read of that path. Its tests must fail when the filter is handed the wrong week, the wrong viewer or the wrong "now".
 - **Acting member comes from the authenticated identity**, never from a request parameter, except in explicit admin flows on the website.
 
 ## Tests
