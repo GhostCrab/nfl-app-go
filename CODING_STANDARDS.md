@@ -1,6 +1,6 @@
 # Coding Standards
 
-Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, gofmt, no `interfaces/` imports) are enforced by `scripts/check.sh` and are not repeated here.
+Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, gofmt, no `interfaces/` imports, doc links resolve) are enforced by `scripts/check.sh` and are not repeated here.
 
 ## Front end
 
@@ -13,6 +13,7 @@ Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, go
 - **Glossary language.** Identifiers, tool descriptions, and user-facing text use the terms in `GLOSSARY.md` (Club Member, Pick, Spread Pick, Over/Under Pick, Game Day, Daily Parlay, Locked Line, Pick Alert) and not the words it lists under _Avoid_.
 - **New logic lives in a specialized service, `models`, or the consuming package.** `PickService` grows only by delegation.
 - **Ports are defined where they are consumed**, as a narrow interface in the package that uses them, with an adapter over concrete services.
+- **Prefactors fit their consumers.** A function built for a later ticket takes the types that ticket's package already holds (its ports, such as `mcpserver.ClubData`), and not only what today's caller has.
 - **Club member IDs start at 0.** The seeded members are 0–6, so 0 is a real member. Represent "no member" with its own flag or -1, and validate an ID with `>= 0`.
 - **Weeks come from the schedule index** (`models.CurrentWeek`, `GetNFLWeekForDate`). Game Days are Pacific-time dates. Calendar arithmetic for weeks is a defect.
 - **Score changes go through `MemoryParlayScorer`**, so in-memory, broadcast, and stored scores stay aligned.

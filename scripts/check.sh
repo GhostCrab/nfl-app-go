@@ -56,6 +56,22 @@ else
   echo "ok"
 fi
 
+step "relative links in agent docs resolve"
+broken=""
+while IFS= read -r doc; do
+  dir=$(dirname "$doc")
+  while IFS= read -r target; do
+    target=${target%%#*}
+    [[ -z "$target" || "$target" =~ ^[a-z]+: ]] && continue
+    [[ -e "$dir/$target" ]] || broken+="$doc -> $target"$'\n'
+  done < <(grep -o '](\([^)]*\))' "$doc" | sed -E 's/^\]\((.*)\)$/\1/')
+done < <(git ls-files --cached --others --exclude-standard -- CLAUDE.md CODING_STANDARDS.md GLOSSARY.md 'docs/**.md')
+if [[ -n "$broken" ]]; then
+  echo "broken links (fix the doc that points at a moved or deleted file):"; printf '%s' "$broken"; fail=1
+else
+  echo "ok"
+fi
+
 if [[ $fail -ne 0 ]]; then
   printf '\nCHECK FAILED\n'; exit 1
 fi
