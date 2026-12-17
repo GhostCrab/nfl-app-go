@@ -394,6 +394,23 @@ ENVIRONMENT=development go run main.go
 air
 ```
 
+### Running tests
+
+```bash
+scripts/check.sh    # build, every test package, gofmt, guards
+go test ./mcpserver/ -run TestServiceClubData -v   # one package or test
+```
+
+Database-backed tests (the `database/mongotest` harness) run against a **persistent local test Mongo**, a single-node replica set you start once and leave running:
+
+```bash
+docker run -d --name nfl-test-mongo --restart unless-stopped --hostname nfl-test-mongo -p 27019:27017 -v nfl-test-mongo-data:/data/db --health-cmd 'mongosh --quiet --eval "try { rs.status() } catch (e) { rs.initiate() }"' --health-interval 5s mongo:7 --replSet rs0 --bind_ip_all
+
+export NFL_TEST_MONGO_URI='mongodb://localhost:27019/?directConnection=true'
+```
+
+The health check initiates the replica set a few seconds after the first start. Tests find the test Mongo only through `NFL_TEST_MONGO_URI`, never through `DB_*` settings or `.env`. Each test gets its own `nfltest_<random>` database and drops it afterwards, and the harness refuses any other name. With the variable unset, or the container stopped, those tests skip with these instructions, and everything else still passes. No test contacts ESPN or the ops database.
+
 ### Trying the MCP server locally
 
 `/mcp` serves club members' agents over MCP (Streamable HTTP). Until OAuth sign-in exists it rejects every request, unless dev access is on. To call its tools from Claude Code as one club member:

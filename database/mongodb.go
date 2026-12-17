@@ -62,6 +62,13 @@ func NewMongoConnection(config Config) (*MongoDB, error) {
 	}, nil
 }
 
+// NewMongoDBFromClient wraps an already connected client and one of its
+// databases, for callers that own the connection (the test harness in
+// database/mongotest). Close disconnects the client.
+func NewMongoDBFromClient(client *mongo.Client, databaseName string) *MongoDB {
+	return &MongoDB{client: client, database: client.Database(databaseName)}
+}
+
 func (m *MongoDB) Close() error {
 	logger := logging.WithPrefix("MongoDB")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

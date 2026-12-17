@@ -25,6 +25,13 @@ scripts/check.sh               # THE check: build, all tests, gofmt on changed f
 go test ./models/ -run TestCurrentWeekRollsForwardWhenAWeekFinishes -v   # single test
 ```
 
+**Database-backed tests** use the harness in [database/mongotest/](database/mongotest/): `mongotest.New(t)` hands a test its own `nfltest_<random>` database, dropped at cleanup, and the test builds real repositories and services over it and seeds hand-built fixtures. Tests never construct the data loader, background updaters or ESPN client. The harness reads only `NFL_TEST_MONGO_URI`, never `DB_*` or `.env`, and skips when it's unset or unreachable. Start the persistent test Mongo once (a single-node replica set) and leave it running:
+
+```bash
+docker run -d --name nfl-test-mongo --restart unless-stopped --hostname nfl-test-mongo -p 27019:27017 -v nfl-test-mongo-data:/data/db --health-cmd 'mongosh --quiet --eval "try { rs.status() } catch (e) { rs.initiate() }"' --health-interval 5s mongo:7 --replSet rs0 --bind_ip_all
+NFL_TEST_MONGO_URI='mongodb://localhost:27019/?directConnection=true' scripts/check.sh
+```
+
 `scripts/check.sh` is the source of truth for what "passing" means. The pre-commit hook runs it on staged files once a clone has `git config core.hooksPath .githooks`. Review standards live in [CODING_STANDARDS.md](CODING_STANDARDS.md).
 
 **`go build ./...` and `go vet ./...` fail repo-wide, and not because of your change.** Three packages are permanently broken:
