@@ -152,6 +152,13 @@ Every tool returns structured content with a declared output schema, deliberatel
 - Supports dynamic client registration, authorization code with PKCE (S256 required), refresh-token rotation, and resource-indicator audience binding to the `/mcp` resource.
 - `/authorize` reuses the existing login page when the member isn't signed in, then shows a server-rendered consent screen naming the client, with a single grant: view picks and make picks.
 - Access tokens are opaque, short-lived (about an hour) and checked against the store on each request, so revocation is immediate. Refresh tokens are long-lived and rotated on use. Both are stored hashed. They are separate from the `auth_token` cookie, so revoking never signs a member out of the site.
+- Settled in ticket 07:
+  - The endpoints are `/authorize`, `/token` and `/register`, and the only scope is `picks`.
+  - Every agent host registers as a public client (no secret, PKCE is the proof).
+  - Loopback redirect URIs match on any port (RFC 8252), and redirect schemes go through a denylist, so app schemes like `cursor://` work.
+  - The issuer, resource and challenge URLs come from the request's Host, with https only behind the proxy (`X-Forwarded-Proto`).
+  - Only the path-specific protected-resource metadata is served.
+  - The session cookie stays `SameSite=Strict`, and `/authorize` bounces through a same-site page to reach it ([ADR 0002](../../docs/adr/0002-strict-session-cookie-with-same-site-bounce-for-agent-sign-in.md)).
 - "Connected agents" on an account page: server-rendered list (client name, connected at, last used) with an HTMX revoke action. No custom JavaScript.
 - Every tool resolves the acting member from the token and only that member.
 

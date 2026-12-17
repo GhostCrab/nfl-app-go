@@ -14,5 +14,7 @@ See [spec.md](../spec.md): Auth ("Connected agents"), user stories 9 to 13.
 - [ ] A member can revoke only their own connections. Another member's connection ID is rejected
 - [ ] After revoke, both the access token and the refresh token for that connection are rejected immediately
 - [ ] The member's browser `auth_token` session is unaffected by revoke
+- [ ] The agent's name comes from `oauth_clients`: a connection stores only its `client_id` (ticket 07)
+- [ ] Registered agent hosts that never got a connection are deleted after a day, since `/register` is open to anyone (ticket 07)
 - [ ] Seam 2 tests cover listing, revoking, cross-member rejection, immediate token rejection, and the cookie surviving
 - [ ] Manual check by the owner: the page renders correctly on desktop and in the iOS standalone layout

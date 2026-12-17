@@ -46,3 +46,17 @@ _Avoid_: Visibility deadline, unlock time
 **Pick Alert**:
 A notice that a club member has fewer than two picks on today's game day while at least one of today's games has yet to kick off. Two picks on a single game satisfy it.
 _Avoid_: Missing picks
+
+### Agents
+
+**Agent**:
+An AI assistant a club member connects to the club so it can read their picks and make picks for them. It acts as that one club member and no one else.
+_Avoid_: Integration, bot, app
+
+**Agent Host**:
+The product that runs an agent and signs it in to the club, such as claude.ai, Claude Code or Cursor. One agent host can carry agents for many club members.
+_Avoid_: Client (in domain prose), app
+
+**Agent Connection**:
+One agent a club member approved on the consent screen. It is what the club member sees in their list of connected agents, and what revoking ends. A club member can hold several, one per agent they connected.
+_Avoid_: API key, session, integration

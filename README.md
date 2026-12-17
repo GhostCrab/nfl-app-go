@@ -245,7 +245,7 @@ When deployed as a systemd service:
 | `DB_NAME` | `nfl_app` | MongoDB database name |
 | `SERVER_PORT` | `8080` | HTTP server port |
 | `USE_TLS` | `false` | Enable HTTPS |
-| `BEHIND_PROXY` | `false` | Running behind reverse proxy |
+| `BEHIND_PROXY` | `true` | Running behind reverse proxy. Set `false` for local runs |
 | `ENVIRONMENT` | `development` | Environment mode |
 | `JWT_SECRET` | *(required)* | JWT signing secret |
 | `CURRENT_SEASON` | `2025` | NFL season year |

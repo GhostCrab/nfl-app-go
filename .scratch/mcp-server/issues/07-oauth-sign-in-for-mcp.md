@@ -105,3 +105,23 @@ What was built:
 15. **`BEHIND_PROXY` defaults to `true`** in `config/config.go`, but the README says `false`, and this predates the ticket. A local run that doesn't set it gets the proxy behaviour, which now includes the rebinding check being off. Dev access refuses to start in that state, so dev access is still guarded. Make the README or the default agree.
 16. **Glossary.** "Agent", "agent host" (`Client` in code) and "agent connection" have no glossary entries yet.
 17. **`go.mod` and gofmt.** `golang.org/x/oauth2` (test PKCE helpers) and `github.com/google/jsonschema-go` (already imported directly) moved from indirect to direct with `go mod tidy`. `handlers/auth.go` was gofmt'd as a whole, so its diff includes whitespace.
+
+**Open decisions settled 2026-12-16** (grilling, owner said yes to all):
+
+1. The `Refresh` bounce plus Continue link stays. The owner checks Safari during the claude.ai connector test. Recorded as [ADR 0002](../../../docs/adr/0002-strict-session-cookie-with-same-site-bounce-for-agent-sign-in.md).
+2. URLs come from the request's Host, with https only behind the proxy. There is no `PUBLIC_URL` setting. The spec's Auth section says so.
+3. Only the path-specific protected-resource metadata is served.
+4. The endpoints sit at the root, and every registration is a public client (no secret). The spec says so.
+5. Loopback redirects match on any port (same host and path, `localhost` included). That meets the "unregistered redirect URI is rejected" checkbox.
+6. Redirect schemes keep the denylist.
+7. Codes stay in memory for five minutes and are spent by any exchange attempt.
+8. Revoking tokens issued from a replayed code moves to [ticket 08](08-refresh-tokens.md) as a checkbox.
+9. Deleting agent hosts that never got a connection, after a day, goes to [ticket 09](09-connected-agents-and-revoke.md).
+10. The scope stays `picks`, requested scopes are ignored, and a missing resource defaults to `/mcp`. The spec names the scope.
+11. The additions stay: `iss`, CORS on discovery/`/register`/`/token`, the return host on the consent screen, and the approval log line.
+12. Connections store `client_id` only. Ticket 09 gains a line to read names from `oauth_clients`.
+13. Tests stay in `mcpserver/`. CODING_STANDARDS' time rule now exempts token and code expiry.
+14. `BEHIND_PROXY`'s default stays `true`, and the README table now says so.
+15. **Agent**, **Agent Host** and **Agent Connection** are in the glossary.
+16. ADR 0002 records the Strict cookie and the same-site bounce.
+17. The `go.mod` promotions and the whole-file gofmt of `handlers/auth.go` stand.

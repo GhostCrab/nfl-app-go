@@ -14,4 +14,5 @@ See [spec.md](../spec.md): Auth (refresh-token rotation).
 - [ ] Refresh tokens are long-lived, with the lifetime set in config, and expired ones are rejected
 - [ ] An expired access token on `/mcp` gets a 401 with `WWW-Authenticate`, not a generic error
 - [ ] Each successful `/mcp` call updates the connection's last-used time (used by ticket 09)
+- [ ] A replayed authorization code revokes the tokens already issued from it (OAuth 2.1 §4.1.3). Ticket 07 spends a code on first use but doesn't yet remember which connection it produced
 - [ ] Seam 2 tests cover refresh success, rotation, reuse rejection, and expired access and refresh tokens
