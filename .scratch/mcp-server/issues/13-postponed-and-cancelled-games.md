@@ -113,3 +113,8 @@ Not guarded, because no test can catch them:
   - A Daily Parlay of only pushes and voids reads `push` through MCP.
   - The pick form shows an off-the-board game disabled, with its blank line, and no extra label.
 - **Follow-ups (smells the review flagged, left for now).** "Push or void" is checked in four places; a `Pick.ScoresLikePush()` would give one source. The pick form and the pick service each hold a clock, and tests must set both. `ProcessGameCompletion` now also voids picks, so its name undersells it.
+
+**Open decisions settled 2026-12-17** (grilling, owner agreed):
+
+1. A pick made before the Locked Line on a game whose line never posts stays pending, and the admin fixes it through an Admin Correction if it ever happens. No code change: the owner judged it never happens.
+2. GLOSSARY.md gains **Off the board**, under Locked Line: a game with no line once its week's Locked Line has taken effect, which can be picked only through an Admin Correction. The code keeps `IsOffTheBoard`, and the site keeps saying "no line".

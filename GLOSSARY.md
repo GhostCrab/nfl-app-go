@@ -22,8 +22,12 @@ A pick that the game's combined score lands over or under the posted total.
 _Avoid_: Totals pick, O/U (in prose)
 
 **Locked Line**:
-The spread and total a week's picks are graded against, frozen at a set time before that week's first game so every club member is graded on the same numbers. Making a pick does not lock a line. A game added to a week after its Locked Line has taken effect has no line and cannot be picked.
+The spread and total a week's picks are graded against, frozen at a set time before that week's first game so every club member is graded on the same numbers. Making a pick does not lock a line. A game added to a week after its Locked Line has taken effect has no line and is **Off the board**.
 _Avoid_: Final line, closing line
+
+**Off the board**:
+A game with no line once its week's **Locked Line** has taken effect. It cannot be picked, except through an **Admin Correction**. A pick made on it before then stays as it is.
+_Avoid_: Unpickable, no line (as a name)
 
 **Push**:
 A pick whose game lands exactly on the Locked Line, so it neither wins nor loses. It counts toward a Daily Parlay's two-pick minimum but earns no point.
