@@ -404,7 +404,7 @@ go test ./mcpserver/ -run TestServiceClubData -v   # one package or test
 Database-backed tests (the `database/mongotest` harness) run against a **persistent local test Mongo**, a single-node replica set you start once and leave running:
 
 ```bash
-docker run -d --name nfl-test-mongo --restart unless-stopped --hostname nfl-test-mongo -p 27019:27017 -v nfl-test-mongo-data:/data/db --health-cmd 'mongosh --quiet --eval "try { rs.status() } catch (e) { rs.initiate() }"' --health-interval 5s mongo:7 --replSet rs0 --bind_ip_all
+docker run -d --name nfl-test-mongo --restart unless-stopped --hostname nfl-test-mongo -p 27019:27017 -v nfl-test-mongo-data:/data/db --health-cmd 'mongosh --quiet --eval "try { rs.status() } catch (e) { rs.initiate() }"' --health-interval 5s mongo:8.0 --replSet rs0 --bind_ip_all
 
 export NFL_TEST_MONGO_URI='mongodb://localhost:27019/?directConnection=true'
 ```

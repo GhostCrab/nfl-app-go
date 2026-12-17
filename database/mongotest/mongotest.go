@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"nfl-app-go/config"
 	"nfl-app-go/database"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -38,7 +39,7 @@ const prefix = "nfltest_"
 
 // startHint tells a developer how to get the skipped tests running.
 const startHint = `start the test Mongo once and leave it running:
-  docker run -d --name nfl-test-mongo --restart unless-stopped --hostname nfl-test-mongo -p 27019:27017 -v nfl-test-mongo-data:/data/db --health-cmd 'mongosh --quiet --eval "try { rs.status() } catch (e) { rs.initiate() }"' --health-interval 5s mongo:7 --replSet rs0 --bind_ip_all
+  docker run -d --name nfl-test-mongo --restart unless-stopped --hostname nfl-test-mongo -p 27019:27017 -v nfl-test-mongo-data:/data/db --health-cmd 'mongosh --quiet --eval "try { rs.status() } catch (e) { rs.initiate() }"' --health-interval 5s mongo:8.0 --replSet rs0 --bind_ip_all
 then set ` + envURI + `=mongodb://localhost:27019/?directConnection=true (see the README's testing notes)`
 
 // New returns a database handle on a fresh, uniquely named throwaway database
@@ -79,13 +80,14 @@ func checkDatabaseName(name, appDatabase string) error {
 }
 
 // appDatabaseName is the database the app would use, read the way the app
-// reads it (DB_NAME, default nfl_app) but only to refuse it. .env is never
-// loaded here.
+// reads it (DB_NAME, else config.DefaultDatabaseName) but only to refuse it.
+// .env is never loaded here, so a name set only there is caught by the prefix
+// rule instead.
 func appDatabaseName() string {
 	if name := os.Getenv("DB_NAME"); name != "" {
 		return name
 	}
-	return "nfl_app"
+	return config.DefaultDatabaseName
 }
 
 func randomSuffix(t testing.TB) string {

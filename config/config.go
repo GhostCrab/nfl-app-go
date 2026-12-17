@@ -50,6 +50,10 @@ type ServerConfig struct {
 	Environment string `json:"environment"`
 }
 
+// DefaultDatabaseName is the app's database when DB_NAME is unset. The test
+// harness (database/mongotest) refuses to touch it.
+const DefaultDatabaseName = "nfl_app"
+
 // DatabaseConfig holds database configuration
 type DatabaseConfig struct {
 	Host     string        `json:"host"`
@@ -154,7 +158,7 @@ func Load() (*Config, error) {
 			Port:     dbPort,
 			Username: getEnv("DB_USERNAME", "nflapp"),
 			Password: getEnv("DB_PASSWORD", ""),
-			Database: getEnv("DB_NAME", "nfl_app"),
+			Database: getEnv("DB_NAME", DefaultDatabaseName),
 			Timeout:  getDurationEnv("DB_TIMEOUT", 10*time.Second),
 		},
 		Logging: LoggingConfig{

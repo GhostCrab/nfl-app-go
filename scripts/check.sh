@@ -31,6 +31,9 @@ test_pkgs=$(echo "$test_files" | xargs -r -n1 dirname | sort -u \
 if [[ -n "$test_pkgs" ]]; then
   # shellcheck disable=SC2086
   go test $test_pkgs || fail=1
+  if [[ -z "${NFL_TEST_MONGO_URI:-}" ]]; then
+    echo "NOTE: NFL_TEST_MONGO_URI unset, database-backed tests skipped (see README \"Running tests\")"
+  fi
 else
   echo "no test packages"
 fi

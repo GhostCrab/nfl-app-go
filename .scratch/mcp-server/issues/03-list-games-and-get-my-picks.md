@@ -19,3 +19,4 @@ See [spec.md](../spec.md): Tools (`list_games`, `get_my_picks`). Uses glossary t
 - [ ] A week outside the current season returns a clear error
 - [ ] Both tools are annotated read-only, declare output schemas, and always include a text summary
 - [ ] Seam 1 tests cover defaults, explicit weeks, line lock status, grouping, and the out-of-range error
+- [ ] Any new `ClubData` read method gets a Seam 3 test over the `database/mongotest` harness (pattern: `mcpserver/service_club_data_test.go`)

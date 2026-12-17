@@ -9,7 +9,7 @@ Getting the visibility rule wrong would leak picks before their deadline. Review
 
 See [spec.md](../spec.md): Tools (`get_club_picks`, `get_standings`), Rules → Visibility. Uses glossary term **Club Member**.
 
-**Blocked by:** 02 (Tracer bullet)
+**Blocked by:** 02 (Tracer bullet), 05 (Mongo test harness)
 
 **Status:** ready-for-agent
 
@@ -19,3 +19,4 @@ See [spec.md](../spec.md): Tools (`get_club_picks`, `get_standings`), Rules → 
 - [ ] `get_standings` returns current-season club scores from the in-memory parlay scorer, not a per-call Mongo query
 - [ ] Both tools are annotated read-only, declare output schemas, and always include a text summary
 - [ ] A week outside the current season returns a clear error
+- [ ] Seam 3: tests over the `database/mongotest` harness cover the real adapter's standings and club-picks read paths against seeded games and picks (pattern: `mcpserver/service_club_data_test.go`)

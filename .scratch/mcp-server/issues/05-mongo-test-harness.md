@@ -44,3 +44,12 @@ What was built:
 5. **Fixtures are per-package.** Seam 3's `pick(...)` / `seedPicks` and Seam 1's `fakeClub.addPick` build picks the same way in the same test package but seed different stores. Ticket 06's write tests will add more. A shared fixture builder could wait until then.
 6. **Standings isn't covered** because it doesn't exist yet (ticket 04). Ticket 04 should add its Seam 3 test using this harness; worth a line in that ticket.
 7. **Docker Desktop was started on the dev machine** to verify, and the `nfl-test-mongo` container is left running as the harness intends.
+
+**Open decisions settled 2026-12-16** (grilling, owner said yes to all):
+
+1. `scripts/check.sh` prints a non-failing `NOTE` line when `NFL_TEST_MONGO_URI` is unset, so a green check doesn't hide skipped database tests.
+2. `config.DefaultDatabaseName` is the single home of the `nfl_app` default. The harness compares against it (or `DB_NAME` from the process environment) and still never reads `.env`.
+3. The test Mongo is `mongo:8.0`, matching ops and dev on the Pi (v8.0.12), on host port 27019. The local container and volume were recreated on 8.0.
+4. `Close` on the harness handle stays as is, documented ("tests must not Close the handle").
+5. Shared pick fixtures are deferred to ticket 06, noted there.
+6. Ticket 04 gains a Seam 3 acceptance line (and 05 as a blocker); ticket 03 gains "any new `ClubData` read method gets a Seam 3 test".

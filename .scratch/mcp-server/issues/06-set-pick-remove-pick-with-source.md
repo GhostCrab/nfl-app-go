@@ -24,4 +24,5 @@ See [spec.md](../spec.md): Writes go through the existing path, Schema changes, 
 - [ ] `set_pick` is annotated non-read-only and idempotent. `remove_pick` is annotated non-read-only
 - [ ] Seam 1 tests cover created/changed/unchanged/removed/not_found, kickoff refusals, the one-per-type rule, line lock status in the response, and that writes carry `agent`
 - [ ] Seam 3 tests (test harness) cover `source` persisted and defaulted, picks on started games preserved, and the rest of the week left intact after a set or remove
+  - Ticket 05 deferred to here: Seam 1's `fakeClub.addPick` and Seam 3's `pick`/`seedPicks` build picks the same way. Once the write tests show what a shared fixture builder needs, consolidate them.
 - [ ] Manual check by the owner: an agent pick appears live on an open dashboard
