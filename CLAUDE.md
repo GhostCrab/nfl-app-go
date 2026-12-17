@@ -132,7 +132,7 @@ Tickets under `.scratch/<feature>/issues/` are worked one per session in a fixed
 4. **Retro.** Prompt the owner to run `/retro`. Apply the changes they accept, then commit.
 5. **Next.** Name the next frontier ticket (its blockers all `resolved`) and give the owner the exact commands: `/clear`, then `/implement <path>`.
 
-Commits go on the effort's feature branch, one per step. Pushing and merging belong to the owner.
+Commit directly on `main`, one commit per step, unless the owner names another branch. Pushing belongs to the owner.
 
 ## Agent skills
 
