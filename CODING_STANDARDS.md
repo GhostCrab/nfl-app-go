@@ -29,3 +29,4 @@ Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, go
 - **Tests assert observable behaviour** at the agreed seams: tool results, HTTP responses, stored documents. They avoid internal call order or private structs.
 - **Time-dependent tests fix "now" in `America/Los_Angeles`**, in the style of `models/schedule_test.go`. Use a table when cases differ only in their inputs, and a named test per scenario when the setup or assertions differ.
 - **Database-backed tests use the test harness** (its own prefixed throwaway database) and never contact ESPN or the ops database.
+- **Pin the visibility clock away from kickoffs.** `PickVisibilityService.SetDebugDateTime` makes the visibility model invent a random in-progress state for any game in the four hours after its kickoff. A test that pins the clock keeps it outside those windows.

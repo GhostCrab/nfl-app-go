@@ -37,6 +37,10 @@ _Avoid_: Slate, matchday
 All of a club member's picks on one game day, which score only if none lose and none are pending, and require at least two picks.
 _Avoid_: Weekly parlay (legacy only)
 
+**Reveal Time**:
+The moment other club members can first see a club member's pick on a game. Before it the pick is hidden; the club member always sees their own. It depends on the game's day: kickoff for Wednesday and Monday games, 5 PM PT on Thursday (10 AM PT on Thanksgiving), 10 AM PT Saturday for Friday and Saturday games, and 10 AM PT Sunday for Sunday games. Once a game kicks off, its picks are visible.
+_Avoid_: Visibility deadline, unlock time
+
 ### Reminders
 
 **Pick Alert**:

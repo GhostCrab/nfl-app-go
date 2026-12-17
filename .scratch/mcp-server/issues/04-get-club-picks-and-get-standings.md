@@ -60,3 +60,16 @@ What was built:
 7. **New public read on a service.** `MemoryParlayScorer.SeasonPoints` was added because the scorer had no way to list a season's weeks. The spec says reads go to repositories, but the ticket requires scores from the scorer.
 8. **`get_standings` needs the schedule index.** If the season has no indexed schedule it returns an error, like the week tools, rather than summing every week.
 9. **Debug time fabricates game state.** With `SetDebugDateTime` active, `models.PickVisibilityService` invents a random in-progress state for any game in the four hours after kickoff. Tests that pin the clock must keep it outside those windows, as the Seam 3 test does. This is worth knowing before ticket 06 adds write tests.
+
+**Open decisions settled 2026-12-16** (grilling, owner said yes to all):
+
+1. The port stays a pass-through of the site's filter, the viewer's own picks included. The spec's port bullet now says `get_club_picks` drops them.
+2. Scores come from the scorer and names from the members collection on each call. The spec's adapter bullet says so.
+3. `through_week` stays `models.CurrentWeek`, so every tool agrees on the current week. The schema explains the roll-forward. No doc change.
+4. `get_club_picks` has no Daily Parlay status for other members, and the spec's `get_club_picks` bullet gives the reason.
+5. `hidden_picks` stays one total per member. No follow-up ticket.
+6. Who appears in each tool, and naming by stored name only, are now in the spec's two tool bullets.
+7. `MemoryParlayScorer.SeasonPoints` is the accepted exception for scores. The spec's adapter bullet names the scorer.
+8. `get_standings` errors without a schedule index. No doc change.
+9. CODING_STANDARDS "Tests" gains a line: pin the visibility clock away from the four hours after a kickoff.
+10. **Reveal Time** is in the glossary.
