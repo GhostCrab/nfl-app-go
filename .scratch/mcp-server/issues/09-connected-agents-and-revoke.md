@@ -110,3 +110,14 @@ What was built:
    - "can this connection still be used" as a `Connection` method, shared with `token.go`
    - a shared toolbar partial, now that four pages copy it
    - `PruneUnusedClientsEvery` reading `time.Now()` rather than `Options.Now`, since it hangs off the store, not the sign-in server
+
+**Open decisions settled 2026-12-17** (grilling, owner said yes to all):
+
+1. Revoke keeps the browser's confirm dialog. Spec user story 10 now says "one click and a confirm".
+2. Connections whose access and refresh tokens have both expired stay hidden. The spec's Auth section says a connection is listed while its agent can still use it.
+3. A failed revoke (a server error, or a forged ID) leaves the row with no message. No error banner.
+4. Both pruning races are accepted as they are: a host deleted mid-consent registers again, and a connection whose host is gone shows "An unknown agent".
+5. No index on `agent_connections.member_id` until the collection grows.
+6. The page keeps "Your account", absolute Pacific times, and no theme toggle. GLOSSARY's Club Member entry now says "account page" names a page and is fine.
+7. The additions stay: newest first, the "An unknown agent" fallback, the smoke check, the Seam 3 revoke test, the revoke log line.
+8. The Standards judgement calls stay as they are. The duplicated toolbar is [ticket 12](12-shared-toolbar-partial.md), `needs-triage`.

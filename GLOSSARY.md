@@ -8,7 +8,7 @@ A pick'em pool where club members pick NFL games against the spread or the total
 
 **Club Member**:
 A person in the pool who makes picks and is scored on them. "Player" is an accepted synonym; the app never deals with NFL players.
-_Avoid_: Account, user (in domain prose)
+_Avoid_: Account (for the person; the site's "account page" names a page and is fine), user (in domain prose)
 
 **Pick**:
 A club member's prediction on one game: either a Spread Pick or an Over/Under Pick. A single game can carry one of each.

@@ -28,7 +28,7 @@ The app exposes a remote MCP server that any MCP-capable agent can connect to: C
 ### Managing connections
 
 9. As a club member, I want a "Connected agents" list on my account page, showing each agent's name, when I connected it, and when it was last used, so that I know what has access.
-10. As a club member, I want to revoke any connected agent with one click, so that a lost device or leaked token stops working immediately.
+10. As a club member, I want to revoke any connected agent with one click and a confirm, so that a lost device or leaked token stops working immediately.
 11. As a club member, I want revoking an agent to leave my browser session signed in, so that cleaning up agents doesn't disrupt my use of the site.
 12. As a club member, I want a revoked agent's next call to fail with a clear "not authorized" response, so that the agent can tell me to reconnect.
 13. As a club member, I want changing my password not to silently leave agents connected without my knowing, so that I can see and revoke them in the same list.
@@ -166,6 +166,11 @@ Every tool returns structured content with a declared output schema, deliberatel
   - "Last used" is written on every accepted `/mcp` request, unthrottled.
   - Tickets 08 and 09 deploy together, so that agent access never outlives the hour without a Revoke button on the site.
 - "Connected agents" on an account page: server-rendered list (client name, connected at, last used) with an HTMX revoke action. No custom JavaScript.
+- Settled in ticket 09:
+  - The account page is `/account`, linked from the member's name in the signed-in navigation.
+  - A connection is listed while its agent can still use it: until both its access and refresh tokens have expired.
+  - Revoke asks the browser's own confirm first, then removes the row. It matches the member as well as the connection, and revoking your own already-revoked connection succeeds.
+  - Agent hosts registered more than a day ago that never got a connection are deleted hourly.
 - Every tool resolves the acting member from the token and only that member.
 
 ### Dev access
