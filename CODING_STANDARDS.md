@@ -1,6 +1,6 @@
 # Coding Standards
 
-Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, gofmt, doc links resolve) are enforced by `scripts/check.sh` and are not repeated here.
+Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, gofmt, doc links resolve, paths named in agent docs exist) are enforced by `scripts/check.sh` and are not repeated here.
 
 ## Front end
 
@@ -23,6 +23,10 @@ Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, go
 
 - **Other members' picks pass through `services.PickVisibilityService.FilterVisibleUserPicks`** before reaching any page, API, or MCP tool. Showing a pick before its Reveal Time is the most damaging bug this app can have, so any diff that exposes picks gets a line-by-line read of that path. Its tests must fail when the filter is handed the wrong week, the wrong viewer or the wrong "now".
 - **Acting member comes from the authenticated identity**, never from a request parameter, except in explicit admin flows on the website.
+
+## Docs
+
+- **A deleted or renamed path leaves no mention in current docs**: CLAUDE.md, CODING_STANDARDS, GLOSSARY, `docs/`, and specs still in use, such as one CLAUDE.md links as current design. `scripts/check.sh` checks backticked paths in the always-loaded docs. The reviewer covers specs and prose mentions. Resolved tickets' Comments are history and stay as written.
 
 ## Tests
 

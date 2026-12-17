@@ -69,6 +69,29 @@ else
   echo "ok"
 fi
 
+step "paths named in agent docs exist"
+# A backticked path (ending in / or a source extension) resolves from the repo root,
+# from the doc's folder, or as the tail of a tracked file's path (`partials/games.html`).
+all_files=$(git ls-files --cached --others --exclude-standard)
+# Named but not expected to exist: a multi-context repo's map and a feature's issue map.
+named_only='^(GLOSSARY-MAP\.md|map\.md)$'
+stale=""
+while IFS= read -r doc; do
+  dir=$(dirname "$doc")
+  while IFS= read -r p; do
+    [[ "$p" =~ $named_only || -e "$p" || -e "$dir/$p" ]] && continue
+    grep -qF -- "/$p" <<<"$all_files" && continue
+    stale+="$doc: $p"$'\n'
+  done < <(grep -o '`[^` ]*`' "$doc" | tr -d '`' \
+    | grep -E '(/$|\.(go|md|sh|html|py|mutations)$)' \
+    | grep -v -E '^(/|\.[a-z]+$|[a-z]+:)|[*<]' | sort -u)
+done < <(git ls-files --cached --others --exclude-standard -- CLAUDE.md CODING_STANDARDS.md GLOSSARY.md 'docs/**.md')
+if [[ -n "$stale" ]]; then
+  echo "paths that no longer exist (update the doc that names a moved or deleted file):"; printf '%s' "$stale"; fail=1
+else
+  echo "ok"
+fi
+
 step "the test Mongo's docker command matches in the README and the harness's skip message"
 docker_cmd() { grep -o 'docker run -d --name nfl-test-mongo.*--bind_ip_all' "$1" | sort -u; }
 if [[ "$(docker_cmd README.md)" == "$(docker_cmd database/mongotest/mongotest.go)" && -n "$(docker_cmd README.md)" ]]; then
