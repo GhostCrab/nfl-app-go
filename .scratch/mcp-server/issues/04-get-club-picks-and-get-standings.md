@@ -19,4 +19,5 @@ See [spec.md](../spec.md): Tools (`get_club_picks`, `get_standings`), Rules → 
 - [ ] `get_standings` returns current-season club scores from the in-memory parlay scorer, not a per-call Mongo query
 - [ ] Both tools are annotated read-only, declare output schemas, and always include a text summary
 - [ ] A week outside the current season returns a clear error
+- [ ] `scripts/smoke.sh` calls both new tools (add them to its read-tool loop)
 - [ ] Seam 3: tests over the `database/mongotest` harness cover the real adapter's standings and club-picks read paths against seeded games and picks (pattern: `mcpserver/service_club_data_test.go`)
