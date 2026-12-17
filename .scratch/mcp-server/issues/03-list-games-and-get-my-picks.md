@@ -14,7 +14,7 @@ See [spec.md](../spec.md): Tools (`list_games`, `get_my_picks`). Uses glossary t
 **Status:** ready-for-agent
 
 - [ ] `list_games` defaults to the current week via the schedule index and accepts any week in the current season
-- [ ] Line lock status and lock time come from the ticket-01 domain function. Tested before and after the lock time
+- [ ] Line lock status and lock time come from the ticket-01 domain function (`models.IsLineLocked` / `models.LockedLineTime`, which take the season's `[]models.Game`). Tested before and after the lock time
 - [ ] `get_my_picks` groups picks by Pacific Game Day, with Daily Parlay status and points per day, using the existing daily parlay scoring rules
 - [ ] A week outside the current season returns a clear error
 - [ ] Both tools are annotated read-only, declare output schemas, and always include a text summary

@@ -18,7 +18,7 @@ Prefactor for [spec.md](../spec.md). Uses the **Locked Line** term from the glos
 
 **Built (Claude, 2026-12-16).**
 
-- `models/locked_line.go`: `LockedLineTime(week, games []*Game) (time.Time, bool)` holds the rule. It is pure, and a week with no games returns ok=false. `IsLineLocked(week, games, now) bool` answers yes/no for a given time.
+- `models/locked_line.go`: `LockedLineTime(week, games []Game) (time.Time, bool)` holds the rule. It is pure, and a week with no games returns ok=false. `IsLineLocked(week, games, now) bool` answers yes/no for a given time.
 - The background updater's `oddsCutoffForWeek` and `isAfterOddsCutoff` are gone. Both odds checks call `models.IsLineLocked(game.Week, dbGames, time.Now())`.
 - `services/odds_cutoff_test.go` moved to `models/locked_line_test.go` with the same fixtures and expected values. The wall-clock `TestIsAfterOddsCutoff` became a table-driven `TestIsLineLocked` that passes a fixed Pacific `now`.
 - The updater's comments and log lines now say the week's Locked Line has taken effect, not "past Wednesday 10 PM", which was wrong for Wednesday-opener weeks. CLAUDE.md points at the new function and test.
@@ -30,3 +30,11 @@ Prefactor for [spec.md](../spec.md). Uses the **Locked Line** term from the glos
 3. **The timezone fallback no longer logs.** The old method logged an error when `America/Los_Angeles` failed to load. The pure function falls back to fixed PST silently, through `GetPacificTimeLocation`, the same way the rest of `models` does.
 4. **Each odds check rescans the season.** `IsLineLocked` scans every game for each game it checks. That is the same cost as before and fine at about 280 games. Working out each week's lock time once would remove it if it ever matters.
 5. **"Cutoff" wording stays in the updater.** Names like `gamesSkippedByCutoff` and the `ODDS CUTOFF` log tag are unchanged. "Cutoff" isn't on the glossary's Avoid list.
+
+**Settled (grilling, 2026-12-16).**
+
+1. Switched to `[]Game`, the type the MCP tools' `ClubData.SeasonGames` returns and the style `RegisterSchedule` follows. The updater copies its pointer slice into a value slice once per odds pass.
+2. Left the updater's wiring untested. The risk is in the rule, which is tested, and ticket 05 doesn't change.
+3. Accepted the silent timezone fallback, which matches the rest of `models`.
+4. Left the per-game rescan alone.
+5. Left the "cutoff" names in the updater and the glossary unchanged.

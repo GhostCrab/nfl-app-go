@@ -6,13 +6,13 @@ import (
 )
 
 // lockedLineGames turns (week, RFC3339 kickoff) pairs into games.
-func lockedLineGames(t *testing.T, entries map[int][]string) []*Game {
+func lockedLineGames(t *testing.T, entries map[int][]string) []Game {
 	t.Helper()
-	var games []*Game
+	var games []Game
 	id := 1
 	for week, kickoffs := range entries {
 		for _, k := range kickoffs {
-			games = append(games, &Game{ID: id, Week: week, Season: 2026, Date: mustTime(t, k)})
+			games = append(games, Game{ID: id, Week: week, Season: 2026, Date: mustTime(t, k)})
 			id++
 		}
 	}
@@ -21,7 +21,7 @@ func lockedLineGames(t *testing.T, entries map[int][]string) []*Game {
 
 // Real 2026 kickoffs pulled from the games collection. Week 1 opens on a
 // Wednesday; every other week opens Thursday.
-func schedule2026(t *testing.T) []*Game {
+func schedule2026(t *testing.T) []Game {
 	t.Helper()
 	return lockedLineGames(t, map[int][]string{
 		1: {"2026-09-10T00:20:00Z", "2026-09-13T17:00:00Z", "2026-09-15T00:15:00Z"},

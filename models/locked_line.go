@@ -14,7 +14,7 @@ import "time"
 //
 // games may span several weeks; only those in the given week count. Returns ok=false
 // when the week has no games, in which case there is no line to lock.
-func LockedLineTime(week int, games []*Game) (time.Time, bool) {
+func LockedLineTime(week int, games []Game) (time.Time, bool) {
 	pacific := GetPacificTimeLocation()
 
 	var firstKickoff time.Time
@@ -45,7 +45,7 @@ func LockedLineTime(week int, games []*Game) (time.Time, bool) {
 
 // IsLineLocked reports whether a week's Locked Line has taken effect as of now.
 // A week with no scheduled games is never locked.
-func IsLineLocked(week int, games []*Game, now time.Time) bool {
+func IsLineLocked(week int, games []Game, now time.Time) bool {
 	lock, ok := LockedLineTime(week, games)
 	return ok && now.After(lock)
 }

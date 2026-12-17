@@ -511,6 +511,10 @@ func (bu *BackgroundUpdater) enrichOddsForMissingGames() {
 		bu.logger.Errorf("Failed to get games for odds enrichment: %v", err)
 		return
 	}
+	seasonGames := make([]models.Game, 0, len(dbGames))
+	for _, game := range dbGames {
+		seasonGames = append(seasonGames, *game)
+	}
 
 	// Find scheduled games without odds, but only for weeks whose line is not locked yet
 	var gamesNeedingOdds []models.Game
@@ -520,7 +524,7 @@ func (bu *BackgroundUpdater) enrichOddsForMissingGames() {
 		// if game.Odds == nil && game.State == models.GameStateScheduled {
 		if game.State == models.GameStateScheduled {
 			// Check if odds cutoff has passed for this game's week
-			if models.IsLineLocked(game.Week, dbGames, time.Now()) {
+			if models.IsLineLocked(game.Week, seasonGames, time.Now()) {
 				gamesSkippedByCutoff = append(gamesSkippedByCutoff, *game)
 				continue // Skip this game - odds are locked for this week
 			}
@@ -589,7 +593,7 @@ func (bu *BackgroundUpdater) enrichOddsForMissingGames() {
 		var blockedByPolicy []models.Game
 
 		for _, game := range gamesToUpdate {
-			if models.IsLineLocked(game.Week, dbGames, time.Now()) {
+			if models.IsLineLocked(game.Week, seasonGames, time.Now()) {
 				// Block this odds update - past cutoff
 				blockedByPolicy = append(blockedByPolicy, *game)
 				bu.logger.Warnf("🚫 SANITY CHECK BLOCK - Game %d (%s vs %s) Week %d odds update blocked (week's Locked Line has taken effect)",
