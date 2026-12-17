@@ -28,3 +28,21 @@ func TestSeasonsWithDataRunFromTheFirstSeasonThroughTheCurrentOne(t *testing.T) 
 		})
 	}
 }
+
+func TestIsSeasonWithDataAcceptsOnlyTheFirstSeasonThroughTheCurrentOne(t *testing.T) {
+	tests := []struct {
+		season int
+		want   bool
+	}{
+		{season: 2022, want: false},
+		{season: 2023, want: true},
+		{season: 2026, want: true},
+		{season: 2031, want: true},
+		{season: 2032, want: false},
+	}
+	for _, tt := range tests {
+		if got := IsSeasonWithData(tt.season, 2031); got != tt.want {
+			t.Errorf("IsSeasonWithData(%d, current 2031) = %v, want %v", tt.season, got, tt.want)
+		}
+	}
+}

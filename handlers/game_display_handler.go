@@ -75,7 +75,7 @@ func (h *GameDisplayHandler) GetGames(w http.ResponseWriter, r *http.Request) {
 	// Default to current season
 	season = h.config.App.CurrentSeason
 	if seasonStr != "" {
-		if s, err := strconv.Atoi(seasonStr); err == nil && s >= 2020 && s <= 2030 {
+		if s, err := strconv.Atoi(seasonStr); err == nil && models.IsSeasonWithData(s, h.config.App.CurrentSeason) {
 			season = s
 		}
 	}

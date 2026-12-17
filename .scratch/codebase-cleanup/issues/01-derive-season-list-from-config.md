@@ -37,7 +37,7 @@ One shared helper produces "all seasons with data" (earliest season through the 
   - Seam 3, real services over the test harness:
     - [memory_parlay_scorer_test.go](../../../services/memory_parlay_scorer_test.go): a 2027 winning Sunday scores 2 when initializing 2027, and isn't scored when initializing 2026.
     - [legacy_import_test.go](../../../services/legacy_import_test.go): with files only for 2027 and 2028, importing through 2027 skips the empty seasons, imports 2027's game and pick, and leaves 2028 alone.
-- **Mutations** ([01-derive-season-list-from-config.mutations](01-derive-season-list-from-config.mutations)). 11 rules, all `KILLED`:
+- **Mutations** ([01-derive-season-list-from-config.mutations](01-derive-season-list-from-config.mutations)). 11 rules, all `guarded`:
   - the range starts at 2023 and includes the current season
   - `CURRENT_SEASON` is read
   - club scores cover the season passed and stop there
@@ -60,3 +60,14 @@ One shared helper produces "all seasons with data" (earliest season through the 
 4. **Unguarded delegations.** No test covers `GetImportSummary`'s range (it only logs, and it shares `legacySeasons` with the guarded import) or `getAvailableSeasons`. The Standards review called the latter a Middle Man; I kept it to leave the handler's shape alone. The template bounds are checked by smoke render only.
 5. **`MongoWeeklyPicksRepository.Count`** has no callers now that `GetPickStats` is gone. I left it as repository API.
 6. **`(legacyDbsPath, currentSeason)` data clump.** The season could live on `LegacyImportService` through its constructor instead of riding with each call. I kept it as a method parameter because ticket 03 changes the constructor's callers anyway.
+
+**Open decisions settled 2026-12-17** (grilling; the owner said yes to all):
+
+1. **No 2030 ceiling.** `config.Validate` now requires `CURRENT_SEASON >= models.FirstSeasonWithData` and has no upper bound. The dashboard accepts a requested `?season=` only through `models.IsSeasonWithData` (the first season with data through `CURRENT_SEASON`) and otherwise shows the current season. Four new rules, all `guarded`, bring the mutations file to 15. The handler's call to `IsSeasonWithData` is a delegation with no handler test.
+2. Demo mode's hardcoded `2026` stays.
+3. The CLI tools keep exiting when `CURRENT_SEASON` is unset. Ticket 03 can revisit loading `config`.
+4. The unguarded delegations are accepted: `GetImportSummary`'s range, `getAvailableSeasons`, and the template navigation bounds. The owner checks the arrow and swipe navigation by hand.
+5. `MongoWeeklyPicksRepository.Count` stays.
+6. The legacy import keeps the season as a method parameter.
+7. No GLOSSARY.md or ADR changes. "Season with data" is a code range, not a club term.
+8. **Mutation verdicts reworded.** `scripts/mutate.sh` now names what a result means for the rule, in lowercase: `guarded` (was KILLED), `unguarded` (was SURVIVED), `did not build`, `not applied`. `-f` aligns labels to the longest one and ends with "N of M rules guarded." CODING_STANDARDS, the ticket workflow and every `.mutations` header follow. Resolved tickets 07–11 keep their comments as history.

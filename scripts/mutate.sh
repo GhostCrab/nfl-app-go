@@ -16,19 +16,22 @@
 # To switch off a branch, write `if cond && false {`. A plain `if false {` can
 # leave cond's variables unused, which does not build.
 #
-# Prints one verdict:
-#   KILLED         a test failed (listed): the tests guard this rule. Exit 0.
-#   SURVIVED       every test passed: nothing guards it. Exit 1.
-#   DID NOT BUILD  the mutation broke compilation, which proves nothing. Exit 2.
-#   NOT APPLIED    <old> is missing from <file> or occurs more than once. Exit 64.
+# Prints one verdict for the rule the mutation breaks:
+#   guarded        a test failed with the rule broken (failing tests listed). Exit 0.
+#   unguarded      every test passed with the rule broken: add a test, or record
+#                  why no test can catch it. Exit 1.
+#   did not build  the mutation broke compilation, which is inconclusive: reword
+#                  it so it compiles. Exit 2.
+#   not applied    <old> is missing from <file> or occurs more than once. Exit 64.
 #
 # A mutations file (<ticket>.mutations beside the ticket) holds one mutation per
 # line, fields separated by tabs: label, file, old, new, then optional packages
 # separated by spaces. In old and new, \n is a newline, \t a tab and \\ a
 # backslash. Blank lines and lines starting with # are skipped.
 #   -f         runs MUTATE_JOBS mutations at once (default 4), prints one verdict
-#              per label in file order, and exits 1 unless every one is KILLED.
-#   --applies  runs no tests. It names each mutation that is NOT APPLIED and
+#              per label in file order, then a count of guarded rules, and exits
+#              1 unless every rule is guarded.
+#   --applies  runs no tests. It names each mutation that is not applied and
 #              exits 1 if there is one. scripts/check.sh runs it on every ticket.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -62,7 +65,7 @@ def mutate(file, old, new, pkgs):
     """Run the tests against the mutated file through -overlay. Returns (verdict, detail lines)."""
     original, problem = source(file, old)
     if problem:
-        return "NOT APPLIED", [problem]
+        return "not applied", [problem]
     pkgs = pkgs or ["./" + os.path.dirname(file) + "/"]
     with tempfile.TemporaryDirectory() as tmp:
         mutated = os.path.join(tmp, os.path.basename(file))
@@ -80,10 +83,10 @@ def mutate(file, old, new, pkgs):
         detail = [l for l in lines if not re.match(r"(ok|FAIL|---|=== )", l)][:10]
         if any("declared and not used" in l for l in detail):
             detail.insert(0, "hint: keep the variable used, e.g. `if cond && false {` instead of `if false {`")
-        return "DID NOT BUILD", detail
+        return "did not build", detail
     if run.returncode != 0:
-        return "KILLED", [l for l in lines if re.match(r"\s*--- FAIL", l)]
-    return "SURVIVED", []
+        return "guarded", [l for l in lines if re.match(r"\s*--- FAIL", l)]
+    return "unguarded", []
 
 def unescape(s):
     return re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), s)
@@ -109,22 +112,24 @@ if args[0] == "--applies":
         for label, file, old, _, _ in mutations(path):
             _, problem = source(file, old)
             if problem:
-                print(f"{path}: {label}: NOT APPLIED: {problem}")
+                print(f"{path}: {label}: not applied: {problem}")
                 stale += 1
     sys.exit(1 if stale else 0)
 
 if args[0] != "-f":
     verdict, detail = mutate(args[0], args[1], args[2], args[3:])
     print(verdict, *detail, sep="\n")
-    sys.exit({"KILLED": 0, "SURVIVED": 1, "DID NOT BUILD": 2}.get(verdict, 64))
+    sys.exit({"guarded": 0, "unguarded": 1, "did not build": 2}.get(verdict, 64))
 
 listed, failed = mutations(args[1]), 0
+width = max((len(label) for label, *_ in listed), default=0)
 with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("MUTATE_JOBS", "4"))) as pool:
     results = pool.map(lambda m: mutate(*m[1:]), listed)
     for (label, *_), (verdict, detail) in zip(listed, results):
-        print(f"{label:<44} {verdict}", flush=True)
-        if verdict != "KILLED":
+        print(f"{label:<{width}}  {verdict}", flush=True)
+        if verdict != "guarded":
             print("".join("    " + l + "\n" for l in detail[:5]), end="", flush=True)
             failed += 1
+print(f"{len(listed) - failed} of {len(listed)} rules guarded.")
 sys.exit(1 if failed else 0)
 EOF

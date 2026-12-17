@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"nfl-app-go/logging"
+	"nfl-app-go/models"
 
 	"github.com/joho/godotenv"
 )
@@ -269,8 +270,8 @@ func (c *Config) Validate() error {
 	}
 
 	// Validate app configuration
-	if c.App.CurrentSeason < 2020 || c.App.CurrentSeason > 2030 {
-		return fmt.Errorf("current season must be between 2020 and 2030, got: %d", c.App.CurrentSeason)
+	if c.App.CurrentSeason < models.FirstSeasonWithData {
+		return fmt.Errorf("CURRENT_SEASON=%d: the club's first season with data is %d", c.App.CurrentSeason, models.FirstSeasonWithData)
 	}
 
 	return nil

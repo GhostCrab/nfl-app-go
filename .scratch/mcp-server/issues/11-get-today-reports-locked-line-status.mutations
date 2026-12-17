@@ -1,4 +1,4 @@
-# Ticket 11 rules, each shown KILLED. Run: scripts/mutate.sh -f <this file>
+# Ticket 11 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
 # Fields are tab-separated: label, file, old, new, packages.
 lock from the whole week, not the Game Day	mcpserver/get_today.go	lock := weekLineLock(week, seasonGames, opts.Now())	lock := weekLineLock(week, games, opts.Now())
 locked status against now	mcpserver/get_today.go	lock := weekLineLock(week, seasonGames, opts.Now())	lock := weekLineLock(week, seasonGames, time.Time{})

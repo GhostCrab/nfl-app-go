@@ -81,6 +81,21 @@ func TestANewlyConfiguredSeasonJoinsTheSeasonsWithData(t *testing.T) {
 	}
 }
 
+func TestCurrentSeasonHasNoCeilingButStartsAtTheFirstSeasonWithData(t *testing.T) {
+	for _, season := range []int{2023, 2031, 2040} {
+		cfg := validLocalConfig()
+		cfg.App.CurrentSeason = season
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("CURRENT_SEASON=%d: Validate() = %v, want no error", season, err)
+		}
+	}
+	cfg := validLocalConfig()
+	cfg.App.CurrentSeason = 2022
+	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "CURRENT_SEASON") {
+		t.Errorf("CURRENT_SEASON=2022: Validate() = %v, want an error naming CURRENT_SEASON", err)
+	}
+}
+
 func TestAgentRefreshTokensMustLiveAtLeastADay(t *testing.T) {
 	for _, days := range []int{0, -5} {
 		cfg := validLocalConfig()

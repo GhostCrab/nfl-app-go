@@ -1,4 +1,4 @@
-# Ticket 09 rules, each shown KILLED. Run: scripts/mutate.sh -f <this file>
+# Ticket 09 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
 # Fields are tab-separated: label, file, old, new, packages.
 list: only the member's connections	agentauth/mongo_store.go	bson.M{"member_id": memberID, "revoked": false})	bson.M{"revoked": false})	./mcpserver/
 list: only unrevoked	agentauth/mongo_store.go	bson.M{"member_id": memberID, "revoked": false})	bson.M{"member_id": memberID})	./mcpserver/

@@ -15,3 +15,9 @@ func SeasonsWithData(currentSeason int) []int {
 	}
 	return seasons
 }
+
+// IsSeasonWithData reports whether season is one SeasonsWithData lists for
+// currentSeason: from FirstSeasonWithData through currentSeason.
+func IsSeasonWithData(season, currentSeason int) bool {
+	return season >= FirstSeasonWithData && season <= currentSeason
+}

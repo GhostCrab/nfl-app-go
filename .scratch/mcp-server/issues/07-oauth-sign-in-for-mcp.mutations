@@ -1,4 +1,4 @@
-# Ticket 07 rules, each shown KILLED. Run: scripts/mutate.sh -f <this file>
+# Ticket 07 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
 # Fields are tab-separated: label, file, old, new, packages.
 same-site bounce	agentauth/authorize.go	if r.URL.Query().Get(sameSiteParam) == "" {	if false {	./mcpserver/
 login keeps next	handlers/auth.go	next := localPath(r.FormValue("next"))	next := ""	./mcpserver/

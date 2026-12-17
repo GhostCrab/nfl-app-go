@@ -1,4 +1,4 @@
-# Ticket 08 rules, each shown KILLED. Run: scripts/mutate.sh -f <this file>
+# Ticket 08 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
 # Fields are tab-separated: label, file, old, new, packages.
 issues a refresh token	agentauth/token.go	RefreshToken: refreshToken,	RefreshToken: "",	./mcpserver/
 store only the refresh hash	agentauth/token.go	RefreshTokenHash: hashToken(refreshToken),	RefreshTokenHash: refreshToken,	./mcpserver/
