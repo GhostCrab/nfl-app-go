@@ -30,7 +30,7 @@ A pick whose game lands exactly on the Locked Line, so it neither wins nor loses
 _Avoid_: Tie
 
 **Game Day**:
-The set of games that kick off on the same Pacific-time calendar date. The unit a Daily Parlay is scored over.
+The set of games whose posted start times fall on the same Pacific-time calendar date. The unit a Daily Parlay is scored over.
 _Avoid_: Slate, matchday
 
 **Daily Parlay**:
@@ -38,13 +38,20 @@ All of a club member's picks on one game day, which score only if none lose and 
 _Avoid_: Weekly parlay (legacy only)
 
 **Reveal Time**:
-The moment other club members can first see a club member's pick on a game. Before it the pick is hidden; the club member always sees their own. It depends on the game's day: kickoff for Wednesday and Monday games, 5 PM PT on Thursday (10 AM PT on Thanksgiving), 10 AM PT Saturday for Friday and Saturday games, and 10 AM PT Sunday for Sunday games. Once a game kicks off, its picks are visible.
+The moment other club members can first see a club member's pick on a game. Before it the pick is hidden; the club member always sees their own. It depends on the game's day: the posted start time for Wednesday and Monday games, 5 PM PT on Thursday (10 AM PT on Thanksgiving), 10 AM PT Saturday for Friday and Saturday games, and 10 AM PT Sunday for Sunday games. Once a game reaches **Kickoff**, its picks are visible.
 _Avoid_: Visibility deadline, unlock time
+
+**Kickoff**:
+The moment a game is reported as under way, which can come after its posted start time. A **Pick** on a game can be made, changed or removed only before the game's **Kickoff**, except through an **Admin Correction**.
+_Avoid_: Game start, start time
+
+**Admin Correction**:
+A change the club's admin makes to a **Club Member**'s picks after **Kickoff**, to fix a mistake.
 
 ### Reminders
 
 **Pick Alert**:
-A notice that a club member has fewer than two picks on today's game day while at least one of today's games has yet to kick off. Two picks on a single game satisfy it.
+A notice that a club member has fewer than two picks on today's game day while at least one of today's games has yet to reach its posted start time. Two picks on a single game satisfy it.
 _Avoid_: Missing picks
 
 ### Agents
