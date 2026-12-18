@@ -90,6 +90,7 @@ Opponents' picks are hidden until a per-game deadline, so the view layer can nev
 |---|---|---|
 | `pick-state-updated` | `BroadcastPickStateUpdate` | [templates/dashboard.html:53](templates/dashboard.html#L53) |
 | `game-state-update` | `broadcastConsolidatedGameUpdate` | dashboard, `partials/games.html` |
+| `user-section-updated` | `BroadcastPickUpdate` (a saved pick) | dashboard |
 | `pick-item-updated` | `broadcastPickUpdatesForGame` | dashboard |
 | `parlay-scores-updated` | `BroadcastParlayScoreUpdate` | dashboard |
 | `pick-container-refresh` | `BroadcastPickContainerRefresh` | dashboard (visibility reveals) |

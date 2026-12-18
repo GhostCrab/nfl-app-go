@@ -49,6 +49,10 @@
     <div id="sse-listener" 
          hx-ext="sse" 
          sse-connect="/events">
+        <!-- User picks listener - a saved pick re-renders that user's section in place (OOB) -->
+        <div sse-swap="user-section-updated"
+             hx-swap="none"></div>
+
         <!-- Pick state updates listener - for game state changes affecting multiple picks -->
         <div sse-swap="pick-state-updated"
              hx-swap="none"></div>
