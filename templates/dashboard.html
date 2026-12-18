@@ -863,7 +863,7 @@ This prevents the picks-container from becoming empty during week switching.
         function handleSwipe() {
             const deltaX = touchEndX - touchStartX;
             const deltaY = touchEndY - touchStartY;
-            const minSwipeDistance = 50;
+            const minSwipeDistance = 90;
             
             // Only process horizontal swipes that are longer than vertical swipes
             if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > minSwipeDistance) {
