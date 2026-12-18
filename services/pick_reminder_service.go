@@ -1,11 +1,14 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	htmltemplate "html/template"
 	"nfl-app-go/database"
 	"nfl-app-go/logging"
 	"nfl-app-go/models"
+	texttemplate "text/template"
 	"time"
 )
 
@@ -181,149 +184,122 @@ func (prs *PickReminderService) filterGamesByDate(games []models.Game, pacificDa
 
 // sendPickReminder sends a reminder email to a user
 func (prs *PickReminderService) sendPickReminder(user models.User, games []models.Game, currentPickCount int) error {
-	subject := "🏈 Reminder: Submit your picks for today's games"
-
-	// Build game list
-	gamesList := ""
-	for _, game := range games {
-		pacificLoc := models.GetPacificTimeLocation()
-		gameTime := game.Date.In(pacificLoc)
-		timeStr := gameTime.Format("3:04 PM")
-		gamesList += fmt.Sprintf("    • %s @ %s - %s PT\n", game.Away, game.Home, timeStr)
+	subject, textBody, htmlBody, err := renderPickReminder(user.Name, games, currentPickCount, models.IsModernSeason(prs.currentSeason), "https://nfl.ryanpielow.com") // TODO: Make URL configurable
+	if err != nil {
+		return err
 	}
+	return prs.emailService.sendEmail(user.Email, subject, textBody, htmlBody)
+}
 
-	// HTML template
-	htmlTemplate := `
-<!DOCTYPE html>
+const pickReminderHTML = `<!DOCTYPE html>
 <html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pick Reminder</title>
+    <title>Picks needed for today</title>
     <style>
-        body { font-family: Arial, sans-serif; line-height: 1.6; margin: 0; padding: 20px; background-color: #f4f4f4; }
-        .container { max-width: 600px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-        .header { text-align: center; margin-bottom: 30px; }
-        .header h1 { color: #2c3e50; margin: 0; }
-        .content { margin-bottom: 30px; }
-        .games-list { background-color: #f8f9fa; padding: 15px; border-radius: 4px; margin: 20px 0; }
-        .game-item { margin: 8px 0; color: #333; }
-        .button { display: inline-block; padding: 12px 24px; background-color: #3b82f6; color: white; text-decoration: none; border-radius: 4px; font-weight: bold; margin: 20px 0; }
-        .button:hover { background-color: #2563eb; }
-        .footer { text-align: center; font-size: 0.9em; color: #666; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee; }
-        .warning { background-color: #fff3cd; border: 1px solid #ffeaa7; padding: 15px; border-radius: 4px; margin: 20px 0; }
+        body { font-family: Arial, sans-serif; line-height: 1.6; margin: 0; padding: 20px; background-color: #f4f4f4; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; background: white; padding: 24px; border-radius: 8px; }
+        .games { background-color: #f8f9fa; padding: 12px 16px; border-radius: 4px; margin: 16px 0; }
+        .game { margin: 4px 0; }
+        .button { display: inline-block; padding: 12px 24px; background-color: #3b82f6; color: white; text-decoration: none; border-radius: 4px; font-weight: bold; }
+        .footer { font-size: 0.9em; color: #666; margin-top: 24px; padding-top: 16px; border-top: 1px solid #eee; }
     </style>
 </head>
 <body>
     <div class="container">
-        <div class="header">
-            <h1>🏈 NFL Parlay Club</h1>
-            <h2>Pick Reminder</h2>
-        </div>
+        <p>Hi {{.Name}},</p>
 
-        <div class="content">
-            <p>Hey {{.Name}},</p>
+        <p>{{.Status}}</p>
 
-            <p>Just a reminder to submit your picks for today's games!</p>
-
-            <div class="games-list">
-                <strong>Today's Games:</strong><br>
-                {{range .Games}}
-                <div class="game-item">{{.Away}} @ {{.Home}} - {{.Time}}</div>
-                {{end}}
-            </div>
-
-            {{if .IsModernSeason}}
-            <div class="warning">
-                <strong>Remember:</strong> You need at least 2 picks for the day to score points!
-                {{if gt .CurrentPickCount 0}}
-                <br>You currently have {{.CurrentPickCount}} pick(s) for today.
-                {{end}}
-            </div>
+        <div class="games">
+            <strong>Today's games</strong>
+            {{range .Games}}<div class="game">{{.Away}} @ {{.Home}}, {{.Time}}</div>
             {{end}}
-
-            <p style="text-align: center;">
-                <a href="{{.AppURL}}" class="button">Submit Your Picks</a>
-            </p>
         </div>
 
-        <div class="footer">
-            <p>Good luck!</p>
-        </div>
+        <p>Picks lock at each game's kickoff.</p>
+
+        <p><a href="{{.AppURL}}" class="button">Make your picks</a></p>
+
+        <div class="footer">NFL Parlay Club</div>
     </div>
 </body>
 </html>`
 
-	// Plain text version
-	textTemplate := `
-NFL Parlay Club - Pick Reminder
+const pickReminderText = `Hi {{.Name}},
 
-Hey {{.Name}},
+{{.Status}}
 
-Just a reminder to submit your picks for today's games!
-
-Today's Games:
-{{range .Games}}
-{{.Away}} @ {{.Home}} - {{.Time}}
+Today's games:
+{{range .Games}}{{.Away}} @ {{.Home}}, {{.Time}}
 {{end}}
-{{if .IsModernSeason}}
-Remember: You need at least 2 picks for the day to score points!
-{{if gt .CurrentPickCount 0}}You currently have {{.CurrentPickCount}} pick(s) for today.{{end}}
-{{end}}
+Picks lock at each game's kickoff.
 
-Visit the app to submit your picks: {{.AppURL}}
+Make your picks: {{.AppURL}}
 
-Good luck!
+NFL Parlay Club
 `
 
-	// Prepare game data for template
-	type GameInfo struct {
-		Away string
-		Home string
-		Time string
-	}
+type pickReminderGame struct {
+	Away string
+	Home string
+	Time string
+}
 
-	gameInfos := make([]GameInfo, len(games))
+// pickReminderStatus says where the member stands on today's picks.
+func pickReminderStatus(currentPickCount int, isModernSeason bool) string {
+	if !isModernSeason {
+		return "You haven't made any picks for today's games yet."
+	}
+	switch currentPickCount {
+	case 0:
+		return "You haven't made any picks for today's games yet. You need at least 2 for the day to count toward your score."
+	case 1:
+		return "You have 1 pick in for today's games. You need at least 2 for the day to count toward your score."
+	default:
+		return fmt.Sprintf("You have %d picks in for today's games. You need at least 2 for the day to count toward your score.", currentPickCount)
+	}
+}
+
+// renderPickReminder builds the subject, plain text and HTML of a pick reminder.
+func renderPickReminder(name string, games []models.Game, currentPickCount int, isModernSeason bool, appURL string) (subject, textBody, htmlBody string, err error) {
 	pacificLoc := models.GetPacificTimeLocation()
+	gameInfos := make([]pickReminderGame, len(games))
 	for i, game := range games {
-		gameTime := game.Date.In(pacificLoc)
-		gameInfos[i] = GameInfo{
+		gameInfos[i] = pickReminderGame{
 			Away: game.Away,
 			Home: game.Home,
-			Time: gameTime.Format("3:04 PM PT"),
+			Time: game.Date.In(pacificLoc).Format("3:04 PM") + " PT",
 		}
 	}
 
-	// Template data
 	data := struct {
-		Name             string
-		Games            []GameInfo
-		IsModernSeason   bool
-		CurrentPickCount int
-		AppURL           string
+		Name   string
+		Status string
+		Games  []pickReminderGame
+		AppURL string
 	}{
-		Name:             user.Name,
-		Games:            gameInfos,
-		IsModernSeason:   models.IsModernSeason(prs.currentSeason),
-		CurrentPickCount: currentPickCount,
-		AppURL:           "https://nfl.ryanpielow.com", // TODO: Make this configurable
+		Name:   name,
+		Status: pickReminderStatus(currentPickCount, isModernSeason),
+		Games:  gameInfos,
+		AppURL: appURL,
 	}
 
-	// Simple template replacement (avoiding template package for simplicity)
-	htmlBody := htmlTemplate
-	textBody := textTemplate
-
-	// Replace placeholders
-	htmlBody = replaceTemplatePlaceholders(htmlBody, data)
-	textBody = replaceTemplatePlaceholders(textBody, data)
-
-	return prs.emailService.sendEmail(user.Email, subject, textBody, htmlBody)
-}
-
-// Simple template replacement helper
-func replaceTemplatePlaceholders(tmpl string, data interface{}) string {
-	// This is a simplified version - in production you'd use html/template
-	// For now, just return the template with basic replacements
-	// The actual implementation would properly render the template
-	return tmpl
+	htmlTmpl, err := htmltemplate.New("pick-reminder-html").Parse(pickReminderHTML)
+	if err != nil {
+		return "", "", "", fmt.Errorf("parse pick reminder html: %w", err)
+	}
+	textTmpl, err := texttemplate.New("pick-reminder-text").Parse(pickReminderText)
+	if err != nil {
+		return "", "", "", fmt.Errorf("parse pick reminder text: %w", err)
+	}
+	var htmlBuf, textBuf bytes.Buffer
+	if err := htmlTmpl.Execute(&htmlBuf, data); err != nil {
+		return "", "", "", fmt.Errorf("render pick reminder html: %w", err)
+	}
+	if err := textTmpl.Execute(&textBuf, data); err != nil {
+		return "", "", "", fmt.Errorf("render pick reminder text: %w", err)
+	}
+	return "Picks needed for today's games", textBuf.String(), htmlBuf.String(), nil
 }
