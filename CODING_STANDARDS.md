@@ -11,6 +11,7 @@ Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, go
 ## Domain and services
 
 - **Glossary language.** Identifiers, tool descriptions, and user-facing text use the terms in `GLOSSARY.md` (Club Member, Pick, Spread Pick, Over/Under Pick, Game Day, Daily Parlay, Locked Line, Pick Alert) and not the words it lists under _Avoid_.
+- **A function does what its name says.** A stub that returns its input unchanged, or a comment saying the real version comes later, is a defect. A member-facing email is rendered by a function the tests call, and the test checks that the member's name and every field appear and no `{{` is left.
 - **New logic lives in a specialized service, `models`, or the consuming package.** `PickService` grows only by delegation.
 - **Ports are defined where they are consumed**, as a narrow interface in the package that uses them, with an adapter over concrete services.
 - **Prefactors fit their consumers.** A function built for a later ticket takes the types that ticket's package already holds (its ports, such as `mcpserver.ClubData`), and not only what today's caller has.

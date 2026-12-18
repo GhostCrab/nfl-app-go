@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/smtp"
+	texttemplate "text/template"
 )
 
 // EmailConfig holds SMTP configuration
@@ -35,9 +36,16 @@ func NewEmailService(config EmailConfig) *EmailService {
 // SendPasswordResetEmail sends a password reset email
 func (e *EmailService) SendPasswordResetEmail(toEmail, toName, resetToken, baseURL string) error {
 	resetURL := fmt.Sprintf("%s/reset-password?token=%s", baseURL, resetToken)
+	subject, textBody, htmlBody, err := renderPasswordReset(toName, toEmail, resetURL)
+	if err != nil {
+		return err
+	}
+	return e.sendEmail(toEmail, subject, textBody, htmlBody)
+}
 
-	// Email subject and body
-	subject := "NFL Games - Password Reset"
+// renderPasswordReset builds the subject, plain text and HTML of a password reset email.
+func renderPasswordReset(toName, toEmail, resetURL string) (subject, textBody, htmlBody string, err error) {
+	subject = "Reset your NFL Parlay Club password"
 
 	// HTML email template
 	htmlTemplate := `
@@ -62,37 +70,35 @@ func (e *EmailService) SendPasswordResetEmail(toEmail, toName, resetToken, baseU
 <body>
     <div class="container">
         <div class="header">
-            <h1>🏈 NFL Games</h1>
-            <h2>Password Reset Request</h2>
+            <h1>NFL Parlay Club</h1>
+            <h2>Reset your password</h2>
         </div>
-        
+
         <div class="content">
-            <p>Hello {{.Name}},</p>
-            
-            <p>We received a request to reset your password for your NFL Games account. If you made this request, click the button below to reset your password:</p>
-            
+            <p>Hi {{.Name}},</p>
+
+            <p>Someone asked to reset the password for your NFL Parlay Club account. If that was you, use the button below to choose a new one.</p>
+
             <p style="text-align: center; margin: 30px 0;">
-                <a href="{{.ResetURL}}" class="button">Reset Your Password</a>
+                <a href="{{.ResetURL}}" class="button">Reset password</a>
             </p>
-            
+
             <div class="warning">
-                <strong>Important:</strong>
                 <ul>
-                    <li>This link will expire in 24 hours</li>
-                    <li>If you didn't request a password reset, you can safely ignore this email</li>
-                    <li>For security, don't share this link with anyone</li>
+                    <li>The link works for 24 hours.</li>
+                    <li>If you didn't ask for this, ignore this email and your password stays as it is.</li>
+                    <li>Don't forward the link. Anyone who has it can set your password.</li>
                 </ul>
             </div>
-            
-            <p>If the button doesn't work, you can copy and paste this link into your browser:</p>
+
+            <p>If the button doesn't work, paste this link into your browser:</p>
             <p style="word-break: break-all; background-color: #f8f9fa; padding: 10px; border-radius: 4px; font-family: monospace;">
                 {{.ResetURL}}
             </p>
         </div>
         
         <div class="footer">
-            <p>This email was sent to {{.Email}} because a password reset was requested for your NFL Games account.</p>
-            <p>If you have any questions, please contact your league administrator.</p>
+            <p>Sent to {{.Email}} because a password reset was requested for your account. Questions? Ask the club admin.</p>
         </div>
     </div>
 </body>
@@ -100,21 +106,18 @@ func (e *EmailService) SendPasswordResetEmail(toEmail, toName, resetToken, baseU
 
 	// Plain text version
 	textTemplate := `
-NFL Games - Password Reset
+Hi {{.Name}},
 
-Hello {{.Name}},
-
-We received a request to reset your password for your NFL Games account.
-
-Reset your password by visiting this link:
+Someone asked to reset the password for your NFL Parlay Club account. If that was you, use this link to choose a new one:
 {{.ResetURL}}
 
-Important:
-- This link will expire in 24 hours
-- If you didn't request a password reset, you can safely ignore this email
-- For security, don't share this link with anyone
+- The link works for 24 hours.
+- If you didn't ask for this, ignore this email and your password stays as it is.
+- Don't forward the link. Anyone who has it can set your password.
 
-This email was sent to {{.Email}} because a password reset was requested for your NFL Games account.
+Sent to {{.Email}} because a password reset was requested for your account. Questions? Ask the club admin.
+
+NFL Parlay Club
 `
 
 	// Template data
@@ -131,27 +134,26 @@ This email was sent to {{.Email}} because a password reset was requested for you
 	// Parse templates
 	htmlTmpl, err := template.New("html").Parse(htmlTemplate)
 	if err != nil {
-		return fmt.Errorf("failed to parse HTML template: %v", err)
+		return "", "", "", fmt.Errorf("failed to parse HTML template: %v", err)
 	}
 
-	textTmpl, err := template.New("text").Parse(textTemplate)
+	textTmpl, err := texttemplate.New("text").Parse(textTemplate)
 	if err != nil {
-		return fmt.Errorf("failed to parse text template: %v", err)
+		return "", "", "", fmt.Errorf("failed to parse text template: %v", err)
 	}
 
 	// Execute templates
-	var htmlBody bytes.Buffer
-	if err := htmlTmpl.Execute(&htmlBody, data); err != nil {
-		return fmt.Errorf("failed to execute HTML template: %v", err)
+	var htmlBuf bytes.Buffer
+	if err := htmlTmpl.Execute(&htmlBuf, data); err != nil {
+		return "", "", "", fmt.Errorf("failed to execute HTML template: %v", err)
 	}
 
-	var textBody bytes.Buffer
-	if err := textTmpl.Execute(&textBody, data); err != nil {
-		return fmt.Errorf("failed to execute text template: %v", err)
+	var textBuf bytes.Buffer
+	if err := textTmpl.Execute(&textBuf, data); err != nil {
+		return "", "", "", fmt.Errorf("failed to execute text template: %v", err)
 	}
 
-	// Send email
-	return e.sendEmail(toEmail, subject, textBody.String(), htmlBody.String())
+	return subject, textBuf.String(), htmlBuf.String(), nil
 }
 
 // sendEmail sends an email using SMTP with TLS support
@@ -237,7 +239,7 @@ Content-Type: text/html; charset=UTF-8
 		return fmt.Errorf("failed to write email body: %v", err)
 	}
 
-	log.Printf("Password reset email sent successfully to %s", to)
+	log.Printf("Email sent to %s: %s", to, subject)
 	return nil
 }
 

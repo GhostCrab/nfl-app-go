@@ -59,7 +59,7 @@ A change the club's admin makes to a **Club Member**'s picks after **Kickoff**, 
 ### Reminders
 
 **Pick Alert**:
-A notice that a club member has fewer than two picks on today's game day while at least one of today's games has yet to reach its posted start time. Two picks on a single game satisfy it, and a **Void** pick counts.
+A notice that a club member has fewer than two picks on today's game day while at least one of today's games has yet to reach its posted start time. Two picks on a single game satisfy it, and a **Void** pick counts. It goes out as an email, which the code calls a pick reminder. The email greets the member by name, says how many picks they have and that two are needed for the day to count, lists today's games with Pacific start times, and says picks lock at **Kickoff**. Its wording is plain, with no emoji.
 _Avoid_: Missing picks
 
 ### Agents

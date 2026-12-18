@@ -58,3 +58,28 @@ func TestPickReminderEscapesNameInHTML(t *testing.T) {
 		t.Error("text should keep the name as typed")
 	}
 }
+
+func TestPasswordResetFillsInEveryField(t *testing.T) {
+	subject, text, html, err := renderPasswordReset("Ryan", "ryan@example.test", "https://example.test/reset-password?token=abc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for label, body := range map[string]string{"subject": subject, "text": text, "html": html} {
+		if strings.Contains(body, "{{") || strings.Contains(body, "}}") {
+			t.Errorf("%s still has template placeholders:\n%s", label, body)
+		}
+		for _, r := range body {
+			if r > 0x2000 {
+				t.Errorf("%s has non-text symbol %q", label, r)
+				break
+			}
+		}
+	}
+	for label, body := range map[string]string{"text": text, "html": html} {
+		for _, want := range []string{"Ryan", "ryan@example.test", "https://example.test/reset-password?token=abc"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s is missing %q", label, want)
+			}
+		}
+	}
+}
