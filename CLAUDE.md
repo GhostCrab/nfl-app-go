@@ -84,18 +84,7 @@ Opponents' picks are hidden until a per-game deadline, so the view layer can nev
 
 ### Real-time: SSE + out-of-band swaps
 
-[handlers/sse_handler.go](handlers/sse_handler.go) is the only broadcast path. It keeps a client registry, a message-ID counter, a heartbeat, and renders **HTML fragments** (not JSON) that HTMX swaps in. Event names are a contract with the templates' `sse-swap` attributes:
-
-| Event | Broadcast by | Consumed in |
-|---|---|---|
-| `pick-state-updated` | `BroadcastPickStateUpdate` | [templates/dashboard.html:53](templates/dashboard.html#L53) |
-| `game-state-update` | `broadcastConsolidatedGameUpdate` | dashboard, `partials/games.html` |
-| `user-section-updated` | `BroadcastPickUpdate` (a saved pick) | dashboard |
-| `pick-item-updated` | `broadcastPickUpdatesForGame` | dashboard |
-| `parlay-scores-updated` | `BroadcastParlayScoreUpdate` | dashboard |
-| `pick-container-refresh` | `BroadcastPickContainerRefresh` | dashboard (visibility reveals) |
-| `visibility-change` | `VisibilityTimerService` | dashboard |
-| `heartbeat` | `sendHeartbeat` | dashboard |
+[handlers/sse_handler.go](handlers/sse_handler.go) is the only broadcast path. It keeps a client registry, a message-ID counter, a heartbeat, and renders **HTML fragments** (not JSON) that HTMX swaps in. Event names are a contract with the templates' `sse-swap` attributes, pinned by [handlers/sse_event_contract_test.go](handlers/sse_event_contract_test.go): every event the server sends needs a listener in [templates/dashboard.html](templates/dashboard.html), or the browser drops it and the page goes stale. Find the events with `git grep -n --untracked "BroadcastToAllClients\|EventType:"`.
 
 Renaming an event means editing both sides. Fragments pass through `compactHTMLForSSE` because SSE frames can't carry raw newlines.
 
