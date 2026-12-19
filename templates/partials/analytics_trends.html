@@ -1,5 +1,41 @@
-{{/* Analytics: Trends (analytics/trends.go), ticket 04. Data: analytics.Page.
-     Replace these placeholder blocks when building the section. */}}
-{{define "analytics-trends-link"}}{{end}}
+{{/* Analytics: Trends (analytics/trends.go). Data: analytics.Page. */}}
+{{define "analytics-trends-link"}}<a href="#an-trends" hx-boost="false">Trends</a>{{end}}
 
-{{define "analytics-trends"}}{{end}}
+{{define "analytics-trends"}}
+<section id="an-trends" class="an-section">
+    <h2 class="an-h">Trends <small>furthest from 50% first · 8+ decided games · records: {{.RecordsLabel}}</small></h2>
+    {{if .Trends.Trends}}
+    <div class="an-trends">
+        {{range .Trends.Trends}}
+        <div class="an-trend">
+            <b>{{.Pct}}</b>
+            <span class="lbl">{{.Label}}{{with .Sub}}<small>{{.}}</small>{{end}}</span>
+            <span class="meta">{{.Record}} · {{.FromEven}}</span>
+            <span class="track"><i style="width:{{.Bar}}%"></i><em></em></span>
+        </div>
+        {{end}}
+    </div>
+    {{else}}<p class="an-empty">No trend has 8 decided games yet.</p>{{end}}
+    <h3 class="an-trends-h">How games finished{{with .Trends.Games}} <small>{{.}} games</small>{{end}}</h3>
+    {{if .Trends.Margins}}
+    <div class="an-margins">
+        {{range .Trends.Margins}}<div><b>{{.Pct}}</b><span>{{.Label}}</span><small>{{with .Sub}}{{.}} · {{end}}{{.Count}}</small></div>{{end}}
+    </div>
+    {{else}}<p class="an-empty">No finished games yet.</p>{{end}}
+</section>
+<style>
+.an-trends { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
+.an-trend { background: var(--card-bg); border-radius: 12px; padding: 10px 14px; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; }
+.an-trend b { grid-row: span 2; font-size: 1.6rem; }
+.an-trend .lbl { font-size: .85rem; display: flex; flex-direction: column; }
+.an-trend .lbl small, .an-trend .meta { color: var(--text-secondary); font-size: .72rem; }
+.an-trend .track { grid-column: 1 / -1; position: relative; height: 6px; background: rgba(128,128,128,.2); border-radius: 3px; margin-top: 6px; }
+.an-trend .track i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(63,81,181,.8); border-radius: 3px; }
+.an-trend .track em { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: var(--text-secondary); }
+.an-trends-h { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-secondary); margin: 18px 0 8px; font-weight: 500; }
+.an-trends-h small { text-transform: none; letter-spacing: 0; }
+.an-margins { display: flex; gap: 10px; flex-wrap: wrap; }
+.an-margins div { flex: 1 1 150px; background: var(--card-bg); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; }
+.an-margins b { font-size: 1.4rem; } .an-margins span { font-size: .82rem; } .an-margins small { color: var(--text-secondary); font-size: .7rem; }
+</style>
+{{end}}
