@@ -16,8 +16,12 @@ type TeamStats struct {
 	Favorite, Underdog Record // against the spread, by role (a pick'em is neither)
 	Home, Road         Record // against the spread, by venue
 	Over               Record // games against their total: overs, unders, pushes
+	BigFavorite        Record // against the spread, favored by 7 or more
+	DivisionGames      Record // against the spread, against division rivals
+	AfterLoss          Record // against the spread, the game after a straight-up loss
 
 	coverSum float64
+	totalSum float64
 	oppWin   []float64 // each opponent's win share, one per game
 }
 
@@ -27,6 +31,36 @@ func (t TeamStats) AvgCover() float64 {
 		return 0
 	}
 	return t.coverSum / float64(len(t.Games))
+}
+
+// AvgTotal is the average points the team's games went over their total by
+// (0 with no games).
+func (t TeamStats) AvgTotal() float64 {
+	if len(t.Games) == 0 {
+		return 0
+	}
+	return t.totalSum / float64(len(t.Games))
+}
+
+// Last5 is the team's latest five results against the spread, oldest first:
+// "W" covered, "L" missed, "P" pushed.
+func (t TeamStats) Last5() []string {
+	k := len(t.Games) - 5
+	if k < 0 {
+		k = 0
+	}
+	var out []string
+	for _, g := range t.Games[k:] {
+		switch {
+		case g.CoverMargin > 0:
+			out = append(out, "W")
+		case g.CoverMargin < 0:
+			out = append(out, "L")
+		default:
+			out = append(out, "P")
+		}
+	}
+	return out
 }
 
 // Last3Margin is the team's average winning margin over its latest three games.
@@ -78,11 +112,21 @@ func TeamStatsFor(games []models.Game) map[string]TeamStats {
 	out := map[string]TeamStats{}
 	for team, gs := range byTeam {
 		s := TeamStats{Team: team, Games: gs}
-		for _, g := range gs {
+		for i, g := range gs {
 			s.WonLost.Add(float64(g.Margin()))
 			s.Cover.Add(g.CoverMargin)
 			s.Over.Add(g.TotalMargin)
 			s.coverSum += g.CoverMargin
+			s.totalSum += g.TotalMargin
+			if g.Spread <= -7 {
+				s.BigFavorite.Add(g.CoverMargin)
+			}
+			if SameDivision(team, g.Opp) {
+				s.DivisionGames.Add(g.CoverMargin)
+			}
+			if i > 0 && gs[i-1].Margin() < 0 {
+				s.AfterLoss.Add(g.CoverMargin)
+			}
 			s.oppWin = append(s.oppWin, winShare[g.Opp])
 			if g.Home {
 				s.Home.Add(g.CoverMargin)

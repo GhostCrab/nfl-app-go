@@ -1,5 +1,74 @@
-{{/* Analytics: Teams table (analytics/teams.go), ticket 02. Data: analytics.Page.
-     Replace these placeholder blocks when building the section. */}}
-{{define "analytics-teams-link"}}{{end}}
+{{/* Analytics: Teams table (analytics/teams.go). Data: analytics.Page.
+     Sorting is a boosted link per sortable column header that keeps the
+     moment. A team row opens its splits through a checkbox in its team cell
+     and CSS :has(), with no script. */}}
+{{define "analytics-teams-link"}}<a href="#an-teams" hx-boost="false">Teams</a>{{end}}
 
-{{define "analytics-teams"}}{{end}}
+{{define "analytics-teams"}}
+{{$t := .Teams}}
+<section id="an-teams" class="an-section">
+    <h2 class="an-h">Teams <small>tap a team for its splits · colour = rank among the 32 · records: {{.RecordsLabel}}</small></h2>
+    <div class="an-scroll">
+    <table class="an-tm">
+        <thead><tr>
+            <th class="an-tm-team">Team</th>
+            <th>{{template "analytics-teams-sort" ($t.Link "wins" "W-L")}}</th>
+            <th>{{template "analytics-teams-sort" ($t.Link "cover" "Cover %")}}</th>
+            <th>{{template "analytics-teams-sort" ($t.Link "avgcover" "Avg cover")}}</th>
+            <th>{{template "analytics-teams-sort" ($t.Link "over" "Over %")}}</th>
+            <th>Avg vs total</th>
+            <th>Schedule</th>
+            <th>Last 3</th>
+            <th>Last 5</th>
+            <th>{{template "analytics-teams-sort" ($t.Link "club" "Club")}}</th>
+        </tr></thead>
+        {{range $t.Rows}}
+        <tbody>
+        <tr>
+            <th class="an-tm-team"><label><input type="checkbox" class="an-tm-open" aria-label="{{.Team}} splits"><img src="{{.Logo}}" alt="" width="20" height="20" loading="lazy"><b>{{.Team}}</b><small>{{.Division}}</small></label></th>
+            <td>{{.WonLost}}</td>
+            <td class="{{.Cover.Heat}}">{{.Cover.Value}}{{with .Cover.Record}} <small>{{.}}</small>{{end}}</td>
+            <td class="{{.AvgCover.Heat}}">{{.AvgCover.Value}}</td>
+            <td class="{{.Over.Heat}}">{{.Over.Value}}{{with .Over.Record}} <small>{{.}}</small>{{end}}</td>
+            <td class="{{.AvgTotal.Heat}}">{{.AvgTotal.Value}}</td>
+            <td>{{.SOS}}</td>
+            <td>{{.Last3}}</td>
+            <td>{{if .Last5}}<span class="an-tm-dots">{{range .Last5}}<i class="d{{.}}">{{.}}</i>{{end}}</span>{{else}}<span class="an-muted">–</span>{{end}}</td>
+            <td>{{.Club}}</td>
+        </tr>
+        <tr class="an-tm-split"><td colspan="10"><div class="an-tm-splits">
+            {{range .Splits}}<span><em>{{.Label}}</em> {{.Value}}{{with .Record}} <small>{{.}}</small>{{end}}</span>{{end}}
+        </div></td></tr>
+        </tbody>
+        {{end}}
+    </table>
+    </div>
+</section>
+<style>
+.an-tm { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: .85rem; }
+.an-tm th, .an-tm td { padding: 6px 8px; text-align: left; white-space: nowrap; border-bottom: 1px solid rgba(128,128,128,.15); }
+.an-tm thead th { color: var(--text-secondary); font-weight: 500; font-size: .75rem; }
+.an-tm thead a { color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; }
+.an-tm thead a.on { color: var(--text-primary); font-weight: 700; border-bottom-style: solid; }
+.an-tm td small { color: var(--text-secondary); font-size: .72rem; }
+.an-tm .an-tm-team { position: sticky; left: 0; background: var(--card-bg); z-index: 1; }
+.an-tm tbody .an-tm-team label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.an-tm tbody .an-tm-team small { color: var(--text-secondary); font-size: .65rem; font-weight: 400; }
+.an-tm-open { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.an-tm-open:focus-visible + img { outline: 2px solid #ffd54f; }
+.an-tm tbody:has(.an-tm-open:checked) .an-tm-team b { color: #ffd54f; }
+.an-tm-split { display: none; }
+.an-tm tbody:has(.an-tm-open:checked) .an-tm-split { display: table-row; }
+.an-tm-splits { position: sticky; left: 0; max-width: calc(100vw - 48px); display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 4px 4px 8px; white-space: normal; }
+.an-tm-splits em { font-style: normal; color: var(--text-secondary); font-size: .75rem; }
+.an-tm td.r0 { background: rgba(244,67,54,.28); } .an-tm td.r1 { background: rgba(244,67,54,.12); } .an-tm td.r2 { background: transparent; }
+.an-tm td.r3 { background: rgba(76,175,80,.18); } .an-tm td.r4 { background: rgba(76,175,80,.38); }
+.an-tm td.n0 { background: rgba(63,81,181,.04); } .an-tm td.n1 { background: rgba(63,81,181,.14); } .an-tm td.n2 { background: rgba(63,81,181,.24); }
+.an-tm td.n3 { background: rgba(63,81,181,.36); } .an-tm td.n4 { background: rgba(63,81,181,.5); }
+.an-tm-dots { display: inline-flex; gap: 3px; }
+.an-tm-dots i { font-style: normal; width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .55rem; font-weight: 700; color: #fff; }
+.an-tm-dots .dW { background: var(--success-color, #4caf50); } .an-tm-dots .dL { background: var(--error-color, #f44336); } .an-tm-dots .dP { background: #888; }
+</style>
+{{end}}
+
+{{define "analytics-teams-sort"}}<a href="{{.Href}}"{{if .On}} class="on" aria-current="true"{{end}}>{{.Label}}{{if .On}} ▾{{end}}</a>{{end}}

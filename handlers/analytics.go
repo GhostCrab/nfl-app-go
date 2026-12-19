@@ -67,6 +67,7 @@ func (h *AnalyticsHandler) ShowAnalytics(w http.ResponseWriter, r *http.Request)
 	moment := analytics.ParseMoment(r.URL.Query().Get("season"), r.URL.Query().Get("week"), h.currentSeason, def)
 
 	in := analytics.Inputs{Moment: moment, Now: now, Games: map[int][]models.Game{}}
+	in.TeamSort = r.URL.Query().Get("sort")
 	for _, season := range []int{moment.Season, moment.Season - 1, moment.Season - 2} {
 		switch {
 		case season == h.currentSeason:
