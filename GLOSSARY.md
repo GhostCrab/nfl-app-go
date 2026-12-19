@@ -75,3 +75,21 @@ _Avoid_: Client (in domain prose), app
 **Agent Connection**:
 One agent a club member approved on the consent screen. It is what the club member sees in their list of connected agents, and what revoking ends. A club member can hold several, one per agent they connected. It stays connected while its agent keeps using it, and ends when revoked.
 _Avoid_: API key, session, integration
+
+### Analytics
+
+**Analytics**:
+The page of NFL team and club records that members read when preparing their picks and looking back on past ones. It states records and never names a side to pick in a game.
+_Avoid_: Advice, picks guide, leans
+
+**Cover**:
+A team's spread result in a game, graded against the **Locked Line**: it covers when its score beats the spread, and lands a **Push** when it matches it.
+_Avoid_: Beat the line, win (for a spread result)
+
+**Cover %**:
+Covers divided by covers plus non-covers, for a team or a club member: **Push** and **Void** results are left out, and the full record always shows beside it. **Over %** is the same measure for games against their totals.
+_Avoid_: Win %, ATS %
+
+**Going into Week**:
+**Analytics** as it stood before a week's games: that week's games, with every record counting only earlier weeks. Each season ends at **Season Final**, which counts every week and lists no games.
+_Avoid_: Whole season, week filter
