@@ -1,0 +1,23 @@
+# Ticket 03 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
+# Fields are tab-separated: label, file, old, new, packages.
+void picks stay out of member records	analytics/members.go	\t\tif p.Result == models.PickResultVoid {\n\t\t\tcontinue	\t\tif p.Result == models.PickResultVoid && false {\n\t\t\tcontinue
+over/under picks stay out of spread records	analytics/members.go	\t\tif isTotalPick(p) {	\t\tif isTotalPick(p) && false {
+an over/under pick counts under the home team	analytics/members.go	\tteamRecord(m.totalTeams, g.Home).Add(margin)\n	\n
+an over/under pick counts under the road team	analytics/members.go	\tteamRecord(m.totalTeams, g.Away).Add(margin)\n	\n
+overs and unders split by team_id 99	analytics/members.go	if p.TeamID == overTeamID {	if p.TeamID != overTeamID {
+a pick'em is neither favorite nor underdog	analytics/members.go	if g.Odds != nil && g.Odds.Spread != 0 {	if g.Odds != nil {
+favorite means the picked side was favored	analytics/members.go	if (g.Odds.Spread < 0) == home {	if (g.Odds.Spread > 0) == home {
+home or road by where the picked team played	analytics/members.go	home := p.TeamID == homeID	home := p.TeamID != homeID
+All adds spread and over/under	analytics/members.go	GridCell{Record{sr.W + tr.W, sr.L + tr.L, sr.P + tr.P}}	GridCell{sr}
+Washington is one grid column	analytics/members.go	\tteam = Team(team)\n	\n
+cell green with more covers	analytics/members.go	\tcase c.Rec.W > c.Rec.L:	\tcase c.Rec.W >= c.Rec.L:
+cell bold needs 4+ decided	analytics/members.go	c.Rec.Decided() >= 4 &&	c.Rec.Decided() >= 3 &&
+cell bold at 75% or better	analytics/members.go	c.Rec.PctInt() >= 75 ||	c.Rec.PctInt() >= 76 ||
+cell bold at 25% or worse	analytics/members.go	|| c.Rec.PctInt() <= 25)	|| c.Rec.PctInt() <= 24)
+best and worst need 3+ decided picks	analytics/members.go	if tp.Rec.Decided() >= 3 {	if tp.Rec.Decided() >= 2 {
+worst never repeats best	analytics/members.go	if len(qualified) > 1 {	if len(qualified) > 0 {
+most picked counts picks, ties alphabetical	analytics/members.go	if tp.Picks > m.row.MostPicked.Picks {	if tp.Picks >= m.row.MostPicked.Picks {
+Game Days are Pacific dates from 2025	analytics/members.go	\t\treturn GameDayKey(g)\n	\t\treturn strconv.Itoa(g.Week)\n
+parlays before 2025 group by week and category	analytics/members.go	return strconv.Itoa(g.Week) + "-" + string(models.CategorizeGameByDate(g.Date, g.Season, g.Week))	return strconv.Itoa(0) + "-" + string(models.CategorizeGameByDate(g.Date, g.Season, g.Week))
+a void pick counts toward a Game Day like a push	analytics/members.go	\t\tm.days[unit] = append(m.days[unit], p)\n	\t\tif p.Result != models.PickResultVoid {\n\t\t\tm.days[unit] = append(m.days[unit], p)\n\t\t}\n
+members with nothing graded are left out	analytics/members.go	\t\tif m := byID[u.ID]; m != nil {	\t\tif m := byID[u.ID]; true {\n\t\t\tif m == nil {\n\t\t\t\tm = &member{}\n\t\t\t}
