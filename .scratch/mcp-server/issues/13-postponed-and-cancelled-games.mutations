@@ -27,7 +27,7 @@ response tells no line from kicked off	handlers/pick_management_handler.go	if g.
 set_pick and remove_pick refuse games off the board	mcpserver/set_pick.go	if models.IsOffTheBoard(t.game, t.seasonGames, now) {	if models.IsOffTheBoard(t.game, t.seasonGames, now) && false {	./mcpserver
 MCP daily parlay counts a void like a push	mcpserver/get_today.go	case models.PickResultPush, models.PickResultVoid:	case models.PickResultPush:	./mcpserver
 a void pick has its own class	models/pick.go	return "void-pick-class"	return "yellow-pick-class"	./handlers
-analytics leave void picks out	handlers/analytics.go	if pick.Result == models.PickResultPending || pick.Result == models.PickResultVoid {	if pick.Result == models.PickResultPending {	./handlers
+# "analytics leave void picks out" retired: the analytics page rebuild (.scratch/analytics-page) removed that code; its scope keeps a Void pick only after its game's posted start (analytics/scope.go).
 game list sorts cancelled games last	services/database_game_service.go	models.GameStateCancelled: 4,	models.GameStateCancelled: 0,	./services
 a void pick reads Void on a live update	templates/dashboard.html	{{define "pick-item-update"}}\n        {{$pick := .Pick}}\n        {{$void := eq $pick.Result "void"}}	{{define "pick-item-update"}}\n        {{$pick := .Pick}}\n        {{$void := false}}	./handlers
 a void pick reads Void on the page	templates/dashboard.html	{{define "unified-pick-item"}}\n        {{$pick := .Pick}}\n        {{$void := eq $pick.Result "void"}}	{{define "unified-pick-item"}}\n        {{$pick := .Pick}}\n        {{$void := false}}	./handlers

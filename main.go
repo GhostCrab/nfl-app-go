@@ -338,12 +338,9 @@ func main() {
 	logging.Debug("Setting up static file server for /static/ directory")
 	r.PathPrefix("/static/").Handler(http.StripPrefix("/static/", http.FileServer(http.Dir("static/"))))
 
-	// Create additional services for analytics
-	userService := services.NewDatabaseUserService(userRepo)
-	teamService := services.NewStaticTeamService()
-
 	// Create analytics handler
-	analyticsHandler := handlers.NewAnalyticsHandler(templates, gameService, pickService, userService, teamService, currentSeason)
+	userService := services.NewDatabaseUserService(userRepo)
+	analyticsHandler := handlers.NewAnalyticsHandler(templates, gameService, pickService, userService, currentSeason)
 
 	// Create odds details handler
 	oddsDetailHandler := handlers.NewOddsDetailHandler(templates, espnService, gameService, analyticsService, currentSeason)
@@ -378,7 +375,6 @@ func main() {
 
 	// Analytics routes
 	r.Handle("/analytics", authMiddleware.OptionalAuth(http.HandlerFunc(analyticsHandler.ShowAnalytics))).Methods("GET")
-	r.Handle("/api/analytics", authMiddleware.OptionalAuth(http.HandlerFunc(analyticsHandler.GetAnalyticsAPI))).Methods("GET")
 
 	// Odds details routes
 	r.Handle("/odds-details", authMiddleware.OptionalAuth(http.HandlerFunc(oddsDetailHandler.ShowOddsDetails))).Methods("GET")

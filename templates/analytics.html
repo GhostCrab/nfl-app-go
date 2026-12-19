@@ -1,0 +1,145 @@
+{{/* The Analytics page. Each section has its own block in
+     templates/partials/analytics_<section>.html; this file holds the page,
+     the Going into Week control and the styles every section shares. */}}
+{{define "analytics-page"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    {{template "app-head-meta" .}}
+    <title>{{.Title}}</title>
+    <script>
+        (function() {
+            if ((localStorage.getItem('theme') || 'dark') === 'light') {
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+        })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=block" rel="stylesheet">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    {{template "analytics-styles"}}
+</head>
+<body hx-boost="true" hx-target="#analytics-root" hx-select="#analytics-root" hx-swap="outerHTML">
+    <mat-toolbar class="mat-toolbar">
+        <a href="/" class="nav-brand" hx-boost="false">PC '26</a>
+        <div class="nav-links">
+            <a href="/" class="nav-link" hx-boost="false">Dashboard</a>
+            <a href="/analytics" class="nav-link active" hx-boost="false">Analytics</a>
+        </div>
+        <div class="flex-expand"></div>
+        <div class="nav-controls">
+            {{if .User}}
+                <a href="/account" class="user-info" hx-boost="false">{{.User.Name}}</a>
+                <a href="/logout" class="logout-button" hx-boost="false">Logout</a>
+            {{else}}
+                <a href="/login" class="login-button" hx-boost="false">Login</a>
+            {{end}}
+            <button class="theme-toggle" id="theme-toggle">☀️</button>
+        </div>
+    </mat-toolbar>
+
+    <div id="analytics-root" class="an-root">
+        {{with .Page}}
+        {{template "analytics-control" .}}
+        <nav class="an-jump">
+            {{template "analytics-games-link" .}}{{template "analytics-teams-link" .}}{{template "analytics-members-link" .}}{{template "analytics-trends-link" .}}
+        </nav>
+        {{if .Moment.Final}}<p class="an-note">Season Final: every record counts every week of {{.Moment.Season}}.</p>{{end}}
+        {{template "analytics-games" .}}
+        {{template "analytics-teams" .}}
+        {{template "analytics-members" .}}
+        {{template "analytics-trends" .}}
+        {{end}}
+        <div class="mobile-return-button"><a href="/" class="return-button" hx-boost="false">← Return to Dashboard</a></div>
+    </div>
+
+    <script>
+        // Theme toggle, and arrow-key and swipe week stepping. The ‹ › links
+        // are the navigation; the keys and swipes only click them.
+        document.addEventListener('DOMContentLoaded', function() {
+            var toggle = document.getElementById('theme-toggle');
+            toggle.textContent = (localStorage.getItem('theme') || 'dark') === 'dark' ? '☀️' : '🌙';
+            toggle.addEventListener('click', function() {
+                var next = (document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark';
+                document.documentElement.setAttribute('data-theme', next);
+                localStorage.setItem('theme', next);
+                toggle.textContent = next === 'dark' ? '☀️' : '🌙';
+            });
+
+            function step(id) {
+                var link = document.getElementById(id);
+                if (link) link.click();
+            }
+            document.addEventListener('keydown', function(e) {
+                var t = e.target;
+                if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable) return;
+                if (e.key === 'ArrowLeft') { step('an-prev'); e.preventDefault(); }
+                if (e.key === 'ArrowRight') { step('an-next'); e.preventDefault(); }
+            });
+
+            // Swipes over a sideways-scrolling table scroll it instead.
+            var startX = 0, startY = 0, fromScroller = false;
+            document.addEventListener('touchstart', function(e) {
+                startX = e.changedTouches[0].screenX;
+                startY = e.changedTouches[0].screenY;
+                fromScroller = !!(e.target.closest && e.target.closest('.an-scroll'));
+            });
+            document.addEventListener('touchend', function(e) {
+                var dx = e.changedTouches[0].screenX - startX;
+                var dy = e.changedTouches[0].screenY - startY;
+                if (fromScroller || Math.abs(dx) <= Math.abs(dy) || Math.abs(dx) <= 90) return;
+                step(dx > 0 ? 'an-prev' : 'an-next');
+            });
+        });
+    </script>
+</body>
+</html>
+{{end}}
+
+{{define "analytics-control"}}
+<form class="an-control" hx-get="/analytics" hx-trigger="change" hx-push-url="true">
+    {{with .Prev}}<a id="an-prev" class="an-arrow" href="/analytics?{{.Query}}" aria-label="Previous week">&lsaquo;</a>{{else}}<span class="an-arrow off" aria-hidden="true">&lsaquo;</span>{{end}}
+    <select name="season" aria-label="Season">
+        {{range .Seasons}}<option value="{{.}}" {{if eq . $.Moment.Season}}selected{{end}}>{{.}}</option>{{end}}
+    </select>
+    <select name="week" aria-label="Week">
+        {{range .Weeks}}<option value="{{.WeekParam}}" {{if eq . $.Moment}}selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+    {{with .Next}}<a id="an-next" class="an-arrow" href="/analytics?{{.Query}}" aria-label="Next week">&rsaquo;</a>{{else}}<span class="an-arrow off" aria-hidden="true">&rsaquo;</span>{{end}}
+</form>
+<p class="an-note">Records: {{.RecordsLabel}}{{with .Games.LinesLock}} · {{.}}{{end}}</p>
+{{end}}
+
+{{define "analytics-styles"}}
+<style>
+.an-root { max-width: 1180px; margin: var(--toolbar-total) auto 0; padding: 12px 16px 48px; color: var(--text-primary); box-sizing: border-box; }
+.an-root * { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+.an-section { scroll-margin-top: calc(var(--toolbar-total) + 64px); }
+.an-h { font-size: 1.15rem; font-weight: 500; margin: 18px 0 10px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.an-h small { color: var(--text-secondary); font-weight: 400; font-size: .8rem; }
+.an-note { color: var(--text-secondary); font-size: .85rem; text-align: center; margin: 2px 0 6px; }
+.an-empty { color: var(--text-secondary); font-style: italic; }
+.an-muted { color: var(--text-secondary); }
+.an-control { position: sticky; top: var(--toolbar-total); z-index: 5; display: flex; gap: 8px; align-items: center; justify-content: center;
+  background: var(--bg-color); padding: 8px 0; }
+.an-control select { padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(128,128,128,.35); background: var(--card-bg); color: var(--text-primary); font-size: 15px; min-width: 0; }
+.an-arrow { flex: none; display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: 50%;
+  background: var(--card-bg); color: var(--text-primary); text-decoration: none; font-size: 24px; }
+.an-arrow.off { opacity: .3; }
+.an-jump { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 2px 0 6px; }
+.an-jump a { color: var(--text-secondary); text-decoration: none; font-size: .85rem; padding: 4px 10px; border-radius: 999px; background: var(--card-bg); }
+.an-jump:empty { display: none; }
+/* A table wider than the screen scrolls sideways inside .an-scroll. */
+.an-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; background: var(--card-bg); }
+/* The gold highlight marks the higher number in a row: a reading aid only. */
+.an-gold { color: #ffd54f; font-weight: 700; }
+@media (max-width: 768px) {
+  .mobile-return-button { display: block; }
+}
+</style>
+{{end}}

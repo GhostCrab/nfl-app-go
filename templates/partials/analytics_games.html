@@ -1,0 +1,79 @@
+{{/* Analytics: "Week N games" (analytics/games.go). Data: analytics.Page. */}}
+{{define "analytics-games-link"}}{{if not .Moment.Final}}<a href="#an-games" hx-boost="false">Week {{.Games.Week}} games</a>{{end}}{{end}}
+
+{{define "analytics-games"}}
+{{if not .Moment.Final}}
+<section id="an-games" class="an-section">
+    <h2 class="an-h">Week {{.Games.Week}} games <small>tap a game to compare the teams · records: {{.RecordsLabel}}</small></h2>
+    {{if not .Games.Days}}<p class="an-empty">No week {{.Games.Week}} games scheduled yet.</p>{{end}}
+    {{range .Games.Days}}
+    <h3 class="an-day">{{.Label}}</h3>
+    <div class="an-games">
+        {{range .Games}}
+        <details class="an-game">
+            <summary>
+                <span class="an-time">{{.Kickoff}}</span>
+                <span class="an-team"><img src="{{.Away.Logo}}" alt="" width="26" height="26"><b>{{.Away.Team}}</b><small>{{.Away.Line}}</small></span>
+                <span class="an-at">@</span>
+                <span class="an-team"><img src="{{.Home.Logo}}" alt="" width="26" height="26"><b>{{.Home.Team}}</b><small>{{.Home.Line}}</small></span>
+                <span class="an-chips">
+                    {{if .Total}}<i class="an-chip">total {{.Total}}</i>{{else}}<i class="an-chip off">{{.NoLine}}</i>{{end}}
+                    {{if .Division}}<i class="an-chip div">division</i>{{end}}
+                    {{with .Status}}<i class="an-chip off">{{.}}</i>{{end}}
+                </span>
+                {{with .Final}}<span class="an-final">{{.}}</span>{{end}}
+            </summary>
+            <div class="an-compare">
+                <div class="an-compare-head"><b>{{.Away.Team}}</b><span>{{$.RecordsLabel}}</span><b>{{.Home.Team}}</b></div>
+                {{range .Rows}}
+                <div class="an-row{{if .Text}} text{{end}}">
+                    <span class="v a{{if eq .Gold "away"}} an-gold{{end}}">{{.Away.Value}}{{with .Away.Record}} <small>{{.}}</small>{{end}}</span>
+                    {{if .Text}}<em>{{.Label}}</em>{{else}}<span class="bars"><span class="l"><i style="width:{{.Away.Bar}}%"{{if eq .Gold "away"}} class="gold"{{end}}></i></span><em>{{.Label}}</em><span class="r"><i style="width:{{.Home.Bar}}%"{{if eq .Gold "home"}} class="gold"{{end}}></i></span></span>{{end}}
+                    <span class="v h{{if eq .Gold "home"}} an-gold{{end}}">{{.Home.Value}}{{with .Home.Record}} <small>{{.}}</small>{{end}}</span>
+                </div>
+                {{end}}
+                {{with .Meetings}}<p class="an-meet"><small>Last met</small> {{range $i, $m := .}}{{if $i}} · {{end}}{{$m}}{{end}}</p>{{end}}
+            </div>
+        </details>
+        {{end}}
+    </div>
+    {{end}}
+</section>
+<style>
+.an-day { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-secondary); margin: 16px 0 6px; font-weight: 500; }
+.an-games { display: grid; gap: 6px; }
+.an-game { background: var(--card-bg); border-radius: 12px; }
+.an-game summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 70px 1fr 16px 1fr 2fr; gap: 6px 10px; align-items: center; padding: 10px 14px; }
+.an-game summary::-webkit-details-marker { display: none; }
+.an-game[open] summary { border-bottom: 1px solid rgba(128,128,128,.2); }
+.an-time { font-size: .75rem; color: var(--text-secondary); }
+.an-team { display: flex; gap: 6px; align-items: center; min-width: 0; } .an-team b { font-size: 1.05rem; } .an-team small { color: var(--text-secondary); }
+.an-at { color: var(--text-secondary); text-align: center; }
+.an-chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.an-chip { font-style: normal; font-size: .75rem; padding: 3px 9px; border-radius: 999px; background: rgba(63,81,181,.35); white-space: nowrap; }
+.an-chip.off { background: rgba(128,128,128,.2); color: var(--text-secondary); }
+.an-chip.div { background: rgba(255,213,79,.15); color: #ffd54f; }
+.an-final { grid-column: 1 / -1; font-size: .8rem; color: var(--text-secondary); }
+.an-compare { padding: 10px 14px 14px; }
+.an-compare-head { display: grid; grid-template-columns: 1fr auto 1fr; font-size: 1rem; margin-bottom: 6px; align-items: baseline; }
+.an-compare-head span { color: var(--text-secondary); font-size: .75rem; text-align: center; }
+.an-compare-head b:last-child { text-align: right; }
+.an-row { display: grid; grid-template-columns: 96px 1fr 96px; gap: 8px; align-items: center; margin: 5px 0; font-variant-numeric: tabular-nums; font-size: .85rem; }
+.an-row .v small { color: var(--text-secondary); font-weight: 400; font-size: .72rem; }
+.an-row .v.h { text-align: right; }
+.an-row em { font-style: normal; font-size: .72rem; color: var(--text-secondary); text-align: center; white-space: nowrap; }
+.an-row .bars { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
+.an-row .bars .l, .an-row .bars .r { height: 8px; background: rgba(128,128,128,.15); border-radius: 4px; display: flex; }
+.an-row .bars .l { justify-content: flex-end; }
+.an-row .bars i { display: block; height: 100%; background: rgba(63,81,181,.8); border-radius: 4px; } .an-row .bars i.gold { background: #ffd54f; }
+.an-meet { margin: 10px 0 0; font-size: .78rem; color: var(--text-secondary); }
+.an-meet small { text-transform: uppercase; font-size: .65rem; letter-spacing: .05em; }
+@media (max-width: 760px) {
+  .an-game summary { grid-template-columns: 1fr 14px 1fr; }
+  .an-time { grid-column: 1 / -1; } .an-chips { grid-column: 1 / -1; justify-content: flex-start; }
+  .an-row { grid-template-columns: 72px 1fr 72px; font-size: .78rem; }
+  .an-row .bars { grid-template-columns: 1fr; } .an-row .bars .l, .an-row .bars .r { display: none; }
+}
+</style>
+{{end}}
+{{end}}

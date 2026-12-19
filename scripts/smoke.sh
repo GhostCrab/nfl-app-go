@@ -161,7 +161,7 @@ fi # dev access
 
 # Pages render, signed out. A template error is caught twice: the page stops
 # short of </html>, and the handler logs it as an ERROR (checked below).
-for page in "/" "/?season=2023&week=1" "/analytics" "/analytics?season=2023"; do
+for page in "/" "/?season=2023&week=1" "/analytics" "/analytics?season=2023" "/analytics?season=2025&week=1" "/analytics?season=2025&week=9" "/analytics?season=2025&week=final"; do
   body=$(curl -s -w '\n%{http_code}' "http://localhost:$port$page")
   status=${body##*$'\n'}
   if [[ "$status" == 200 && "$body" == *"</html>"* ]]; then

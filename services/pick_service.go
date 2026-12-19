@@ -896,88 +896,18 @@ func (s *PickService) GetAllPicksForWeek(ctx context.Context, season, week int) 
 	return allPicks, nil
 }
 
-// GetPicksForAnalytics retrieves picks for analytics calculations with enriched team names
-func (s *PickService) GetPicksForAnalytics(ctx context.Context, season int, week *int, allSeasons bool) ([]models.Pick, error) {
-	var picks []*models.Pick
-
-	if allSeasons {
-		// Get all weekly picks for season and convert to individual picks
-		allWeeklyPicks, err := s.weeklyPicksRepo.FindBySeason(ctx, season)
-		if err != nil {
-			return nil, err
-		}
-		// Convert to individual picks
-		var pickPtrs []*models.Pick
-		for _, weeklyPicks := range allWeeklyPicks {
-			individualPicks := weeklyPicks.ToIndividualPicks()
-			for i := range individualPicks {
-				pickPtrs = append(pickPtrs, &individualPicks[i])
-			}
-		}
-		picks = pickPtrs
-	} else if week != nil {
-		// Get weekly picks for specific week and convert to individual picks
-		allWeeklyPicks, err := s.weeklyPicksRepo.FindAllByWeek(ctx, season, *week)
-		if err != nil {
-			return nil, err
-		}
-		// Convert to individual picks
-		var pickPtrs []*models.Pick
-		for _, weeklyPicks := range allWeeklyPicks {
-			individualPicks := weeklyPicks.ToIndividualPicks()
-			for i := range individualPicks {
-				pickPtrs = append(pickPtrs, &individualPicks[i])
-			}
-		}
-		picks = pickPtrs
-	} else {
-		// Get all weekly picks for entire season and convert to individual picks
-		allWeeklyPicks, err := s.weeklyPicksRepo.FindBySeason(ctx, season)
-		if err != nil {
-			return nil, err
-		}
-		// Convert to individual picks
-		var pickPtrs []*models.Pick
-		for _, weeklyPicks := range allWeeklyPicks {
-			individualPicks := weeklyPicks.ToIndividualPicks()
-			for i := range individualPicks {
-				pickPtrs = append(pickPtrs, &individualPicks[i])
-			}
-		}
-		picks = pickPtrs
+// GetPicksForAnalytics returns every club pick of a season, any result, as
+// stored: the Analytics page keeps only graded ones (analytics.NewScope).
+func (s *PickService) GetPicksForAnalytics(ctx context.Context, season int) ([]models.Pick, error) {
+	weeks, err := s.weeklyPicksRepo.FindBySeason(ctx, season)
+	if err != nil {
+		return nil, err
 	}
-
-	// Enrich picks with team names for analytics
-	enrichedPicks := make([]models.Pick, len(picks))
-	for i, pick := range picks {
-		enrichedPick := *pick
-
-		// Get game data to populate team names
-		game, err := s.gameRepo.FindByESPNID(ctx, pick.GameID)
-		if err == nil && game != nil {
-			s.populateTeamName(&enrichedPick, game)
-		}
-
-		enrichedPicks[i] = enrichedPick
+	var picks []models.Pick
+	for _, week := range weeks {
+		picks = append(picks, week.ToIndividualPicks()...)
 	}
-
-	return enrichedPicks, nil
-}
-
-// populateTeamName populates the TeamName field based on TeamID and game data
-func (s *PickService) populateTeamName(pick *models.Pick, game *models.Game) {
-	switch pick.PickType {
-	case models.PickTypeOverUnder:
-		if pick.TeamID == 98 {
-			pick.TeamName = "UND" // Use consistent abbreviation for analytics
-		} else if pick.TeamID == 99 {
-			pick.TeamName = "OVR" // Use consistent abbreviation for analytics
-		}
-	case models.PickTypeSpread:
-		// Get team abbreviation from ID mapping
-		teamAbbr := s.getTeamNameFromID(pick.TeamID, game)
-		pick.TeamName = teamAbbr // Use clean abbreviation for analytics
-	}
+	return picks, nil
 }
 
 // checkAndTriggerScoring checks if any parlay categories are now complete and triggers scoring.
