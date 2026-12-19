@@ -113,3 +113,26 @@ func TestAnalyticsPageHasNoAdvice(t *testing.T) {
 		}
 	}
 }
+
+// The Trends section renders each trend with its record and distance from
+// even, then how games finished.
+func TestAnalyticsPageShowsTrendsAndMargins(t *testing.T) {
+	var games []models.Game
+	first := analyticsPacific(t, "2025-09-14 10:00")
+	for i := 0; i < 8; i++ {
+		games = append(games, models.Game{ID: i + 1, Season: 2025, Week: i + 1, Date: first.AddDate(0, 0, 7*i),
+			Away: "NYJ", Home: "MIA", AwayScore: 20, HomeScore: 30, State: models.GameStateCompleted,
+			Odds: &models.Odds{Spread: -3, OU: 44}})
+	}
+	data := fakeAnalyticsData{games: map[int][]models.Game{2025: games}}
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, 2026)
+	h.SetClock(func() time.Time { return analyticsPacific(t, "2026-03-01 12:00") })
+	rec := httptest.NewRecorder()
+	h.ShowAnalytics(rec, httptest.NewRequest(http.MethodGet, "/analytics?season=2025&week=final", nil))
+	body := strings.ReplaceAll(rec.Body.String(), "&#43;", "+") // html/template escapes +
+	for _, w := range []string{`href="#an-trends"`, "Favorites cover", "100%", "8-0 · +50 from even", "How games finished", "Blowouts", "0 of 8 games", "One-score games"} {
+		if !strings.Contains(body, w) {
+			t.Errorf("page lacks %q", w)
+		}
+	}
+}
