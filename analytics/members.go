@@ -236,16 +236,6 @@ func (m *member) finish(modern bool) {
 	}
 }
 
-// allTeams lists the 32 teams alphabetically.
-func allTeams() []string {
-	out := make([]string, 0, len(divisions))
-	for team := range divisions {
-		out = append(out, team)
-	}
-	sort.Strings(out)
-	return out
-}
-
 func recordOf(r *Record) Record {
 	if r == nil {
 		return Record{}
