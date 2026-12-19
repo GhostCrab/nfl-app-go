@@ -1,0 +1,22 @@
+# Ticket 04 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
+# Fields are tab-separated: label, file, old, new, packages.
+a trend needs 8 decided games	analytics/trends.go	const trendMinDecided = 8	const trendMinDecided = 7
+pushes don't count toward the 8	analytics/trends.go	if row.r.Decided() < trendMinDecided {	if row.r.W+row.r.L+row.r.P < trendMinDecided {
+trends sort furthest from even first	analytics/trends.go	return sec.Trends[i].dist > sec.Trends[j].dist	return sec.Trends[i].dist < sec.Trends[j].dist
+distance from even counts either side	analytics/trends.go	dist: math.Abs(r.Pct() - 0.5)	dist: r.Pct() - 0.5
+night means 5 PM PT or later	analytics/trends.go	const nightHour = 17	const nightHour = 18
+a 3-point favorite is spread 3 or less	analytics/trends.go	case size <= 3:	case size < 3:
+a 7-point favorite is spread 7 or more	analytics/trends.go	case size < 7:	case size <= 7:
+a road favorite of exactly 7 counts as 7+	analytics/trends.go	if tg.Spread <= -7 {	if tg.Spread < -7 {
+a 42 total is 42 to 47.5	analytics/trends.go	case ou < 42:	case ou <= 42:
+a 48 total is 48 or more	analytics/trends.go	case ou < 48:	case ou <= 48:
+division underdogs need one division	analytics/trends.go	if SameDivision(tg.Team, tg.Opp) {	if true {
+off a bye means no game the week before	analytics/trends.go	if tg.Week-last.week > 1 {	if tg.Week-last.week > 2 {
+a short week is 5 days or fewer	analytics/trends.go	if DaysBetween(last.date, tg.Date) <= 5 {	if DaysBetween(last.date, tg.Date) < 5 {
+after a loss	analytics/trends.go	if last.margin < 0 {	if last.margin < 0 && false {
+after a 14+ point win includes 14	analytics/trends.go	if last.margin >= 14 {	if last.margin > 14 {
+a team's previous game needs no line	analytics/trends.go	\t\tif g.IsCompleted() {	\t\tif Graded(g) {
+decided by exactly 3	analytics/trends.go	case m == 3:	case m == 4:
+one-score games include 8	analytics/trends.go	if m <= 8 {	if m < 8 {
+blowouts include 17	analytics/trends.go	if m >= 17 {	if m > 17 {
+within 3 of the spread includes 3	analytics/trends.go	)+g.Odds.Spread) <= 3 {	)+g.Odds.Spread) < 3 {
