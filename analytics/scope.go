@@ -18,6 +18,8 @@ type Inputs struct {
 	// Picks are the record season's picks (Moment.RecordSeason), any result.
 	Picks   []models.Pick
 	Members []models.User
+	// TeamSort is the teams table's ?sort= value (teams.go).
+	TeamSort string
 }
 
 // Scope is everything one Going into Week moment covers, shared by every
@@ -47,12 +49,15 @@ type Scope struct {
 	// GameByID finds a pick's game among RecordSeason's games.
 	GameByID map[int]models.Game
 	Members  []models.User
+	// TeamSort is the teams table's sort key as requested; BuildTeams
+	// falls back to cover % for anything it doesn't know.
+	TeamSort string
 }
 
 // NewScope cuts the inputs down to the moment.
 func NewScope(in Inputs) Scope {
 	m := in.Moment
-	s := Scope{Moment: m, Now: in.Now, Members: in.Members, GameByID: map[int]models.Game{}}
+	s := Scope{Moment: m, Now: in.Now, Members: in.Members, GameByID: map[int]models.Game{}, TeamSort: in.TeamSort}
 
 	s.SeasonGames = byKickoff(in.Games[m.Season])
 	s.PrevSeasonGames = byKickoff(in.Games[m.Season-1])

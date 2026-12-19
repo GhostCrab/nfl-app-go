@@ -1,0 +1,26 @@
+# Ticket 02 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
+# Fields are tab-separated: label, file, old, new, packages.
+avg vs total averages the total margin	analytics/teamstats.go	s.totalSum += g.TotalMargin	s.totalSum += g.CoverMargin
+favored by 7+ includes exactly 7	analytics/teamstats.go	if g.Spread <= -7 {	if g.Spread < -7 {
+division split needs a division rival	analytics/teamstats.go	if SameDivision(team, g.Opp) {	if true {
+after a loss follows a straight-up loss	analytics/teamstats.go	if i > 0 && gs[i-1].Margin() < 0 {	if i > 0 && gs[i-1].Margin() <= 0 {
+last 5 reads five games	analytics/teamstats.go	k := len(t.Games) - 5	k := len(t.Games) - 4
+last 5 shows a push	analytics/teamstats.go	\t\tdefault:\n\t\t\tout = append(out, "P")	\t\tdefault:\n\t\t\tout = append(out, "L")
+splits' last season is the season before	analytics/teams.go	prev := TeamStatsFor(s.PrevSeasonGames)	prev := TeamStatsFor(s.RecordGames)
+the table lists all 32 teams	analytics/teams.go	for _, team := range allTeams() {	for team := range stats {
+a team with no games shows dashes	analytics/teams.go	\t\tif len(st.Games) > 0 {\n\t\t\tr.WonLost	\t\tif true {\n\t\t\tr.WonLost
+cover % colours green to red	analytics/teams.go	heat(sec.Rows, "cover", "r",	heat(sec.Rows, "cover", "n",
+over % colours on the neutral scale	analytics/teams.go	heat(sec.Rows, "over", "n",	heat(sec.Rows, "over", "r",
+ties share their average rank	analytics/teams.go	pos := float64(below) + float64(same-1)/2	pos := float64(below)
+a team with nothing to rank gets no colour	analytics/teams.go	\t\tif !v.ok {\n\t\t\tcontinue\n\t\t}\n\t\tbelow	\t\tif !v.ok && false {\n\t\t\tcontinue\n\t\t}\n\t\tbelow
+only teams with a value are ranked	analytics/teams.go	if v := r.sortBy[key]; v.ok {	if v := r.sortBy[key]; true {
+sorting is high to low	analytics/teams.go	return a.v > b.v	return a.v < b.v
+teams with nothing to sort by go last	analytics/teams.go	if a.ok != b.ok {	if a.ok != b.ok && false {
+an unknown sort falls back to cover %	analytics/teams.go	if s.TeamSort == key {	if true {
+wins count ties as half	analytics/teams.go	float64(st.WonLost.P)/2	float64(st.WonLost.P)*0
+club sort ranks only decided club records	analytics/teams.go	"club":     {club[team].Pct(), club[team].Has()},	"club":     {club[team].Pct(), true},
+club record leaves Void out	analytics/teams.go	\t\tdefault:\n\t\t\tcontinue\n\t\t}\n\t\tout[team] = r	\t\tdefault:\n\t\t\tr.Add(0)\n\t\t}\n\t\tout[team] = r
+club record counts the picked team	analytics/teams.go	team := Team(abbr)	team := Team(abbr) + "x"
+sort links keep the moment	analytics/teams.go	return "/analytics?" + t.query + "&sort="	return "/analytics?" + "&sort="
+the handler passes ?sort= to the table	handlers/analytics.go	in.TeamSort = r.URL.Query().Get("sort")	in.TeamSort = ""	./handlers/
+a split row opens from its team cell	templates/partials/analytics_teams.html	aria-label="{{.Team}} splits"	aria-label="{{.Team}}"	./handlers/
