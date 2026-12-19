@@ -28,6 +28,27 @@ log="$work/app.log"
 
 go build -o "$bin" .
 
+# A smoke run stopped from outside (its shell killed, not Ctrl-C) skips its
+# cleanup and leaves its app holding the port. The pid file names that app;
+# stop it here, and only if it is still a smoke binary, so a rerun is a restart.
+pidfile="$(git rev-parse --git-dir)/nfl-smoke-$port.pid" # same path from any shell, never committed
+smoke_app_alive() { # kind pid: is that process still an nfl-app binary?
+  if [[ $1 == win ]]; then
+    tasklist //FI "PID eq $2" //FO CSV //NH 2>/dev/null | grep -qi '^"nfl-app'
+  else
+    ps -p "$2" -o comm= 2>/dev/null | grep -q nfl-app
+  fi
+}
+if [[ -f "$pidfile" ]]; then
+  read -r old_kind old_pid <"$pidfile" || true
+  if [[ -n "${old_pid:-}" ]] && smoke_app_alive "$old_kind" "$old_pid"; then
+    if [[ $old_kind == win ]]; then taskkill //PID "$old_pid" //F >/dev/null; else kill "$old_pid"; fi
+    for _ in $(seq 1 20); do smoke_app_alive "$old_kind" "$old_pid" || break; sleep 0.25; done
+    echo "stopped the previous smoke app (pid $old_pid) on port $port"
+  fi
+  rm -f "$pidfile"
+fi
+
 # Explicit env wins over .env (godotenv never overrides a variable already set).
 # SERVER_HOST=127.0.0.1: smoke only calls localhost, and a loopback listener
 # doesn't raise a Windows Firewall prompt for each new temp binary.
@@ -38,7 +59,8 @@ ENVIRONMENT=development DB_PORT=27018 DEVEL_DB_PORT=27018 SERVER_HOST=127.0.0.1 
   MCP_DEV_ACCESS="$dev_access" MCP_DEV_MEMBER_ID="$member" \
   "$bin" >"$log" 2>&1 &
 pid=$!
-cleanup() { kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$work"; }
+echo "posix $pid" >"$pidfile"
+cleanup() { kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$work" "$pidfile"; }
 trap cleanup EXIT
 
 for _ in $(seq 1 90); do
@@ -53,6 +75,17 @@ if ! grep -q "Database: .*:27018/" "$log"; then
 fi
 if ! grep -q "Server starting on" "$log"; then
   echo "SMOKE FAILED: server did not start"; cat "$log"; exit 1
+fi
+
+# On Windows, $pid is Git Bash's wrapper, not the app, and killing the shell
+# leaves the app running. Record the Windows pid that owns the port instead.
+if command -v netstat >/dev/null && command -v tasklist >/dev/null; then
+  for _ in $(seq 1 20); do
+    winpid=$(netstat -ano 2>/dev/null | grep -E "127\.0\.0\.1:$port +[^ ]+ +LISTENING" | awk '{print $NF}' | head -1)
+    [[ -n "$winpid" ]] && break
+    sleep 0.25
+  done
+  if [[ -n "${winpid:-}" ]] && smoke_app_alive win "$winpid"; then echo "win $winpid" >"$pidfile"; fi
 fi
 
 url="http://localhost:$port/mcp"
@@ -177,9 +210,9 @@ printf '\nSMOKE PASSED\n'
 
 if [[ "${SMOKE_SERVE:-}" == 1 ]]; then
   # Ctrl-C runs the cleanup trap. Killing this shell from outside does not, so
-  # then end the app itself: the process running $bin.
+  # the next run on this port stops the app (see the pid file above).
   echo "serving http://localhost:$port (dev database, dev access $dev_access)"
-  echo "stop: Ctrl-C here, or end the process running $bin"
+  echo "stop: Ctrl-C here, or rerun on port $port to restart"
   echo "agent test: claude mcp add --transport http parlay-local $url"
   wait "$pid"
 fi
