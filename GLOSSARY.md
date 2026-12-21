@@ -91,5 +91,9 @@ Covers divided by covers plus non-covers, for a team or a club member: **Push** 
 _Avoid_: Win %, ATS %
 
 **Going into Week**:
-**Analytics** as it stood before a week's games: that week's games, with every record counting only earlier weeks. Each season ends at **Season Final**, which counts every week and lists no games.
+**Analytics** as it stood before a week's games: that week's games, with every record counting only earlier weeks. Going into week 1, every record, team and club alike, counts last season's final records, labelled as such. A finished season ends at **Season Final**, which counts every week and lists no games. Members can step no further than the current week, and a season still being played has no **Season Final** yet.
 _Avoid_: Whole season, week filter
+
+**Game Days hit**:
+How many of a club member's **Game Days** scored, out of those they played, in the weeks **Analytics** counts. A day whose pick is still ungraded after its game kicks off counts in neither number until it is graded. Before 2025 the same count is **Parlays hit**, over each week's regular and bonus parlays.
+_Avoid_: Win days, streak

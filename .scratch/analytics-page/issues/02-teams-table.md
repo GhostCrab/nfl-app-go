@@ -49,3 +49,7 @@
 - "Favored by 7+" includes exactly 7. "After a loss" means after a straight-up loss, not a tie.
 - A team with no graded games yet shows dashes and sorts last; the splits show "–" with no record.
 - The splits open one team at a time or many: each team row toggles on its own.
+
+### Owner decisions (2026-12-21)
+
+The open decisions above that were club rules are settled in the spec, "Decisions (owner, 2026-12-21)". Code changes they need are in [ticket 05](05-owner-decisions-after-build.md).

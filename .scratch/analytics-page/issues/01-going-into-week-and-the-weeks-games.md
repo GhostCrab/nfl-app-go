@@ -63,3 +63,7 @@
 
 - The filter judges the picks for no particular member (-1). Every visitor, signed in or not, sees the same page, and a member's own picks count only once others can see them too.
 - A pick is filed under its game's week (from the loaded games) for the filter, not under its stored week field.
+
+### Owner decisions (2026-12-21)
+
+The open decisions above that were club rules are settled in the spec, "Decisions (owner, 2026-12-21)". Code changes they need are in [ticket 05](05-owner-decisions-after-build.md).

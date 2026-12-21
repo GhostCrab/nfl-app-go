@@ -1,6 +1,6 @@
 # Analytics page rebuild
 
-Status: resolved
+Status: ready-for-agent
 
 Vocabulary: [GLOSSARY.md](../../GLOSSARY.md), section "Analytics" (**Analytics**, **Cover**, **Cover %**, **Over %**, **Going into Week**, **Season Final**).
 
@@ -76,6 +76,19 @@ Sections, top to bottom:
 
 ### Removed from the page
 - The member leaderboard, superlatives, the team map, the old "League Statistics" block, and point differentials.
+
+## Decisions (owner, 2026-12-21)
+
+Settled after the build, from the tickets' open decisions. Code changes are in [ticket 05](issues/05-owner-decisions-after-build.md).
+
+- Going into week 1, the club tables (member table, grid, teams table's club column) count last season's graded picks, labelled like the team records ("Last season · 2025 final").
+- Going into week 1, the comparison hides its "Last season" row, since every other row already counts last season.
+- ‹ › stop at the current week. Season Final appears only once a season is finished. Changing season in the dropdown keeps the week.
+- The page opens at Season Final once every game of the season is completed, postponed or cancelled, and going into week 1 once the new season's schedule exists.
+- The teams table's club column counts spread picks only. It is titled "Club ATS", with a tooltip saying so; the grid's Spread view matches it.
+- Before 2025 the member table's last column is "Parlays hit", counting each week's regular, Thursday and Friday parlays.
+- A Game Day with a pick still ungraded after its game kicks off counts as neither played nor hit until it is graded. Before kickoff the pick stays hidden and the day reads from its graded picks alone.
+- Kept though not specified: the jump chips to each section, the Season Final note under the control, and the member table's green/red tints at 55%+/45%−.
 
 ## Decided without asking
 

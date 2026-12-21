@@ -57,3 +57,7 @@
 - A pending pick counts toward its day only once its game's posted start has passed (the Void rule), so it can't hint at a pick before its Reveal Time. Until then, a day with graded wins and a pending pick on a game not yet started still reads as hit.
 - A day holding only pending picks on started games counts as played, not hit.
 - A member whose only picks in scope are pending gets a table row with dashes for records, those days counted as played, and no grid row.
+
+### Owner decisions (2026-12-21)
+
+The open decisions above that were club rules are settled in the spec, "Decisions (owner, 2026-12-21)". Code changes they need are in [ticket 05](05-owner-decisions-after-build.md).
