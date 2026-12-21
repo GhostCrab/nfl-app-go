@@ -2,14 +2,19 @@
 # Start the app the way the owner would, check it boots cleanly, render the
 # dashboard and analytics pages, call /mcp, stop it.
 #
-#   scripts/smoke.sh               member 4, port 8097
+#   scripts/smoke.sh               member 4, this checkout's port (below)
 #   SMOKE_MEMBER=0 SMOKE_PORT=8098 scripts/smoke.sh
 #   SMOKE_WRITES=1 scripts/smoke.sh   also sets and restores one real pick in dev
 #   SMOKE_SERVE=1 scripts/smoke.sh    after the checks, leave the app up for a
-#                                     browser or agent test until stopped (Ctrl-C)
+#                                     browser or agent test until stopped (Ctrl-C).
+#                                     Pages may be framed by the site itself, so an
+#                                     agent can view one in a 390px-wide iframe
+#   SMOKE_STOP=1 scripts/smoke.sh     stop this checkout's served app, then exit
 #   SMOKE_DEV_ACCESS=0 ...            dev access off: /mcp needs a real sign-in,
 #                                     so the tool calls are skipped
 #
+# Each checkout has its own default port, so worktrees smoke side by side: the
+# main checkout uses 8097, a linked worktree 8100-8899 from a hash of its path.
 # It always runs against the dev database (mongodb-dev on port 27018, a copy of
 # ops data; refresh it with scripts/refresh_dev_db.sh), never ops, so writes made
 # while smoking (an agent's set_pick, the user seeder) land in dev. Background
@@ -18,19 +23,23 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-port="${SMOKE_PORT:-8097}"
+if [[ -n "${SMOKE_PORT:-}" ]]; then
+  port=$SMOKE_PORT
+elif [[ "$(git rev-parse --git-dir)" == "$(git rev-parse --git-common-dir)" ]]; then
+  port=8097
+else
+  port=$((8100 + $(pwd | cksum | cut -d' ' -f1) % 800))
+fi
 member="${SMOKE_MEMBER:-4}"
 dev_access=true
 [[ "${SMOKE_DEV_ACCESS:-1}" == 0 ]] && dev_access=false
-work=$(mktemp -d)
-bin="$work/nfl-app"
-log="$work/app.log"
-
-go build -o "$bin" .
+frames=false
+[[ "${SMOKE_SERVE:-}" == 1 ]] && frames=true
 
 # A smoke run stopped from outside (its shell killed, not Ctrl-C) skips its
 # cleanup and leaves its app holding the port. The pid file names that app;
 # stop it here, and only if it is still a smoke binary, so a rerun is a restart.
+# The git dir is per checkout, so this never stops another worktree's app.
 pidfile="$(git rev-parse --git-dir)/nfl-smoke-$port.pid" # same path from any shell, never committed
 smoke_app_alive() { # kind pid: is that process still an nfl-app binary?
   if [[ $1 == win ]]; then
@@ -48,6 +57,15 @@ if [[ -f "$pidfile" ]]; then
   fi
   rm -f "$pidfile"
 fi
+if [[ "${SMOKE_STOP:-}" == 1 ]]; then
+  echo "no smoke app left on port $port"
+  exit 0
+fi
+
+work=$(mktemp -d)
+bin="$work/nfl-app"
+log="$work/app.log"
+go build -o "$bin" .
 
 # Explicit env wins over .env (godotenv never overrides a variable already set).
 # SERVER_HOST=127.0.0.1: smoke only calls localhost, and a loopback listener
@@ -56,7 +74,7 @@ ENVIRONMENT=development DB_PORT=27018 DEVEL_DB_PORT=27018 SERVER_HOST=127.0.0.1 
   SERVER_PORT="$port" DEVEL_SERVER_PORT="$port" BEHIND_PROXY=false USE_TLS=false \
   BACKGROUND_UPDATER_ENABLED=false MOCK_UPDATER_ENABLED=false BACKUP_ENABLED=false \
   SMTP_HOST= LOG_FILE=false LOG_COLOR=false \
-  MCP_DEV_ACCESS="$dev_access" MCP_DEV_MEMBER_ID="$member" \
+  MCP_DEV_ACCESS="$dev_access" MCP_DEV_MEMBER_ID="$member" DEV_SAME_ORIGIN_FRAMES="$frames" \
   "$bin" >"$log" 2>&1 &
 pid=$!
 echo "posix $pid" >"$pidfile"
@@ -212,7 +230,8 @@ if [[ "${SMOKE_SERVE:-}" == 1 ]]; then
   # Ctrl-C runs the cleanup trap. Killing this shell from outside does not, so
   # the next run on this port stops the app (see the pid file above).
   echo "serving http://localhost:$port (dev database, dev access $dev_access)"
-  echo "stop: Ctrl-C here, or rerun on port $port to restart"
+  echo "stop: Ctrl-C here, or SMOKE_STOP=1 scripts/smoke.sh; rerun to restart"
+  echo "phone width: frame a page in a 390px iframe on this origin (same-origin frames are on)"
   echo "agent test: claude mcp add --transport http parlay-local $url"
   wait "$pid"
 fi

@@ -80,6 +80,7 @@ while IFS= read -r doc; do
   dir=$(dirname "$doc")
   while IFS= read -r p; do
     [[ "$p" =~ $named_only || -e "$p" || -e "$dir/$p" ]] && continue
+    git check-ignore -q -- "$p" && continue # ignored (backups/): absent from a fresh worktree
     grep -qF -- "/$p" <<<"$all_files" && continue
     stale+="$doc: $p"$'\n'
   done < <(grep -o '`[^` ]*`' "$doc" | tr -d '`' \
@@ -105,6 +106,20 @@ if python scripts/check_env_docs.py; then
   echo "ok"
 else
   echo "fix the README.md row (or config/config.go) so each variable's documented default is the code's"; fail=1
+fi
+
+step "added lines leave under/over IDs, Washington's alias and logo URLs to models"
+if [[ "${1:-}" == "--staged" ]]; then
+  added_diff=$(git diff --cached -U0 --diff-filter=ACMR -- '*.go' '*.html')
+else
+  added_diff=$( { git diff HEAD -U0 --diff-filter=ACMR -- '*.go' '*.html'
+    git ls-files --others --exclude-standard -- '*.go' '*.html' \
+      | while IFS= read -r f; do git diff --no-index -U0 /dev/null "$f" || true; done; } )
+fi
+if python scripts/check_team_codes.py <<<"$added_diff"; then
+  echo "guarded"
+else
+  echo "unguarded: use the models helper named under each line"; fail=1
 fi
 
 step "every ticket's mutations still apply (no tests run; scripts/mutate.sh -f runs them)"

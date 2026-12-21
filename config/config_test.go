@@ -61,6 +61,44 @@ func TestMCPDevAccessIsRefusedOutsideLocalDevelopment(t *testing.T) {
 	}
 }
 
+// Same-origin frames let an agent view a page in a narrow frame while smoke
+// serves it; like MCP dev access, they must never reach a public server.
+func TestDevSameOriginFramesAreRefusedOutsideLocalDevelopment(t *testing.T) {
+	tests := []struct {
+		name        string
+		behindProxy bool
+		useTLS      bool
+		wantErr     string
+	}{
+		{name: "on for a local plain-HTTP server"},
+		{name: "on behind the proxy is refused", behindProxy: true, wantErr: "BEHIND_PROXY"},
+		{name: "on with TLS is refused", useTLS: true, wantErr: "USE_TLS"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := validLocalConfig()
+			cfg.Server.DevSameOriginFrames = true
+			cfg.Server.BehindProxy = tt.behindProxy
+			cfg.Server.UseTLS = tt.useTLS
+			if tt.useTLS {
+				cfg.Server.CertFile, cfg.Server.KeyFile = "missing.crt", "missing.key"
+			}
+
+			err := cfg.Validate()
+
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Errorf("Validate() = %v, want no error", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("Validate() = %v, want an error naming %s", err, tt.wantErr)
+			}
+		})
+	}
+}
+
 // Rolling to a new season is a .env change alone: the configured season joins
 // the list of seasons with data without any Go source edit.
 func TestANewlyConfiguredSeasonJoinsTheSeasonsWithData(t *testing.T) {

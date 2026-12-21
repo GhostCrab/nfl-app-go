@@ -16,6 +16,13 @@ Tickets under `.scratch/<feature>/issues/` are worked one per session in a fixed
 
 Commit directly on `main`, one commit per step, unless the owner names another branch. The pre-commit hook runs `scripts/check.sh --staged`; fix what it reports rather than bypassing it. Pushing belongs to the owner.
 
+## Several tickets at once
+
+When a spec's tickets are built side by side (`/implement-spec`), each ticket gets its own worktree from `scripts/worktree.sh <branch> <integration branch>`. The built-in worktree isolation refuses this repo (a `c:` vs `C:` path mismatch). Each worktree smokes on its own port.
+
+- The foundation ticket's notes list the shared helpers it provides (team list, record totals, grading, formatting), so the parallel tickets reuse them rather than each writing its own.
+- Run `scripts/check.sh` after every merge into the integration branch, clean merges included: two branches can each add the same function and merge without a conflict into code that no longer builds.
+
 ## A small change with no ticket
 
 `/clear`, then `/implement <plain description>`. It builds the change, runs `scripts/check.sh`, runs `mattpocock-skills:code-review`, and commits on `main`. There is no ticket, so there are no Comments, Deploy notes or grilling step: say any judgement call in the final message instead. The owner runs `/retro` afterwards if they want it.

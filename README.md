@@ -252,6 +252,7 @@ When deployed as a systemd service:
 | `TLS_CERT_FILE` | `server.crt` | TLS certificate, with `USE_TLS=true` |
 | `TLS_KEY_FILE` | `server.key` | TLS key, with `USE_TLS=true` |
 | `BEHIND_PROXY` | `true` | Running behind reverse proxy. Set `false` for local runs |
+| `DEV_SAME_ORIGIN_FRAMES` | `false` | Dev only: pages may be framed by the site itself, so an agent can view one at phone width. `SMOKE_SERVE=1` turns it on. Refused with `BEHIND_PROXY=true` or `USE_TLS=true` |
 | `ENVIRONMENT` | `development` | Environment mode |
 | `JWT_SECRET` | *(required)* | JWT signing secret |
 | `CURRENT_SEASON` | `2026` | NFL season year |

@@ -49,6 +49,9 @@ type ServerConfig struct {
 	CertFile    string `json:"cert_file"`
 	KeyFile     string `json:"key_file"`
 	Environment string `json:"environment"`
+	// DevSameOriginFrames lets the site frame its own pages, so an agent can
+	// view one in a phone-width frame while smoke serves it. Local only.
+	DevSameOriginFrames bool `json:"dev_same_origin_frames"`
 }
 
 // DefaultDatabaseName is the app's database when DB_NAME is unset. The test
@@ -157,6 +160,8 @@ func Load() (*Config, error) {
 			CertFile:    getEnv("TLS_CERT_FILE", "server.crt"),
 			KeyFile:     getEnv("TLS_KEY_FILE", "server.key"),
 			Environment: environment,
+
+			DevSameOriginFrames: getBoolEnv("DEV_SAME_ORIGIN_FRAMES", false),
 		},
 		Database: DatabaseConfig{
 			Host:     getEnv("DB_HOST", "p5server"),
@@ -233,6 +238,16 @@ func (c *Config) Validate() error {
 		}
 		if c.MCP.DevMemberID < 0 {
 			return fmt.Errorf("MCP_DEV_ACCESS=true needs MCP_DEV_MEMBER_ID set to the club member to act as")
+		}
+	}
+
+	// Same-origin frames loosen clickjacking protection, so local only too
+	if c.Server.DevSameOriginFrames {
+		if c.Server.BehindProxy {
+			return fmt.Errorf("DEV_SAME_ORIGIN_FRAMES=true with BEHIND_PROXY=true: same-origin frames are for local development only")
+		}
+		if c.Server.UseTLS {
+			return fmt.Errorf("DEV_SAME_ORIGIN_FRAMES=true with USE_TLS=true: same-origin frames are for local development only")
 		}
 	}
 

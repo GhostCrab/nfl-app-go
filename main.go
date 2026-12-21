@@ -318,7 +318,10 @@ func main() {
 	r := mux.NewRouter()
 
 	// Add security middleware
-	r.Use(middleware.SecurityMiddleware)
+	r.Use(middleware.SecurityHeaders(cfg.Server.DevSameOriginFrames))
+	if cfg.Server.DevSameOriginFrames {
+		logging.Warn("DEV_SAME_ORIGIN_FRAMES is on: pages may be framed by this site. Local development only.")
+	}
 
 	// Add no-cache middleware for development only
 	isDevelopment := cfg.App.IsDevelopment
