@@ -15,6 +15,7 @@ import (
 
 type fakeAnalyticsData struct {
 	games map[int][]models.Game
+	picks map[int][]models.Pick
 }
 
 func (f fakeAnalyticsData) GetGamesBySeason(season int) ([]models.Game, error) {
@@ -22,7 +23,7 @@ func (f fakeAnalyticsData) GetGamesBySeason(season int) ([]models.Game, error) {
 }
 
 func (f fakeAnalyticsData) GetPicksForAnalytics(ctx context.Context, season int) ([]models.Pick, error) {
-	return nil, nil
+	return f.picks[season], nil
 }
 
 func (f fakeAnalyticsData) GetAllUsers() ([]models.User, error) {
@@ -95,6 +96,58 @@ func TestAnalyticsDirectLoadsReturnThePage(t *testing.T) {
 				t.Errorf("%s: page lacks %q", tt.url, w)
 			}
 		}
+	}
+}
+
+// Members step no further than the current week, and a season still being
+// played has no Season Final. A URL past it still returns the page, at the
+// current week.
+func TestAnalyticsStopsAtTheCurrentWeek(t *testing.T) {
+	game := func(id, week int, kickoff string, state models.GameState) models.Game {
+		return models.Game{ID: id, Season: 2026, Week: week, Date: analyticsPacific(t, kickoff), Away: "GB", Home: "DET",
+			State: state, AwayScore: 20, HomeScore: 24, Odds: &models.Odds{Spread: -3, OU: 44.5}}
+	}
+	data := fakeAnalyticsData{games: map[int][]models.Game{2026: {
+		game(1, 1, "2026-09-13 10:00", models.GameStateCompleted),
+		game(2, 2, "2026-09-20 10:00", models.GameStateCompleted),
+		game(3, 3, "2026-09-27 10:00", models.GameStateScheduled),
+		game(4, 18, "2027-01-10 10:00", models.GameStateScheduled),
+	}}}
+	models.RegisterSchedule(2026, data.games[2026])
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026)
+	h.SetClock(func() time.Time { return analyticsPacific(t, "2026-09-22 12:00") })
+
+	for _, url := range []string{"/analytics", "/analytics?season=2026&week=3", "/analytics?season=2026&week=9", "/analytics?season=2026&week=final"} {
+		rec := httptest.NewRecorder()
+		h.ShowAnalytics(rec, httptest.NewRequest(http.MethodGet, url, nil))
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s: status %d; want 200", url, rec.Code)
+			continue
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, "selected>Going into Week 3<") {
+			t.Errorf("%s: not at the current week, going into week 3", url)
+		}
+		if strings.Contains(body, `id="an-next"`) {
+			t.Errorf("%s: › steps past the current week", url)
+		}
+		if strings.Contains(body, ">Going into Week 4<") || strings.Contains(body, ">Season Final<") {
+			t.Errorf("%s: the week dropdown lists a moment past the current week", url)
+		}
+		if !strings.Contains(body, `id="an-prev"`) || !strings.Contains(body, ">Going into Week 2<") {
+			t.Errorf("%s: earlier weeks unreachable", url)
+		}
+	}
+
+	// A finished season keeps every week and its Season Final.
+	rec := httptest.NewRecorder()
+	h.ShowAnalytics(rec, httptest.NewRequest(http.MethodGet, "/analytics?season=2025&week=18", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("2025 week 18: status %d; want 200", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `id="an-next"`) || !strings.Contains(body, ">Season Final<") {
+		t.Errorf("2025 week 18: Season Final unreachable")
 	}
 }
 

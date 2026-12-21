@@ -281,11 +281,11 @@ func TestMemberGameDaysHit(t *testing.T) {
 	}
 }
 
-// Any pending pick zeroes its Game Day (or parlay before 2025), once its game
-// has started: a day with two wins and a pending pick is played, not hit. The
-// pending pick enters no record. A pending pick on a game not yet started is
-// not counted at all, so it can't hint at a pick before its Reveal Time.
-func TestPendingPickZeroesItsDay(t *testing.T) {
+// A Game Day (or parlay before 2025) holding a pick still ungraded after its
+// game's posted start counts as neither played nor hit until it is graded. A
+// pending pick on a game not yet started stays invisible, so its day reads
+// from its graded picks alone. A pending pick enters no record.
+func TestDayWithAnUngradedStartedPickWaits(t *testing.T) {
 	noLine := final(t, 3, 2026, 1, "2026-09-13 13:25", "SF", 20, "SEA", 24, -3, 44)
 	noLine.Odds = nil // completed without a line: its picks stay pending
 	later := scheduled(t, 6, 2026, 2, "2026-09-20 17:20", "DET", "GB", -3, 41)
@@ -303,40 +303,43 @@ func TestPendingPickZeroesItsDay(t *testing.T) {
 	W, P := models.PickResultWin, models.PickResultPending
 	picks := []models.Pick{
 		spreadPick(t, 1, 1, "KC", W), // Sunday 9/13: two wins and a pending pick
-		spreadPick(t, 1, 2, "NE", W), //
+		spreadPick(t, 1, 2, "NE", W), // on a started game: waits
 		spreadPick(t, 1, 3, "SEA", P),
 		spreadPick(t, 1, 4, "PHI", W), // Sunday 9/20: two wins, and a pending pick
-		spreadPick(t, 1, 5, "NYG", W), // on a game not started at "now"
+		spreadPick(t, 1, 5, "NYG", W), // on a game not started at "now": hit
 		spreadPick(t, 1, 6, "GB", P),
-		spreadPick(t, 1, 7, "MIN", P), // Monday 9/14: only a pending pick, played
+		spreadPick(t, 1, 7, "MIN", P), // Monday 9/14: only a pending pick: waits
 	}
 	bySeason := map[int][]models.Game{2026: games}
 	sec := BuildMembers(NewScope(Inputs{Moment: Moment{Season: 2026, Final: true}, Games: bySeason, Picks: picks,
 		Members: []models.User{ann}, Now: pacific(t, "2026-09-20 16:00")}))
 	r := memberRow(t, sec, "Ann")
-	if r.DaysHit != 1 || r.DaysPlayed != 3 {
-		t.Errorf("Game Days hit %d of %d; want 1 of 3 (9/13 zeroed by its pending pick, 9/14 only pending)", r.DaysHit, r.DaysPlayed)
+	if r.DaysHit != 1 || r.DaysPlayed != 1 {
+		t.Errorf("Game Days hit %d of %d; want 1 of 1 (9/13 and 9/14 wait for grading, 9/20 reads its graded picks)", r.DaysHit, r.DaysPlayed)
 	}
 	if r.Spread.String() != "4-0" || r.MostPicked.Picks != 1 {
 		t.Errorf("spread %s, most picked %+v; want 4-0 with no pending pick counted", r.Spread, r.MostPicked)
 	}
 }
 
-// Before 2025 a pending pick zeroes its week's parlay the same way.
-func TestPendingPickZeroesAParlayBefore2025(t *testing.T) {
+// Before 2025 a parlay holding an ungraded started pick waits the same way.
+func TestParlayWithAnUngradedStartedPickWaitsBefore2025(t *testing.T) {
 	noLine := final(t, 3, 2024, 5, "2024-10-07 17:15", "NO", 20, "KC", 24, -5, 43)
 	noLine.Odds = nil
 	games := []models.Game{
 		final(t, 1, 2024, 5, "2024-10-06 10:00", "BUF", 20, "HOU", 24, -1, 47),
 		final(t, 2, 2024, 5, "2024-10-06 13:00", "CLE", 20, "PHI", 24, -9, 42),
 		noLine,
+		final(t, 4, 2024, 6, "2024-10-13 10:00", "BUF", 20, "HOU", 24, -1, 47),
+		final(t, 5, 2024, 6, "2024-10-13 13:00", "CLE", 20, "PHI", 24, -9, 42),
 	}
 	W := models.PickResultWin
 	sec := membersAt(t, Moment{Season: 2024, Final: true}, games, []models.User{ann},
-		spreadPick(t, 1, 1, "HOU", W), spreadPick(t, 1, 2, "PHI", W), spreadPick(t, 1, 3, "KC", models.PickResultPending))
+		spreadPick(t, 1, 1, "HOU", W), spreadPick(t, 1, 2, "PHI", W), spreadPick(t, 1, 3, "KC", models.PickResultPending),
+		spreadPick(t, 1, 4, "HOU", W), spreadPick(t, 1, 5, "PHI", W))
 	r := memberRow(t, sec, "Ann")
-	if r.DaysHit != 0 || r.DaysPlayed != 1 {
-		t.Errorf("Parlays hit %d of %d; want 0 of 1", r.DaysHit, r.DaysPlayed)
+	if r.DaysHit != 1 || r.DaysPlayed != 1 {
+		t.Errorf("Parlays hit %d of %d; want 1 of 1 (week 5 waits for grading)", r.DaysHit, r.DaysPlayed)
 	}
 }
 

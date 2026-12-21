@@ -20,7 +20,7 @@
             <th>Schedule</th>
             <th>Last 3</th>
             <th>Last 5</th>
-            <th>{{template "analytics-teams-sort" ($t.Link "club" "Club")}}</th>
+            <th title="Spread picks only: the club's graded spread picks on the team">{{template "analytics-teams-sort" ($t.Link "club" "Club ATS")}}</th>
         </tr></thead>
         {{range $t.Rows}}
         <tbody>

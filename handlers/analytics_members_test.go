@@ -78,3 +78,52 @@ func TestAnalyticsClubMembersRender(t *testing.T) {
 		t.Errorf("Member Two shows %d times; want 1 (a table row, no grid row)", n)
 	}
 }
+
+// section cuts one section of the page out of its HTML, by id.
+func section(t *testing.T, body, id string) string {
+	t.Helper()
+	start := strings.Index(body, `<section id="`+id+`"`)
+	if start < 0 {
+		t.Fatalf("page has no section %q", id)
+	}
+	end := strings.Index(body[start:], "</section>")
+	if end < 0 {
+		t.Fatalf("section %q never closes", id)
+	}
+	return body[start : start+end]
+}
+
+// Going into week 1 the club tables count last season's graded picks and say
+// so with the team records' label.
+func TestAnalyticsClubTablesGoingIntoWeek1UseLastSeason(t *testing.T) {
+	det, _ := models.ESPNTeamID("DET")
+	data := fakeAnalyticsData{
+		games: map[int][]models.Game{
+			2025: {{ID: 1, Season: 2025, Week: 3, Date: analyticsPacific(t, "2025-09-21 10:00"), Away: "GB", Home: "DET",
+				State: models.GameStateCompleted, AwayScore: 10, HomeScore: 30, Odds: &models.Odds{Spread: -3, OU: 44}}},
+			2026: {{ID: 2, Season: 2026, Week: 1, Date: analyticsPacific(t, "2026-09-13 10:00"), Away: "GB", Home: "DET",
+				State: models.GameStateScheduled, Odds: &models.Odds{Spread: -3, OU: 44}}},
+		},
+		picks: map[int][]models.Pick{2025: {{UserID: 0, GameID: 1, TeamID: det, PickType: models.PickTypeSpread, Result: models.PickResultWin}}},
+	}
+	models.RegisterSchedule(2026, data.games[2026])
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026)
+	h.SetClock(func() time.Time { return analyticsPacific(t, "2026-09-01 12:00") })
+
+	rec := httptest.NewRecorder()
+	h.ShowAnalytics(rec, httptest.NewRequest(http.MethodGet, "/analytics?season=2026&week=1", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	members := section(t, body, "an-members")
+	if n := strings.Count(members, "Last season · 2025 final"); n != 2 {
+		t.Errorf("club member tables carry the last-season label %d times; want 2 (table and grid)", n)
+	}
+	if !strings.Contains(members, "100% <small>1-0</small>") {
+		t.Errorf("member table lacks last season's 1-0 spread record")
+	}
+	if teams := section(t, body, "an-teams"); !strings.Contains(teams, "Last season · 2025 final") || !strings.Contains(teams, "<td>1-0</td>") {
+		t.Errorf("teams table lacks the last-season label or the club's 1-0 on DET")
+	}
+}

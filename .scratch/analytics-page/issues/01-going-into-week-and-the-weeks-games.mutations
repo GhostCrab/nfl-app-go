@@ -7,7 +7,7 @@ last season's records come from the season before	analytics/moment.go	\t\treturn
 the page opens at Season Final once the season is settled	analytics/moment.go	\tif settled {	\tif settled && false {
 with no schedule the page opens at last season's Season Final	analytics/moment.go	\tif len(games) == 0 {	\tif len(games) == 0 && false {
 an unknown season gives the default	analytics/moment.go	if err != nil || !models.IsSeasonWithData(season, currentSeason) {	if err != nil {
-Season Final follows week 18	analytics/moment.go	\tcase !m.Final:\n\t\treturn Moment{Season: m.Season, Final: true}, true	\tcase !m.Final && false:\n\t\treturn Moment{Season: m.Season, Final: true}, true
+Season Final follows week 18	analytics/moment.go	\tcase !m.Final:\n\t\tnext = Moment{Season: m.Season, Final: true}	\tcase !m.Final && false:\n\t\tnext = Moment{Season: m.Season, Final: true}
 week 1 steps back to last season's Season Final	analytics/moment.go	\t\treturn Moment{Season: m.Season - 1, Final: true}, true	\t\treturn Moment{Season: m.Season - 1, Week: LastWeek}, true
 pending picks never enter the scope	analytics/scope.go	case models.PickResultWin, models.PickResultLoss, models.PickResultPush:	case models.PickResultWin, models.PickResultLoss, models.PickResultPush, models.PickResultPending:
 a Void pick waits for its game's posted start	analytics/scope.go	case models.PickResultVoid:\n\t\t\tif started {	case models.PickResultVoid:\n\t\t\tif true {

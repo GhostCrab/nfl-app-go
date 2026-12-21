@@ -22,6 +22,10 @@ type Moment struct {
 // season's Season Final once every game is settled. With no schedule for the
 // configured season yet, it opens at the season before's Season Final.
 // games is the configured season's schedule.
+//
+// It is also the latest moment members may reach: ParseMoment, Next and
+// SeasonMoments stop there, so a season still being played has no Season
+// Final.
 func DefaultMoment(currentSeason int, games []models.Game, now time.Time) Moment {
 	if len(games) == 0 {
 		return Moment{Season: currentSeason - 1, Final: true}
@@ -36,9 +40,9 @@ func DefaultMoment(currentSeason int, games []models.Game, now time.Time) Moment
 	if settled {
 		return Moment{Season: currentSeason, Final: true}
 	}
-	week := models.CurrentWeekOrFallback(currentSeason, now)
-	if week < 1 || week > LastWeek {
-		return Moment{Season: currentSeason, Final: true}
+	week := models.CurrentWeekOrFallback(currentSeason, now) // 1 or later
+	if week > LastWeek {                                     // the calendar fallback runs on; the season isn't finished
+		week = LastWeek
 	}
 	return Moment{Season: currentSeason, Week: week}
 }
@@ -46,22 +50,65 @@ func DefaultMoment(currentSeason int, games []models.Game, now time.Time) Moment
 // ParseMoment reads the season and week query values ("1".."18" or "final").
 // A missing or unknown season gives def. A season with no week gives def when
 // it is def's season, and that season's Season Final otherwise; so does a week
-// that isn't one.
+// that isn't one. def is also the latest moment (DefaultMoment): anything past
+// it gives def, the nearest moment members may reach.
 func ParseMoment(seasonParam, weekParam string, currentSeason int, def Moment) Moment {
 	season, err := strconv.Atoi(seasonParam)
 	if err != nil || !models.IsSeasonWithData(season, currentSeason) {
 		return def
 	}
-	if weekParam == "final" {
+	week, err := strconv.Atoi(weekParam)
+	if err != nil || week < 1 || week > LastWeek {
+		if weekParam != "final" && season == def.Season {
+			return def
+		}
+		week = LastWeek + 1 // Season Final
+	}
+	if m := momentAt(season, week); !m.After(def) {
+		return m
+	}
+	return def
+}
+
+// After reports whether m comes later than o: a later season, a later week,
+// or Season Final after week 18.
+func (m Moment) After(o Moment) bool {
+	if m.Season != o.Season {
+		return m.Season > o.Season
+	}
+	return m.order() > o.order()
+}
+
+// order places a moment within its season: weeks 1..18, then Season Final at
+// LastWeek+1. momentAt is its reverse.
+func (m Moment) order() int {
+	if m.Final {
+		return LastWeek + 1
+	}
+	return m.Week
+}
+
+// momentAt is the season's moment at order: a week, or Season Final past
+// LastWeek.
+func momentAt(season, order int) Moment {
+	if order > LastWeek {
 		return Moment{Season: season, Final: true}
 	}
-	if week, err := strconv.Atoi(weekParam); err == nil && week >= 1 && week <= LastWeek {
-		return Moment{Season: season, Week: week}
+	return Moment{Season: season, Week: order}
+}
+
+// SeasonMoments are a season's moments members may reach, in order: weeks
+// 1..18 and Season Final, stopping at latest.
+func SeasonMoments(season int, latest Moment) []Moment {
+	var out []Moment
+	for o := 1; o <= LastWeek+1; o++ {
+		m := momentAt(season, o)
+		if m.After(latest) {
+			break
+		}
+		out = append(out, m)
 	}
-	if season == def.Season {
-		return def
-	}
-	return Moment{Season: season, Final: true}
+	return out
 }
 
 // Prev is the moment before this one: the week before, week 18 before Season
@@ -79,18 +126,20 @@ func (m Moment) Prev(currentSeason int) (Moment, bool) {
 	return Moment{}, false
 }
 
-// Next is the moment after this one, the reverse of Prev. ok is false at the
-// configured season's Season Final.
-func (m Moment) Next(currentSeason int) (Moment, bool) {
+// Next is the moment after this one, the reverse of Prev. ok is false at
+// latest (DefaultMoment), the furthest members may step.
+func (m Moment) Next(latest Moment) (Moment, bool) {
+	next := Moment{Season: m.Season + 1, Week: 1}
 	switch {
 	case !m.Final && m.Week < LastWeek:
-		return Moment{Season: m.Season, Week: m.Week + 1}, true
+		next = Moment{Season: m.Season, Week: m.Week + 1}
 	case !m.Final:
-		return Moment{Season: m.Season, Final: true}, true
-	case models.IsSeasonWithData(m.Season+1, currentSeason):
-		return Moment{Season: m.Season + 1, Week: 1}, true
+		next = Moment{Season: m.Season, Final: true}
 	}
-	return Moment{}, false
+	if next.After(latest) {
+		return Moment{}, false
+	}
+	return next, true
 }
 
 // LastSeasonRecords reports whether records come from last season's final

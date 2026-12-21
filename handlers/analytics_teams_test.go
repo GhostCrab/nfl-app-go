@@ -37,6 +37,7 @@ func TestAnalyticsTeamsTableSorts(t *testing.T) {
 		`href="/analytics?season=2026&amp;week=2&amp;sort=over#an-teams"`,
 		`sort=avgcover#an-teams" class="on"`,
 		"KC splits", "Favored by 7", "After a loss",
+		`<th title="Spread picks only: the club's graded spread picks on the team">`, ">Club ATS<",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page lacks %q", want)

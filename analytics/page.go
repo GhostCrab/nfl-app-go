@@ -7,10 +7,10 @@ import "nfl-app-go/models"
 // template block in templates/partials/analytics_<section>.html.
 type Page struct {
 	Moment       Moment
-	Prev, Next   *Moment // ‹ and ›; nil at the ends of the seasons with data
-	Seasons      []int   // the season dropdown, oldest first
-	Weeks        []Moment
-	RecordsLabel string // which games the records count, e.g. "2026 weeks 1–4"
+	Prev, Next   *Moment  // ‹ and ›; nil at the first season with data and at the latest moment
+	Seasons      []int    // the season dropdown, oldest first
+	Weeks        []Moment // the week dropdown: the season's moments up to the latest
+	RecordsLabel string   // which games the records count, e.g. "2026 weeks 1–4"
 
 	Games   GamesSection   // games.go
 	Teams   TeamsSection   // teams.go
@@ -18,8 +18,9 @@ type Page struct {
 	Trends  TrendsSection  // trends.go
 }
 
-// BuildPage builds every section for the scope's moment.
-func BuildPage(s Scope, currentSeason int) Page {
+// BuildPage builds every section for the scope's moment. latest is the
+// furthest moment members may reach (DefaultMoment).
+func BuildPage(s Scope, currentSeason int, latest Moment) Page {
 	p := Page{
 		Moment:       s.Moment,
 		Seasons:      models.SeasonsWithData(currentSeason),
@@ -32,12 +33,9 @@ func BuildPage(s Scope, currentSeason int) Page {
 	if m, ok := s.Moment.Prev(currentSeason); ok {
 		p.Prev = &m
 	}
-	if m, ok := s.Moment.Next(currentSeason); ok {
+	if m, ok := s.Moment.Next(latest); ok {
 		p.Next = &m
 	}
-	for w := 1; w <= LastWeek; w++ {
-		p.Weeks = append(p.Weeks, Moment{Season: s.Moment.Season, Week: w})
-	}
-	p.Weeks = append(p.Weeks, Moment{Season: s.Moment.Season, Final: true})
+	p.Weeks = SeasonMoments(s.Moment.Season, latest)
 	return p
 }

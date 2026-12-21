@@ -95,8 +95,8 @@ type MemberRow struct {
 	Best, Worst *TeamPicks
 
 	// DaysHit of DaysPlayed: the member's Game Days (parlays before 2025)
-	// that scored. Void counts like a push; a pending pick on a started game
-	// zeroes its day, as in club scoring.
+	// that scored. Void counts like a push. A day holding a pick still
+	// ungraded after its game's posted start counts in neither until graded.
 	DaysHit, DaysPlayed int
 }
 
@@ -126,8 +126,8 @@ type member struct {
 	spreadTeams, totalTeams map[string]*Record
 	// days groups the member's picks, Void included, by scoring unit.
 	days map[string][]models.Pick
-	// pendingDays are the scoring units holding a pending pick, which zeroes
-	// the day.
+	// pendingDays are the scoring units holding a pending pick on a started
+	// game: they count as neither played nor hit until it is graded.
 	pendingDays map[string]bool
 	// graded is true when the member has a graded or Void pick in scope, which
 	// puts them in the grid.
@@ -168,16 +168,11 @@ func BuildMembers(s Scope) MembersSection {
 			m.countSpread(p, g, margin)
 		}
 	}
-	// A pending pick only marks its day as played and not hit. It enters no
-	// record and no grid cell, and never renders.
+	// A pending pick only holds its day back from Game Days hit until it is
+	// graded. It enters no record and no grid cell, and never renders.
 	for _, p := range s.pending {
 		if g, ok := s.GameByID[p.GameID]; ok {
-			unit := dayKey(g, modern)
-			m := get(p.UserID)
-			if _, played := m.days[unit]; !played {
-				m.days[unit] = nil // a day with only pending picks is still played
-			}
-			m.pendingDays[unit] = true
+			get(p.UserID).pendingDays[dayKey(g, modern)] = true
 		}
 	}
 
@@ -228,12 +223,15 @@ func dayKey(g models.Game, modern bool) string {
 // counted.
 func (m *member) finish(modern bool) {
 	for unit, picks := range m.days {
+		if m.pendingDays[unit] {
+			continue // waits for its ungraded pick
+		}
 		points := models.CalculateParlayPoints(picks)
 		if modern {
 			points = models.CalculateDailyParlayPoints(picks)
 		}
 		m.row.DaysPlayed++
-		if points > 0 && !m.pendingDays[unit] {
+		if points > 0 {
 			m.row.DaysHit++
 		}
 	}

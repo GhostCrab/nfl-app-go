@@ -18,8 +18,8 @@ type AnalyticsGames interface {
 }
 
 // AnalyticsPicks is the club picks the Analytics page reads: a season's picks,
-// any result. The page counts graded ones, and pending ones only to zero a
-// Game Day.
+// any result. The page counts graded ones, and pending ones only to hold a
+// Game Day back from Game Days hit until they are graded.
 type AnalyticsPicks interface {
 	GetPicksForAnalytics(ctx context.Context, season int) ([]models.Pick, error)
 }
@@ -57,7 +57,8 @@ func NewAnalyticsHandler(templates *template.Template, games AnalyticsGames, pic
 func (h *AnalyticsHandler) SetClock(now func() time.Time) { h.now = now }
 
 // ShowAnalytics renders the page for the ?season=&week= moment (week "1".."18"
-// or "final"), defaulting to the current week. HTMX navigation gets the same
+// or "final"), defaulting to the current week. A moment past the current week
+// (or Season Final of a season still being played) shows the current week. HTMX navigation gets the same
 // full page and selects #analytics-root from it.
 func (h *AnalyticsHandler) ShowAnalytics(w http.ResponseWriter, r *http.Request) {
 	logger := logging.WithPrefix("Analytics")
@@ -111,7 +112,7 @@ func (h *AnalyticsHandler) ShowAnalytics(w http.ResponseWriter, r *http.Request)
 	}{
 		Title: "Analytics",
 		User:  middleware.GetUserFromContext(r),
-		Page:  analytics.BuildPage(analytics.NewScope(in), h.currentSeason),
+		Page:  analytics.BuildPage(analytics.NewScope(in), h.currentSeason, def),
 	}
 	if err := h.templates.ExecuteTemplate(w, "analytics-page", data); err != nil {
 		logger.Errorf("template: %v", err)

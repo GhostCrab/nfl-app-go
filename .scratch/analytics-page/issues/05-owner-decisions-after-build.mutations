@@ -1,0 +1,17 @@
+# Ticket 05 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
+# Fields are tab-separated: label, file, old, new, packages.
+a moment past the latest gives the latest	analytics/moment.go	if m := momentAt(season, week); !m.After(def) {	if m := momentAt(season, week); true {
+the next arrow stops at the latest moment	analytics/moment.go	if next.After(latest) {	if next.After(latest) && false {
+the week dropdown stops at the latest moment	analytics/moment.go	if m.After(latest) {	if m.After(latest) && false {
+a later season comes after	analytics/moment.go	return m.Season > o.Season	return m.Season < o.Season
+Season Final comes after week 18	analytics/moment.go	return LastWeek + 1	return LastWeek
+Season Final waits for a finished season	analytics/moment.go	\t\tweek = LastWeek\n	\t\treturn Moment{Season: currentSeason, Final: true}\n
+the page stops at the default moment	handlers/analytics.go	analytics.BuildPage(analytics.NewScope(in), h.currentSeason, def)	analytics.BuildPage(analytics.NewScope(in), h.currentSeason, analytics.Moment{Season: h.currentSeason, Final: true})	./handlers/
+going into week 1 the comparison hides Last season	analytics/games.go	if !s.Moment.LastSeasonRecords() {	if !s.Moment.LastSeasonRecords() || true {
+from week 2 the comparison shows Last season	analytics/games.go	if !s.Moment.LastSeasonRecords() {	if !s.Moment.LastSeasonRecords() && false {
+a day with an ungraded started pick waits	analytics/members.go	if m.pendingDays[unit] {	if m.pendingDays[unit] && false {
+a started pending pick marks its day	analytics/members.go	get(p.UserID).pendingDays[dayKey(g, modern)] = true	get(p.UserID).pendingDays[dayKey(g, modern)] = false
+the club column is titled Club ATS	templates/partials/analytics_teams.html	($t.Link "club" "Club ATS")	($t.Link "club" "Club")	./handlers/
+the club column's tooltip says spread picks only	templates/partials/analytics_teams.html	<th title="Spread picks only	<th data-note="Spread picks only	./handlers/
+the member table carries the records label	templates/partials/analytics_members.html	graded picks only · records: {{.RecordsLabel}} ·	graded picks only ·	./handlers/
+the grid carries the records label	templates/partials/analytics_members.html	graded picks only · records: {{$.RecordsLabel}}</small>	graded picks only</small>	./handlers/

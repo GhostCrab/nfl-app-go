@@ -122,9 +122,12 @@ func gameRow(s Scope, g models.Game, stats, prev map[string]TeamStats) GameRow {
 			row.Rows = append(row.Rows, recordRow("As favorite / underdog", a.Favorite, h.Underdog))
 		}
 	}
+	row.Rows = append(row.Rows, recordRow("Road / home", a.Road, h.Home))
+	// Going into week 1 every row already counts last season.
+	if !s.Moment.LastSeasonRecords() {
+		row.Rows = append(row.Rows, recordRow("Last season", prev[away].Cover, prev[home].Cover))
+	}
 	row.Rows = append(row.Rows,
-		recordRow("Road / home", a.Road, h.Home),
-		recordRow("Last season", prev[away].Cover, prev[home].Cover),
 		numberRow("Avg cover margin", Signed(a.AvgCover()), Signed(h.AvgCover()), a.AvgCover(), h.AvgCover(), marginScale, len(a.Games) > 0, len(h.Games) > 0),
 		recordRow("Games to the over", a.Over, h.Over),
 		numberRow("Strength of schedule", strconv.Itoa(a.SOS())+"%", strconv.Itoa(h.SOS())+"%", float64(a.SOS()-50), float64(h.SOS()-50), scheduleScale, len(a.Games) > 0, len(h.Games) > 0),

@@ -1,6 +1,7 @@
 package analytics
 
 import (
+	"strings"
 	"testing"
 
 	"nfl-app-go/models"
@@ -51,6 +52,16 @@ func TestDefaultMomentIsSeasonFinalOnceTheSeasonIsSettled(t *testing.T) {
 	}
 }
 
+// Season Final waits for a finished season even when the calendar fallback
+// (no indexed schedule) runs past week 18: the page stays going into week 18.
+func TestDefaultMomentWaitsForAFinishedSeason(t *testing.T) {
+	games := []models.Game{scheduled(t, 1, 2031, 18, "2032-01-04 10:00", "SF", "SEA", 1, 44)} // never indexed
+	got := DefaultMoment(2031, games, pacific(t, "2032-02-20 12:00"))
+	if want := (Moment{Season: 2031, Week: LastWeek}); got != want {
+		t.Errorf("DefaultMoment = %+v; want %+v", got, want)
+	}
+}
+
 // Between seasons, once CURRENT_SEASON moves on but before the new schedule
 // exists, the page opens at the finished season's Season Final.
 func TestDefaultMomentFallsBackToLastSeasonFinalWithNoSchedule(t *testing.T) {
@@ -60,6 +71,8 @@ func TestDefaultMomentFallsBackToLastSeasonFinalWithNoSchedule(t *testing.T) {
 	}
 }
 
+// def is also the latest moment members may reach: a week past it, or Season
+// Final of a season still being played, gives def.
 func TestParseMoment(t *testing.T) {
 	def := Moment{Season: 2026, Week: 5}
 	tests := []struct {
@@ -68,8 +81,10 @@ func TestParseMoment(t *testing.T) {
 	}{
 		{"", "", def},
 		{"2026", "", def},
-		{"2026", "9", Moment{Season: 2026, Week: 9}},
-		{"2026", "final", Moment{Season: 2026, Final: true}},
+		{"2026", "3", Moment{Season: 2026, Week: 3}},
+		{"2026", "5", def},
+		{"2026", "9", def},
+		{"2026", "final", def},
 		{"2024", "", Moment{Season: 2024, Final: true}},
 		{"2024", "1", Moment{Season: 2024, Week: 1}},
 		{"2024", "19", Moment{Season: 2024, Final: true}},
@@ -85,31 +100,86 @@ func TestParseMoment(t *testing.T) {
 	}
 }
 
+// With no schedule for the configured season, the latest moment is last
+// season's Season Final, so no moment of the configured season is reachable.
+func TestParseMomentWithNoScheduleStopsAtLastSeasonFinal(t *testing.T) {
+	def := Moment{Season: 2026, Final: true}
+	if got := ParseMoment("2027", "1", 2027, def); got != def {
+		t.Errorf("ParseMoment(2027, 1) = %+v; want %+v", got, def)
+	}
+}
+
 // ‹ and › step one week; Season Final follows week 18 and leads into the next
-// season's week 1. The ends of the seasons with data have no step.
+// season's week 1. › stops at the latest moment: the current week, or Season
+// Final once the season is finished. The first season with data has no ‹.
 func TestMomentSteps(t *testing.T) {
+	current := Moment{Season: 2026, Week: 5}
+	finished := Moment{Season: 2026, Final: true}
 	tests := []struct {
-		at, prev, next Moment
-		hasPrev        bool
-		hasNext        bool
+		at, latest, prev, next Moment
+		hasPrev                bool
+		hasNext                bool
 	}{
-		{Moment{Season: 2025, Week: 5}, Moment{Season: 2025, Week: 4}, Moment{Season: 2025, Week: 6}, true, true},
-		{Moment{Season: 2025, Week: 18}, Moment{Season: 2025, Week: 17}, Moment{Season: 2025, Final: true}, true, true},
-		{Moment{Season: 2025, Final: true}, Moment{Season: 2025, Week: 18}, Moment{Season: 2026, Week: 1}, true, true},
-		{Moment{Season: 2025, Week: 1}, Moment{Season: 2024, Final: true}, Moment{Season: 2025, Week: 2}, true, true},
-		{Moment{Season: 2023, Week: 1}, Moment{}, Moment{Season: 2023, Week: 2}, false, true},
-		{Moment{Season: 2026, Final: true}, Moment{Season: 2026, Week: 18}, Moment{}, true, false},
+		{Moment{Season: 2025, Week: 5}, current, Moment{Season: 2025, Week: 4}, Moment{Season: 2025, Week: 6}, true, true},
+		{Moment{Season: 2025, Week: 18}, current, Moment{Season: 2025, Week: 17}, Moment{Season: 2025, Final: true}, true, true},
+		{Moment{Season: 2025, Final: true}, current, Moment{Season: 2025, Week: 18}, Moment{Season: 2026, Week: 1}, true, true},
+		{Moment{Season: 2025, Week: 1}, current, Moment{Season: 2024, Final: true}, Moment{Season: 2025, Week: 2}, true, true},
+		{Moment{Season: 2023, Week: 1}, current, Moment{}, Moment{Season: 2023, Week: 2}, false, true},
+		{Moment{Season: 2026, Week: 4}, current, Moment{Season: 2026, Week: 3}, Moment{Season: 2026, Week: 5}, true, true},
+		{Moment{Season: 2026, Week: 5}, current, Moment{Season: 2026, Week: 4}, Moment{}, true, false},
+		{Moment{Season: 2026, Week: 18}, Moment{Season: 2026, Week: 18}, Moment{Season: 2026, Week: 17}, Moment{}, true, false},
+		{Moment{Season: 2026, Week: 18}, finished, Moment{Season: 2026, Week: 17}, Moment{Season: 2026, Final: true}, true, true},
+		{Moment{Season: 2026, Final: true}, finished, Moment{Season: 2026, Week: 18}, Moment{}, true, false},
+		{Moment{Season: 2025, Final: true}, Moment{Season: 2025, Final: true}, Moment{Season: 2025, Week: 18}, Moment{}, true, false},
 	}
 	for _, tt := range tests {
 		prev, okP := tt.at.Prev(2026)
-		next, okN := tt.at.Next(2026)
+		next, okN := tt.at.Next(tt.latest)
 		if okP != tt.hasPrev || (okP && prev != tt.prev) {
 			t.Errorf("%+v Prev = %+v, %v; want %+v, %v", tt.at, prev, okP, tt.prev, tt.hasPrev)
 		}
 		if okN != tt.hasNext || (okN && next != tt.next) {
-			t.Errorf("%+v Next = %+v, %v; want %+v, %v", tt.at, next, okN, tt.next, tt.hasNext)
+			t.Errorf("%+v Next (latest %+v) = %+v, %v; want %+v, %v", tt.at, tt.latest, next, okN, tt.next, tt.hasNext)
 		}
 	}
+}
+
+// The week dropdown lists a season's moments up to the latest: every week and
+// Season Final of a finished season, weeks 1 to the current week of the
+// season being played, and nothing of a season past the latest.
+func TestSeasonMomentsStopAtTheLatest(t *testing.T) {
+	current := Moment{Season: 2026, Week: 5}
+	tests := []struct {
+		season int
+		latest Moment
+		want   []string
+	}{
+		{2025, current, append(weekLabels(18), "Season Final")},
+		{2026, current, weekLabels(5)},
+		{2026, Moment{Season: 2026, Week: 18}, weekLabels(18)},
+		{2026, Moment{Season: 2026, Final: true}, append(weekLabels(18), "Season Final")},
+		{2027, Moment{Season: 2026, Final: true}, nil},
+	}
+	for _, tt := range tests {
+		var got []string
+		for _, m := range SeasonMoments(tt.season, tt.latest) {
+			if m.Season != tt.season {
+				t.Errorf("SeasonMoments(%d) holds %+v", tt.season, m)
+			}
+			got = append(got, m.Label())
+		}
+		if strings.Join(got, ",") != strings.Join(tt.want, ",") {
+			t.Errorf("SeasonMoments(%d, %+v) = %v; want %v", tt.season, tt.latest, got, tt.want)
+		}
+	}
+}
+
+func weekLabels(n int) []string {
+	var out []string
+	for w := 1; w <= n; w++ {
+		out = append(out, Moment{Week: w}.Label())
+	}
+	return out
 }
 
 // Going into week 1, records are last season's final records; from week 2 the

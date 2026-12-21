@@ -145,6 +145,30 @@ func TestComparisonCountsOnlyEarlierWeeksAndHighlightsTheHigherRecord(t *testing
 	}
 }
 
+// Going into week 1 every comparison row already counts last season, so the
+// "Last season" row is hidden; from week 2 it shows.
+func TestComparisonHidesLastSeasonGoingIntoWeek1(t *testing.T) {
+	games := []models.Game{
+		final(t, 1, 2025, 3, "2025-09-21 10:00", "DET", 30, "GB", 10, -3, 44),
+		final(t, 2, 2026, 1, "2026-09-13 10:00", "DET", 30, "GB", 10, -3, 44),
+		scheduled(t, 3, 2026, 2, "2026-09-20 10:00", "DET", "GB", -3, 44),
+	}
+	has := func(g GameRow) bool {
+		for _, r := range g.Rows {
+			if r.Label == "Last season" {
+				return true
+			}
+		}
+		return false
+	}
+	if g := onlyGame(t, BuildGames(scopeAt(t, Moment{Season: 2026, Week: 1}, "2026-09-01 12:00", games...))); has(g) {
+		t.Errorf("going into week 1 the comparison shows a Last season row: %+v", g.Rows)
+	}
+	if g := onlyGame(t, BuildGames(scopeAt(t, Moment{Season: 2026, Week: 2}, "2026-09-15 12:00", games...))); !has(g) {
+		t.Errorf("going into week 2 the comparison lacks its Last season row: %+v", g.Rows)
+	}
+}
+
 // Rest: DET played Thursday of week 3, so Sunday of week 4 is 10 days; GB's
 // opener has no previous game, and a team that skipped a week is off a bye.
 func TestRest(t *testing.T) {

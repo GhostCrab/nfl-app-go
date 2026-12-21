@@ -49,9 +49,9 @@ type Scope struct {
 	Picks []models.Pick
 	// pending are the club's pending picks on RecordGames' weeks whose game's
 	// posted start has passed, so each is past its Reveal Time. They are kept
-	// only so a pending pick can zero its Game Day (BuildMembers), as in club
-	// scoring. Unexported so no template can reach them: they never render
-	// and enter no record.
+	// only so a pending pick can hold its Game Day back from Game Days hit
+	// until it is graded (BuildMembers). Unexported so no template can reach
+	// them: they never render and enter no record.
 	pending []models.Pick
 	// GameByID finds a pick's game among RecordSeason's games.
 	GameByID map[int]models.Game
