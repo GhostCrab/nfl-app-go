@@ -1,6 +1,6 @@
 # Analytics page rebuild
 
-Status: ready-for-agent
+Status: resolved
 
 Vocabulary: [GLOSSARY.md](../../GLOSSARY.md), section "Analytics" (**Analytics**, **Cover**, **Cover %**, **Over %**, **Going into Week**, **Season Final**).
 
