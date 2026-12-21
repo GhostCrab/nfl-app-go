@@ -93,8 +93,8 @@ func gameRow(s Scope, g models.Game, stats, prev map[string]TeamStats) GameRow {
 	row := GameRow{
 		ID:       g.ID,
 		Kickoff:  g.Date.In(models.GetPacificTimeLocation()).Format("3:04 PM"),
-		Away:     Side{Team: away, Logo: Logo(away)},
-		Home:     Side{Team: home, Logo: Logo(home)},
+		Away:     Side{Team: away, Logo: models.TeamLogoURL(away)},
+		Home:     Side{Team: home, Logo: models.TeamLogoURL(home)},
 		Division: SameDivision(away, home),
 	}
 	if g.HasOdds() {
@@ -138,7 +138,7 @@ func gameRow(s Scope, g models.Game, stats, prev map[string]TeamStats) GameRow {
 func recordRow(label string, a, h Record) CompareRow {
 	cell := func(r Record) CompareCell {
 		c := CompareCell{Value: Pct(r), Bar: r.PctInt()}
-		if r.W+r.L+r.P > 0 {
+		if r.Total() > 0 {
 			c.Record = r.String()
 		}
 		return c

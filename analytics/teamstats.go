@@ -1,10 +1,6 @@
 package analytics
 
-import (
-	"strconv"
-
-	"nfl-app-go/models"
-)
+import "nfl-app-go/models"
 
 // TeamStats is one team's records over a set of graded games.
 type TeamStats struct {
@@ -51,14 +47,7 @@ func (t TeamStats) Last5() []string {
 	}
 	var out []string
 	for _, g := range t.Games[k:] {
-		switch {
-		case g.CoverMargin > 0:
-			out = append(out, "W")
-		case g.CoverMargin < 0:
-			out = append(out, "L")
-		default:
-			out = append(out, "P")
-		}
+		out = append(out, outcome(g.CoverMargin))
 	}
 	return out
 }
@@ -142,16 +131,4 @@ func TeamStatsFor(games []models.Game) map[string]TeamStats {
 		out[team] = s
 	}
 	return out
-}
-
-// Signed formats a number to one decimal with its sign: "+1.3", "-2.5", "0.0".
-func Signed(v float64) string {
-	s := strconv.FormatFloat(v, 'f', 1, 64)
-	if s == "-0.0" || s == "0.0" {
-		return "0.0"
-	}
-	if v > 0 {
-		s = "+" + s
-	}
-	return s
 }

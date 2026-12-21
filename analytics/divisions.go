@@ -1,5 +1,7 @@
 package analytics
 
+import "sort"
+
 // divisions is fixed in code: the app stores no divisions.
 var divisions = map[string]string{
 	"BUF": "AFC East", "MIA": "AFC East", "NE": "AFC East", "NYJ": "AFC East",
@@ -10,6 +12,16 @@ var divisions = map[string]string{
 	"CHI": "NFC North", "DET": "NFC North", "GB": "NFC North", "MIN": "NFC North",
 	"ATL": "NFC South", "CAR": "NFC South", "NO": "NFC South", "TB": "NFC South",
 	"ARI": "NFC West", "LAR": "NFC West", "SF": "NFC West", "SEA": "NFC West",
+}
+
+// allTeams lists the 32 teams alphabetically.
+func allTeams() []string {
+	var out []string
+	for team := range divisions {
+		out = append(out, team)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // Division names a team's division, e.g. "NFC East" ("" for an unknown team).

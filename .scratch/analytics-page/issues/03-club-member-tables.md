@@ -45,3 +45,15 @@
 - An over/under pick counts in the All grid under both teams, the same as in Over/under, so a team's All cell is its spread picks plus the over/under picks in its games.
 - The grid's columns are the 32 teams in alphabetical order, with Washington as WSH.
 
+### Review fixes (2026-12-21, branch analytics-03)
+
+- The member table has a row for every club member, as the spec says; a member with nothing in scope shows dashes. Only the member × team grid leaves out members with no graded (or Void) pick in scope. With no graded pick in scope at all, the section still shows "No graded picks yet." in place of both tables.
+- Game Days hit (Parlays hit before 2025) now follows GLOSSARY's Daily Parlay: a pending pick zeroes its day. The scope keeps those pending picks in an unexported field used only for this. They enter no record or grid cell and never render.
+- Refactors, behaviour unchanged: `Record.Total` replaces the `W+L+P` sums; one `pickMargin` (in `record.go`) turns a pick's result into a record entry for both the member records and the teams table's club column; overs and unders split through `models.OverUnderSideFromLegacyTeamID`; `allTeams` moved to `divisions.go`.
+- Guarded: `03-club-member-tables.mutations` 27 of 27 with `scripts/mutate.sh -f`, with new rules for every member having a row, the grid's filter, and the pending-day rules. `scripts/check.sh` and `scripts/smoke.sh` pass.
+
+**Decided without asking**
+
+- A pending pick counts toward its day only once its game's posted start has passed (the Void rule), so it can't hint at a pick before its Reveal Time. Until then, a day with graded wins and a pending pick on a game not yet started still reads as hit.
+- A day holding only pending picks on started games counts as played, not hit.
+- A member whose only picks in scope are pending gets a table row with dashes for records, those days counted as played, and no grid row.

@@ -187,9 +187,15 @@ func getTeamIconURL(teamAbbr string) string {
 	if teamAbbr == "UND" {
 		return "https://api.iconify.design/mdi/chevron-double-down.svg"
 	}
-	// Convert to lowercase for ESPN API
-	teamLower := strings.ToLower(teamAbbr)
-	return fmt.Sprintf("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/scoreboard/%s.png", teamLower)
+	return TeamLogoURL(teamAbbr)
+}
+
+// TeamLogoURL is a team's ESPN logo URL, from its abbreviation ("" for none).
+func TeamLogoURL(abbr string) string {
+	if abbr == "" {
+		return ""
+	}
+	return fmt.Sprintf("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/scoreboard/%s.png", strings.ToLower(abbr))
 }
 
 // GetAwayTeamIconURL returns the ESPN logo URL for the away team

@@ -40,6 +40,11 @@ const trendMinDecided = 8
 // nightHour is the Pacific hour a night game kicks off at or after.
 const nightHour = 17
 
+// isNight reports whether a kickoff is a night game: 5 PM PT or later.
+func isNight(kickoff time.Time) bool {
+	return kickoff.In(models.GetPacificTimeLocation()).Hour() >= nightHour
+}
+
 // BuildTrends builds the trends for the scope.
 func BuildTrends(s Scope) TrendsSection {
 	var sec TrendsSection
@@ -113,7 +118,6 @@ func trendRecords(s Scope) []trendRow {
 	)
 	prev := previousGames(s)
 	for _, g := range s.RecordGames {
-		night := g.Date.In(models.GetPacificTimeLocation()).Hour() >= nightHour
 		total := float64(g.HomeScore+g.AwayScore) - g.Odds.OU
 		overs.Add(total)
 		switch ou := g.Odds.OU; {
@@ -124,7 +128,7 @@ func trendRecords(s Scope) []trendRow {
 		default:
 			oversHigh.Add(total)
 		}
-		if night {
+		if isNight(g.Date) {
 			oversNight.Add(total)
 		} else {
 			oversDay.Add(total)
@@ -147,7 +151,7 @@ func trendRecords(s Scope) []trendRow {
 				default:
 					favBig.Add(c)
 				}
-				if tg.Date.In(models.GetPacificTimeLocation()).Hour() >= nightHour {
+				if isNight(tg.Date) {
 					favNight.Add(c)
 				}
 				if !tg.Home {

@@ -29,7 +29,8 @@ type TeamRow struct {
 	Club                 string // the club's graded record picking this team
 	Splits               []Split
 
-	sortBy map[string]rankValue // each sort key's value, for sorting and colouring
+	sortBy   map[string]rankValue // each sort key's value, for sorting and colouring
+	avgTotal rankValue            // colours AvgTotal, which is not a sort key
 }
 
 // rankValue is a figure to rank teams by; ok is false when the team has none.
@@ -65,7 +66,7 @@ func BuildTeams(s Scope) TeamsSection {
 	}
 	for _, team := range allTeams() {
 		st := stats[team]
-		r := TeamRow{Team: team, Logo: Logo(team), Division: Division(team),
+		r := TeamRow{Team: team, Logo: models.TeamLogoURL(team), Division: Division(team),
 			WonLost: dash, AvgCover: Cell{Value: dash}, AvgTotal: Cell{Value: dash}, SOS: dash, Last3: dash, Club: dash}
 		r.Cover = Cell{Value: Pct(st.Cover), Record: recordText(st.Cover)}
 		r.Over = Cell{Value: Pct(st.Over), Record: recordText(st.Over)}
@@ -77,7 +78,7 @@ func BuildTeams(s Scope) TeamsSection {
 			r.Last3 = Signed(st.Last3Margin())
 			r.Last5 = st.Last5()
 		}
-		if c := club[team]; c.W+c.L+c.P > 0 {
+		if c := club[team]; c.Total() > 0 {
 			r.Club = c.String()
 		}
 		played := len(st.Games) > 0
@@ -89,10 +90,10 @@ func BuildTeams(s Scope) TeamsSection {
 			"cover":    {st.Cover.Pct(), st.Cover.Has()},
 			"avgcover": {st.AvgCover(), played},
 			"over":     {st.Over.Pct(), st.Over.Has()},
-			"avgtotal": {st.AvgTotal(), played},
 			"wins":     {wins, played},
 			"club":     {club[team].Pct(), club[team].Has()},
 		}
+		r.avgTotal = rankValue{st.AvgTotal(), played}
 		for _, sp := range []struct {
 			label string
 			rec   Record
@@ -105,10 +106,10 @@ func BuildTeams(s Scope) TeamsSection {
 		}
 		sec.Rows = append(sec.Rows, r)
 	}
-	heat(sec.Rows, "cover", "r", func(r *TeamRow) *Cell { return &r.Cover })
-	heat(sec.Rows, "avgcover", "r", func(r *TeamRow) *Cell { return &r.AvgCover })
-	heat(sec.Rows, "over", "n", func(r *TeamRow) *Cell { return &r.Over })
-	heat(sec.Rows, "avgtotal", "n", func(r *TeamRow) *Cell { return &r.AvgTotal })
+	heat(sec.Rows, "r", sortValue("cover"), func(r *TeamRow) *Cell { return &r.Cover })
+	heat(sec.Rows, "r", sortValue("avgcover"), func(r *TeamRow) *Cell { return &r.AvgCover })
+	heat(sec.Rows, "n", sortValue("over"), func(r *TeamRow) *Cell { return &r.Over })
+	heat(sec.Rows, "n", func(r TeamRow) rankValue { return r.avgTotal }, func(r *TeamRow) *Cell { return &r.AvgTotal })
 	sort.SliceStable(sec.Rows, func(i, j int) bool {
 		a, b := sec.Rows[i].sortBy[sec.Sort], sec.Rows[j].sortBy[sec.Sort]
 		if a.ok != b.ok {
@@ -138,19 +139,24 @@ func (t TeamsSection) Link(key, label string) SortLink {
 	return SortLink{Label: label, Href: t.Href(key), On: t.On(key)}
 }
 
+// sortValue reads a row's value for a sort key.
+func sortValue(key string) func(TeamRow) rankValue {
+	return func(r TeamRow) rankValue { return r.sortBy[key] }
+}
+
 // heat colours one column by rank among the teams that have a value: level 0
 // for the lowest to 4 for the highest, ties sharing their average rank. A
 // lone team sits in the middle.
-func heat(rows []TeamRow, key, scale string, cell func(*TeamRow) *Cell) {
+func heat(rows []TeamRow, scale string, value func(TeamRow) rankValue, cell func(*TeamRow) *Cell) {
 	var vals []float64
 	for _, r := range rows {
-		if v := r.sortBy[key]; v.ok {
+		if v := value(r); v.ok {
 			vals = append(vals, v.v)
 		}
 	}
 	n := len(vals)
 	for i := range rows {
-		v := rows[i].sortBy[key]
+		v := value(rows[i])
 		if !v.ok {
 			continue
 		}
@@ -181,18 +187,13 @@ func clubRecords(s Scope) map[string]Record {
 		if !ok {
 			continue
 		}
-		team := Team(abbr)
-		r := out[team]
-		switch p.Result {
-		case models.PickResultWin:
-			r.Add(1)
-		case models.PickResultLoss:
-			r.Add(-1)
-		case models.PickResultPush:
-			r.Add(0)
-		default:
+		margin, graded := pickMargin(p.Result)
+		if !graded {
 			continue
 		}
+		team := Team(abbr)
+		r := out[team]
+		r.Add(margin)
 		out[team] = r
 	}
 	return out
@@ -200,18 +201,8 @@ func clubRecords(s Scope) map[string]Record {
 
 // recordText is a record's W-L-P, or "" when it holds no results at all.
 func recordText(r Record) string {
-	if r.W+r.L+r.P == 0 {
+	if r.Total() == 0 {
 		return ""
 	}
 	return r.String()
-}
-
-// allTeams lists the 32 teams alphabetically.
-func allTeams() []string {
-	var out []string
-	for team := range divisions {
-		out = append(out, team)
-	}
-	sort.Strings(out)
-	return out
 }

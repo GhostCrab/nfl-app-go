@@ -340,11 +340,7 @@ func getPickTeamIcon(teamAbbr string) string {
 	if teamAbbr == "UND" {
 		return "https://api.iconify.design/mdi/chevron-double-down.svg"
 	}
-	if teamAbbr == "" {
-		return ""
-	}
-	teamLower := strings.ToLower(teamAbbr)
-	return fmt.Sprintf("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/scoreboard/%s.png", teamLower)
+	return models.TeamLogoURL(teamAbbr)
 }
 
 // getPickValue returns the display value for a pick

@@ -30,11 +30,12 @@ func (t TeamGame) Underdog() bool { return t.Spread > 0 }
 // Margin is the team's winning margin (negative in a loss).
 func (t TeamGame) Margin() int { return t.PF - t.PA }
 
-// Team gives a team's canonical abbreviation: Washington is WAS in older data
-// and WSH in ESPN data, and both read as WSH.
+// Team gives a team's canonical abbreviation, as ESPN spells it: Washington
+// is WAS in older data and WSH in ESPN data, and both read as WSH
+// (models.ESPNTeamID accepts both). An unknown abbreviation is unchanged.
 func Team(abbr string) string {
-	if abbr == "WAS" {
-		return "WSH"
+	if id, ok := models.ESPNTeamID(abbr); ok {
+		abbr, _ = models.TeamAbbreviation(id)
 	}
 	return abbr
 }

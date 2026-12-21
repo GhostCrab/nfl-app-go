@@ -50,3 +50,16 @@
 - "Last 3, margin per game" uses the same ±10-point bar scale as avg cover margin, so its gold needs a 3.4-point gap.
 - A row with no line shows "No line yet"/"Off the board" in place of the total, and the role row is left out for a pick'em or a game with no line.
 - A postponed or cancelled game shows "Postponed or cancelled" where the final score would be.
+
+### Review fixes (2026-12-21, branch analytics-03)
+
+- Past meetings and final scores print Washington as WSH (through `Team`), so a game stored with WAS no longer reads "WAS covered".
+- Visibility: club picks now pass `services.PickVisibilityService.FilterVisibleUserPicks` in the handler (new port `AnalyticsVisibility`), one call per week of the record season, on top of the scope's graded-only rule. CODING_STANDARDS needs no exception. Cost: the filter reads the season's games from Mongo once per week it judges (up to 18 reads per load). `/analytics` loaded in about 0.4-0.5 s against the dev database. If that is too slow on the Pi, the filter could be handed the games the page has already loaded.
+- Arrow keys and swipes stay in JavaScript, and the script now says why. An htmx key filter (`hx-trigger="keyup[key=='ArrowLeft'] from:body"`) is compiled with `Function()`, and the site's Content-Security-Policy has no `'unsafe-eval'`, so it can't run. htmx has no swipe trigger at all.
+- Refactors, behaviour unchanged: `Team` gets the WAS/WSH alias from `models.ESPNTeamID` and `models.TeamAbbreviation`. Logos come from a new `models.TeamLogoURL`, which also replaces the two copies in `models/game.go` and `templates/template_funcs.go`. `Signed` moved to `format.go`. `Last5` grades through the same `outcome` as `Record.Add`. Trends use one `isNight`. The `avgtotal` sort key, which no link could select, is gone, and the avg vs total column keeps its neutral colours.
+- Guarded: `01-going-into-week-and-the-weeks-games.mutations` 42 of 42 (new rules for the WSH text and the filter), and 02 and 04 all guarded after their anchors moved.
+
+**Decided without asking**
+
+- The filter judges the picks for no particular member (-1). Every visitor, signed in or not, sees the same page, and a member's own picks count only once others can see them too.
+- A pick is filed under its game's week (from the loaded games) for the filter, not under its stored week field.

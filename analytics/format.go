@@ -2,7 +2,6 @@ package analytics
 
 import (
 	"strconv"
-	"strings"
 	"time"
 
 	"nfl-app-go/models"
@@ -26,20 +25,24 @@ func DaysBetween(a, b time.Time) int {
 	return int(day(b).Sub(day(a)).Hours() / 24)
 }
 
-// Logo is a team's logo URL.
-func Logo(team string) string {
-	if team == "" {
-		return ""
-	}
-	return "https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/scoreboard/" + strings.ToLower(team) + ".png"
-}
-
 // Line formats a team's line: "-3.5", "+3.5" or "PK".
 func Line(v float64) string {
 	if v == 0 {
 		return "PK"
 	}
 	s := strconv.FormatFloat(v, 'f', -1, 64)
+	if v > 0 {
+		s = "+" + s
+	}
+	return s
+}
+
+// Signed formats a number to one decimal with its sign: "+1.3", "-2.5", "0.0".
+func Signed(v float64) string {
+	s := strconv.FormatFloat(v, 'f', 1, 64)
+	if s == "-0.0" || s == "0.0" {
+		return "0.0"
+	}
 	if v > 0 {
 		s = "+" + s
 	}

@@ -54,7 +54,7 @@ type GridRow struct {
 type GridCell struct{ Rec Record }
 
 // Picked reports whether the member has a graded pick counted in the cell.
-func (c GridCell) Picked() bool { return c.Rec.W+c.Rec.L+c.Rec.P > 0 }
+func (c GridCell) Picked() bool { return c.Rec.Total() > 0 }
 
 // Tone colours the cell: "good" with more covers than misses, "bad" with more
 // misses, "even" when level, plus " bold" at 4+ decided picks and 75%
@@ -108,7 +108,7 @@ type TeamPicks struct {
 }
 
 // Logo is the team's logo URL.
-func (t TeamPicks) Logo() string { return Logo(t.Team) }
+func (t TeamPicks) Logo() string { return models.TeamLogoURL(t.Team) }
 
 // HitPct is DaysHit as a whole percentage of DaysPlayed.
 func (r MemberRow) HitPct() int {
@@ -158,13 +158,14 @@ func BuildMembers(s Scope) MembersSection {
 		m.graded = true
 		unit := dayKey(g, modern)
 		m.days[unit] = append(m.days[unit], p)
-		if p.Result == models.PickResultVoid {
-			continue
+		margin, graded := pickMargin(p.Result)
+		if !graded {
+			continue // Void
 		}
 		if isTotalPick(p) {
-			m.countTotal(p, g)
+			m.countTotal(p, g, margin)
 		} else {
-			m.countSpread(p, g)
+			m.countSpread(p, g, margin)
 		}
 	}
 	// A pending pick only marks its day as played and not hit. It enters no
@@ -239,7 +240,7 @@ func (m *member) finish(modern bool) {
 
 	var teams []TeamPicks
 	for team, rec := range m.spreadTeams {
-		teams = append(teams, TeamPicks{Team: team, Picks: rec.W + rec.L + rec.P, Rec: *rec})
+		teams = append(teams, TeamPicks{Team: team, Picks: rec.Total(), Rec: *rec})
 	}
 	sort.Slice(teams, func(i, j int) bool { return teams[i].Team < teams[j].Team })
 	var qualified []TeamPicks
@@ -287,8 +288,7 @@ func teamRecord(byTeam map[string]*Record, team string) *Record {
 }
 
 // countSpread adds a graded spread pick to the member's records.
-func (m *member) countSpread(p models.Pick, g models.Game) {
-	margin := resultMargin(p.Result)
+func (m *member) countSpread(p models.Pick, g models.Game, margin float64) {
 	r := &m.row
 	r.Spread.Add(margin)
 	if abbr, ok := models.TeamAbbreviation(p.TeamID); ok {
@@ -311,33 +311,18 @@ func (m *member) countSpread(p models.Pick, g models.Game) {
 }
 
 // countTotal adds a graded over/under pick to the member's records.
-func (m *member) countTotal(p models.Pick, g models.Game) {
-	margin := resultMargin(p.Result)
+func (m *member) countTotal(p models.Pick, g models.Game, margin float64) {
 	m.row.OverUnder.Add(margin)
 	teamRecord(m.totalTeams, g.Home).Add(margin)
 	teamRecord(m.totalTeams, g.Away).Add(margin)
-	if p.TeamID == overTeamID {
+	if models.OverUnderSideFromLegacyTeamID(p.TeamID) == "over" {
 		m.row.Over.Add(margin)
 	} else {
 		m.row.Under.Add(margin)
 	}
 }
 
-// overTeamID is the team_id an over pick stores (98 is under).
-const overTeamID = 99
-
 // isTotalPick reports whether a pick is an over/under pick.
 func isTotalPick(p models.Pick) bool {
 	return models.DeterminePickTypeFromLegacyTeamID(p.TeamID) == models.PickTypeOverUnder
-}
-
-// resultMargin turns a graded pick's result into a Record margin.
-func resultMargin(r models.PickResult) float64 {
-	switch r {
-	case models.PickResultWin:
-		return 1
-	case models.PickResultLoss:
-		return -1
-	}
-	return 0
 }

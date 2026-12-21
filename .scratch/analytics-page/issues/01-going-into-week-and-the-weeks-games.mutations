@@ -18,7 +18,7 @@ Cover % leaves pushes out	analytics/record.go	return float64(r.W) / float64(r.De
 a completed game needs a line to be graded	analytics/teamgame.go	return g.IsCompleted() && g.HasOdds() }	return g.IsCompleted() }
 the away side's cover is the home side's reversed	analytics/teamgame.go	CoverMargin: -homeCover, TotalMargin: total,	CoverMargin: homeCover, TotalMargin: total,
 totals grade against the line	analytics/teamgame.go	total := float64(g.HomeScore+g.AwayScore) - g.Odds.OU	total := float64(g.HomeScore + g.AwayScore)
-WAS and WSH are one team	analytics/teamgame.go	if abbr == "WAS" {	if abbr == "XXX" {
+WAS and WSH are one team	analytics/teamgame.go	if id, ok := models.ESPNTeamID(abbr); ok {	if id, ok := models.ESPNTeamID(abbr); ok && abbr != "WAS" {
 strength of schedule counts ties as half a win	analytics/teamstats.go	\t\t\t\tw += 0.5	\t\t\t\tw += 0
 last-3 margin reads three games	analytics/teamstats.go	k := len(t.Games) - 3	k := len(t.Games) - 4
 a pick'em is neither favorite nor underdog	analytics/teamstats.go	} else if g.Underdog() {	} else {

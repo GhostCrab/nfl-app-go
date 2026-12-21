@@ -1,10 +1,10 @@
 # Ticket 03 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
 # Fields are tab-separated: label, file, old, new, packages.
-void picks stay out of member records	analytics/members.go	\t\tif p.Result == models.PickResultVoid {\n\t\t\tcontinue	\t\tif p.Result == models.PickResultVoid && false {\n\t\t\tcontinue
+void picks stay out of member records	analytics/members.go	if !graded {\n\t\t\tcontinue // Void	if !graded && false {\n\t\t\tcontinue // Void
 over/under picks stay out of spread records	analytics/members.go	\t\tif isTotalPick(p) {	\t\tif isTotalPick(p) && false {
 an over/under pick counts under the home team	analytics/members.go	\tteamRecord(m.totalTeams, g.Home).Add(margin)\n	\n
 an over/under pick counts under the road team	analytics/members.go	\tteamRecord(m.totalTeams, g.Away).Add(margin)\n	\n
-overs and unders split by team_id 99	analytics/members.go	if p.TeamID == overTeamID {	if p.TeamID != overTeamID {
+overs and unders split by team_id 99	analytics/members.go	if models.OverUnderSideFromLegacyTeamID(p.TeamID) == "over" {	if models.OverUnderSideFromLegacyTeamID(p.TeamID) != "over" {
 a pick'em is neither favorite nor underdog	analytics/members.go	if g.Odds != nil && g.Odds.Spread != 0 {	if g.Odds != nil {
 favorite means the picked side was favored	analytics/members.go	if (g.Odds.Spread < 0) == home {	if (g.Odds.Spread > 0) == home {
 home or road by where the picked team played	analytics/members.go	home := p.TeamID == homeID	home := p.TeamID != homeID

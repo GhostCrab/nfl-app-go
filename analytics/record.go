@@ -2,23 +2,53 @@
 // they stood Going into Week, as pure functions over games and picks.
 package analytics
 
-import "strconv"
+import (
+	"strconv"
+
+	"nfl-app-go/models"
+)
 
 // Record is a W-L-P record: covers, non-covers and pushes against the spread,
 // or overs, unders and pushes against the total, or a club member's wins,
 // losses and pushes. Void results never enter a record.
 type Record struct{ W, L, P int }
 
-// Add grades one result by its margin: above zero is a W, below a L, zero a P.
-func (r *Record) Add(margin float64) {
+// outcome grades a margin: above zero is "W", below "L", zero "P".
+func outcome(margin float64) string {
 	switch {
 	case margin > 0:
-		r.W++
+		return "W"
 	case margin < 0:
+		return "L"
+	}
+	return "P"
+}
+
+// Add grades one result by its margin (see outcome).
+func (r *Record) Add(margin float64) {
+	switch outcome(margin) {
+	case "W":
+		r.W++
+	case "L":
 		r.L++
 	default:
 		r.P++
 	}
+}
+
+// pickMargin turns a club pick's result into a margin for Add: a win 1, a
+// loss -1, a push 0. graded is false for a Void or pending pick, which enters
+// no record.
+func pickMargin(res models.PickResult) (margin float64, graded bool) {
+	switch res {
+	case models.PickResultWin:
+		return 1, true
+	case models.PickResultLoss:
+		return -1, true
+	case models.PickResultPush:
+		return 0, true
+	}
+	return 0, false
 }
 
 // Total counts every result, pushes included.
