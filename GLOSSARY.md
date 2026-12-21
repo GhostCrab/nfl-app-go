@@ -95,5 +95,5 @@ _Avoid_: Win %, ATS %
 _Avoid_: Whole season, week filter
 
 **Game Days hit**:
-How many of a club member's **Game Days** scored, out of those they played, in the weeks **Analytics** counts. A day whose pick is still ungraded after its game kicks off counts in neither number until it is graded. Before 2025 the same count is **Parlays hit**, over each week's regular and bonus parlays.
+How many of a club member's **Game Days** scored, out of those they played, in the weeks **Analytics** counts. A day whose pick is still ungraded after its game's posted start time counts in neither number until it is graded. Before 2025 the same count is **Parlays hit**, over each week's regular and bonus parlays.
 _Avoid_: Win days, streak

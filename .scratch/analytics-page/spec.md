@@ -87,7 +87,7 @@ Settled after the build, from the tickets' open decisions. Code changes are in [
 - The page opens at Season Final once every game of the season is completed, postponed or cancelled, and going into week 1 once the new season's schedule exists.
 - The teams table's club column counts spread picks only. It is titled "Club ATS", with a tooltip saying so; the grid's Spread view matches it.
 - Before 2025 the member table's last column is "Parlays hit", counting each week's regular, Thursday and Friday parlays.
-- A Game Day with a pick still ungraded after its game kicks off counts as neither played nor hit until it is graded. Before kickoff the pick stays hidden and the day reads from its graded picks alone.
+- A Game Day with a pick still ungraded after its game's posted start time counts as neither played nor hit until it is graded. Before that time the pick stays hidden and the day reads from its graded picks alone.
 - Kept though not specified: the jump chips to each section, the Season Final note under the control, and the member table's green/red tints at 55%+/45%−.
 
 ## Decided without asking
