@@ -68,7 +68,7 @@ func TestAnalyticsDirectLoadsReturnThePage(t *testing.T) {
 		},
 	}}
 	models.RegisterSchedule(2026, data.games[2026]) // main indexes the current season at boot
-	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, 2026)
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026)
 	h.SetClock(func() time.Time { return analyticsPacific(t, "2026-09-22 12:00") })
 
 	tests := []struct {
@@ -102,7 +102,7 @@ func TestAnalyticsDirectLoadsReturnThePage(t *testing.T) {
 func TestAnalyticsPageHasNoAdvice(t *testing.T) {
 	data := fakeAnalyticsData{games: map[int][]models.Game{2026: {{ID: 1, Season: 2026, Week: 1,
 		Date: analyticsPacific(t, "2026-09-13 10:00"), Away: "GB", Home: "DET", Odds: &models.Odds{Spread: -3, OU: 44.5}}}}}
-	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, 2026)
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026)
 	h.SetClock(func() time.Time { return analyticsPacific(t, "2026-09-01 12:00") })
 	rec := httptest.NewRecorder()
 	h.ShowAnalytics(rec, httptest.NewRequest(http.MethodGet, "/analytics", nil))
@@ -125,7 +125,7 @@ func TestAnalyticsPageShowsTrendsAndMargins(t *testing.T) {
 			Odds: &models.Odds{Spread: -3, OU: 44}})
 	}
 	data := fakeAnalyticsData{games: map[int][]models.Game{2025: games}}
-	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, 2026)
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026)
 	h.SetClock(func() time.Time { return analyticsPacific(t, "2026-03-01 12:00") })
 	rec := httptest.NewRecorder()
 	h.ShowAnalytics(rec, httptest.NewRequest(http.MethodGet, "/analytics?season=2025&week=final", nil))

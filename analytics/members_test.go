@@ -281,8 +281,68 @@ func TestMemberGameDaysHit(t *testing.T) {
 	}
 }
 
+// Any pending pick zeroes its Game Day (or parlay before 2025), once its game
+// has started: a day with two wins and a pending pick is played, not hit. The
+// pending pick enters no record. A pending pick on a game not yet started is
+// not counted at all, so it can't hint at a pick before its Reveal Time.
+func TestPendingPickZeroesItsDay(t *testing.T) {
+	noLine := final(t, 3, 2026, 1, "2026-09-13 13:25", "SF", 20, "SEA", 24, -3, 44)
+	noLine.Odds = nil // completed without a line: its picks stay pending
+	later := scheduled(t, 6, 2026, 2, "2026-09-20 17:20", "DET", "GB", -3, 41)
+	monday := final(t, 7, 2026, 1, "2026-09-14 17:15", "CHI", 20, "MIN", 24, -3, 44)
+	monday.Odds = nil
+	games := []models.Game{
+		final(t, 1, 2026, 1, "2026-09-13 10:00", "BUF", 20, "KC", 24, -3, 48),
+		final(t, 2, 2026, 1, "2026-09-13 10:00", "MIA", 20, "NE", 24, -3, 41),
+		noLine,
+		final(t, 4, 2026, 2, "2026-09-20 10:00", "NYJ", 20, "PHI", 24, -3, 41),
+		final(t, 5, 2026, 2, "2026-09-20 13:00", "DAL", 20, "NYG", 24, -3, 41),
+		later,
+		monday,
+	}
+	W, P := models.PickResultWin, models.PickResultPending
+	picks := []models.Pick{
+		spreadPick(t, 1, 1, "KC", W), // Sunday 9/13: two wins and a pending pick
+		spreadPick(t, 1, 2, "NE", W), //
+		spreadPick(t, 1, 3, "SEA", P),
+		spreadPick(t, 1, 4, "PHI", W), // Sunday 9/20: two wins, and a pending pick
+		spreadPick(t, 1, 5, "NYG", W), // on a game not started at "now"
+		spreadPick(t, 1, 6, "GB", P),
+		spreadPick(t, 1, 7, "MIN", P), // Monday 9/14: only a pending pick, played
+	}
+	bySeason := map[int][]models.Game{2026: games}
+	sec := BuildMembers(NewScope(Inputs{Moment: Moment{Season: 2026, Final: true}, Games: bySeason, Picks: picks,
+		Members: []models.User{ann}, Now: pacific(t, "2026-09-20 16:00")}))
+	r := memberRow(t, sec, "Ann")
+	if r.DaysHit != 1 || r.DaysPlayed != 3 {
+		t.Errorf("Game Days hit %d of %d; want 1 of 3 (9/13 zeroed by its pending pick, 9/14 only pending)", r.DaysHit, r.DaysPlayed)
+	}
+	if r.Spread.String() != "4-0" || r.MostPicked.Picks != 1 {
+		t.Errorf("spread %s, most picked %+v; want 4-0 with no pending pick counted", r.Spread, r.MostPicked)
+	}
+}
+
+// Before 2025 a pending pick zeroes its week's parlay the same way.
+func TestPendingPickZeroesAParlayBefore2025(t *testing.T) {
+	noLine := final(t, 3, 2024, 5, "2024-10-07 17:15", "NO", 20, "KC", 24, -5, 43)
+	noLine.Odds = nil
+	games := []models.Game{
+		final(t, 1, 2024, 5, "2024-10-06 10:00", "BUF", 20, "HOU", 24, -1, 47),
+		final(t, 2, 2024, 5, "2024-10-06 13:00", "CLE", 20, "PHI", 24, -9, 42),
+		noLine,
+	}
+	W := models.PickResultWin
+	sec := membersAt(t, Moment{Season: 2024, Final: true}, games, []models.User{ann},
+		spreadPick(t, 1, 1, "HOU", W), spreadPick(t, 1, 2, "PHI", W), spreadPick(t, 1, 3, "KC", models.PickResultPending))
+	r := memberRow(t, sec, "Ann")
+	if r.DaysHit != 0 || r.DaysPlayed != 1 {
+		t.Errorf("Parlays hit %d of %d; want 0 of 1", r.DaysHit, r.DaysPlayed)
+	}
+}
+
 // Going into week N counts only picks on earlier weeks; going into week 1 it
-// counts last season's. Members with nothing graded in scope are left out.
+// counts last season's. The member table has a row for every member; the grid
+// leaves out members with nothing graded in scope.
 func TestMembersFollowGoingIntoWeek(t *testing.T) {
 	games := []models.Game{
 		final(t, 1, 2025, 18, "2026-01-04 10:00", "BUF", 20, "KC", 24, -3, 48),
@@ -298,13 +358,13 @@ func TestMembersFollowGoingIntoWeek(t *testing.T) {
 	}
 	users := []models.User{ann, bob}
 	tests := []struct {
-		m    Moment
-		want string
+		m          Moment
+		want, grid string
 	}{
-		{Moment{Season: 2026, Week: 1}, "Ann 1-0"},
-		{Moment{Season: 2026, Week: 2}, "Ann 1-0"},
-		{Moment{Season: 2026, Week: 3}, "Ann 1-0 Bob 1-0"},
-		{Moment{Season: 2026, Final: true}, "Ann 1-0 Bob 1-0"},
+		{Moment{Season: 2026, Week: 1}, "Ann 1-0 Bob 0-0", "Ann"},
+		{Moment{Season: 2026, Week: 2}, "Ann 1-0 Bob 0-0", "Ann"},
+		{Moment{Season: 2026, Week: 3}, "Ann 1-0 Bob 1-0", "Ann Bob"},
+		{Moment{Season: 2026, Final: true}, "Ann 1-0 Bob 1-0", "Ann Bob"},
 	}
 	for _, tt := range tests {
 		sec := membersAt(t, tt.m, games, users, picks...)
@@ -315,9 +375,30 @@ func TestMembersFollowGoingIntoWeek(t *testing.T) {
 		if strings.Join(got, " ") != tt.want {
 			t.Errorf("%s: rows %v; want %s", tt.m.Label(), got, tt.want)
 		}
-		if len(sec.Grids[0].Rows) != len(sec.Rows) {
-			t.Errorf("%s: grid has %d rows; want %d", tt.m.Label(), len(sec.Grids[0].Rows), len(sec.Rows))
+		for _, g := range sec.Grids {
+			var names []string
+			for _, r := range g.Rows {
+				names = append(names, r.Name)
+			}
+			if strings.Join(names, " ") != tt.grid {
+				t.Errorf("%s: %s grid rows %v; want %s", tt.m.Label(), g.Label, names, tt.grid)
+			}
 		}
+	}
+}
+
+// A member with nothing in scope still has a row, with no records, no teams
+// and no Game Days.
+func TestMemberWithNothingInScopeHasAnEmptyRow(t *testing.T) {
+	games := []models.Game{final(t, 1, 2026, 1, "2026-09-13 10:00", "BUF", 20, "KC", 24, -3, 48)}
+	sec := membersAt(t, Moment{Season: 2026, Final: true}, games, []models.User{bob, ann},
+		spreadPick(t, 1, 1, "KC", models.PickResultWin))
+	if len(sec.Rows) != 2 || sec.Rows[0].Name != "Ann" || sec.Rows[1].Name != "Bob" {
+		t.Fatalf("rows %+v; want Ann then Bob", sec.Rows)
+	}
+	b := sec.Rows[1]
+	if b.Spread.Total() != 0 || b.OverUnder.Total() != 0 || b.MostPicked.Team != "" || b.Best != nil || b.DaysPlayed != 0 {
+		t.Errorf("Bob's row %+v; want it empty", b)
 	}
 }
 

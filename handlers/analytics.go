@@ -18,7 +18,8 @@ type AnalyticsGames interface {
 }
 
 // AnalyticsPicks is the club picks the Analytics page reads: a season's picks,
-// any result. The page keeps graded ones only.
+// any result. The page counts graded ones, and pending ones only to zero a
+// Game Day.
 type AnalyticsPicks interface {
 	GetPicksForAnalytics(ctx context.Context, season int) ([]models.Pick, error)
 }
@@ -28,6 +29,13 @@ type AnalyticsMembers interface {
 	GetAllUsers() ([]models.User, error)
 }
 
+// AnalyticsVisibility is the site's pick visibility filter
+// (services.PickVisibilityService), which every club pick passes before the
+// page counts it.
+type AnalyticsVisibility interface {
+	FilterVisibleUserPicks(ctx context.Context, userPicks []*models.UserPicks, season, week, viewingUserID int) ([]*models.UserPicks, error)
+}
+
 // AnalyticsHandler serves /analytics: NFL team and club records Going into
 // Week. The figures come from the analytics package.
 type AnalyticsHandler struct {
@@ -35,13 +43,14 @@ type AnalyticsHandler struct {
 	games         AnalyticsGames
 	picks         AnalyticsPicks
 	members       AnalyticsMembers
+	visibility    AnalyticsVisibility
 	currentSeason int
 	now           func() time.Time
 }
 
 // NewAnalyticsHandler creates the Analytics page handler.
-func NewAnalyticsHandler(templates *template.Template, games AnalyticsGames, picks AnalyticsPicks, members AnalyticsMembers, currentSeason int) *AnalyticsHandler {
-	return &AnalyticsHandler{templates: templates, games: games, picks: picks, members: members, currentSeason: currentSeason, now: time.Now}
+func NewAnalyticsHandler(templates *template.Template, games AnalyticsGames, picks AnalyticsPicks, members AnalyticsMembers, visibility AnalyticsVisibility, currentSeason int) *AnalyticsHandler {
+	return &AnalyticsHandler{templates: templates, games: games, picks: picks, members: members, visibility: visibility, currentSeason: currentSeason, now: time.Now}
 }
 
 // SetClock replaces the handler's clock (tests).
@@ -79,9 +88,14 @@ func (h *AnalyticsHandler) ShowAnalytics(w http.ResponseWriter, r *http.Request)
 			}
 		}
 	}
-	if models.IsSeasonWithData(moment.RecordSeason(), h.currentSeason) {
-		if in.Picks, err = h.picks.GetPicksForAnalytics(r.Context(), moment.RecordSeason()); err != nil {
+	if season := moment.RecordSeason(); models.IsSeasonWithData(season, h.currentSeason) {
+		picks, err := h.picks.GetPicksForAnalytics(r.Context(), season)
+		if err != nil {
 			fail("picks", err)
+			return
+		}
+		if in.Picks, err = h.visiblePicks(r.Context(), picks, in.Games[season], season); err != nil {
+			fail("pick visibility", err)
 			return
 		}
 	}
@@ -103,4 +117,42 @@ func (h *AnalyticsHandler) ShowAnalytics(w http.ResponseWriter, r *http.Request)
 		logger.Errorf("template: %v", err)
 		http.Error(w, "Error rendering analytics", http.StatusInternalServerError)
 	}
+}
+
+// visiblePicks passes a season's club picks through the visibility filter, one
+// week at a time, for no particular member (-1): every visitor sees the same
+// page. The analytics package also keeps only picks past their game's posted
+// start, so the filter is a second guard. A pick is filed under its game's
+// week; a pick on a game not in games is dropped, as the page can't place it.
+func (h *AnalyticsHandler) visiblePicks(ctx context.Context, picks []models.Pick, games []models.Game, season int) ([]models.Pick, error) {
+	weekOf := make(map[int]int, len(games))
+	for _, g := range games {
+		weekOf[g.ID] = g.Week
+	}
+	byWeek := map[int]map[int][]models.Pick{} // week, then member
+	for _, p := range picks {
+		week, ok := weekOf[p.GameID]
+		if !ok {
+			continue
+		}
+		if byWeek[week] == nil {
+			byWeek[week] = map[int][]models.Pick{}
+		}
+		byWeek[week][p.UserID] = append(byWeek[week][p.UserID], p)
+	}
+	var out []models.Pick
+	for week, members := range byWeek {
+		userPicks := make([]*models.UserPicks, 0, len(members))
+		for id, ps := range members {
+			userPicks = append(userPicks, &models.UserPicks{UserID: id, Picks: ps})
+		}
+		visible, err := h.visibility.FilterVisibleUserPicks(ctx, userPicks, season, week, -1)
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range visible {
+			out = append(out, v.Picks...)
+		}
+	}
+	return out, nil
 }

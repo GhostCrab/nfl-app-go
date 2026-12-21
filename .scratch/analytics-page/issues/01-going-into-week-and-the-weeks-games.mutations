@@ -10,7 +10,7 @@ an unknown season gives the default	analytics/moment.go	if err != nil || !models
 Season Final follows week 18	analytics/moment.go	\tcase !m.Final:\n\t\treturn Moment{Season: m.Season, Final: true}, true	\tcase !m.Final && false:\n\t\treturn Moment{Season: m.Season, Final: true}, true
 week 1 steps back to last season's Season Final	analytics/moment.go	\t\treturn Moment{Season: m.Season - 1, Final: true}, true	\t\treturn Moment{Season: m.Season - 1, Week: LastWeek}, true
 pending picks never enter the scope	analytics/scope.go	case models.PickResultWin, models.PickResultLoss, models.PickResultPush:	case models.PickResultWin, models.PickResultLoss, models.PickResultPush, models.PickResultPending:
-a Void pick waits for its game's posted start	analytics/scope.go	if g.Date.Before(in.Now) {	if true {
+a Void pick waits for its game's posted start	analytics/scope.go	case models.PickResultVoid:\n\t\t\tif started {	case models.PickResultVoid:\n\t\t\tif true {
 picks come only from counted weeks	analytics/scope.go	if !ok || !m.CountsWeek(g.Week) {	if !ok {
 records count graded games only	analytics/scope.go	if Graded(g) && m.CountsWeek(g.Week) {	if m.CountsWeek(g.Week) {
 past meetings reach back two seasons	analytics/scope.go	in.Games[m.Season-2]...	in.Games[m.Season-1]...
@@ -36,3 +36,9 @@ a short week is 5 days or fewer	analytics/games.go	if days <= 5 {	if days < 5 {
 past meetings stop at 3	analytics/games.go	if i == 3 {	if i == 4 {
 past meetings are earlier games	analytics/games.go	o.IsCompleted() && o.Date.Before(g.Date) && pair(o)	o.IsCompleted() && pair(o)
 the page is the analytics-page template	handlers/analytics.go	ExecuteTemplate(w, "analytics-page", data)	ExecuteTemplate(w, "analytics-control", data)
+past meetings print Washington as WSH	analytics/games.go	Team(o.Away) + " " + strconv.Itoa(o.AwayScore)	o.Away + " " + strconv.Itoa(o.AwayScore)
+final scores print Washington as WSH	analytics/games.go	", " + Team(g.Home) + " "	", " + g.Home + " "
+cover text prints Washington as WSH	analytics/games.go	return Team(g.Home) + " covered"	return g.Home + " covered"
+club picks pass the visibility filter	handlers/analytics.go	if in.Picks, err = h.visiblePicks(r.Context(), picks, in.Games[season], season); err != nil {	if in.Picks, err = picks, nil; err != nil {	./handlers/
+the filter judges for no particular member	handlers/analytics.go	season, week, -1)	season, week, 0)	./handlers/
+each week is filtered as its own week	handlers/analytics.go	week, ok := weekOf[p.GameID]	week, ok := 1, weekOf[p.GameID] != 0	./handlers/

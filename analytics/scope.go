@@ -15,7 +15,8 @@ type Inputs struct {
 	// Games by season: the moment's season and the two before it (past
 	// meetings reach back two seasons; week 1 records use last season).
 	Games map[int][]models.Game
-	// Picks are the record season's picks (Moment.RecordSeason), any result.
+	// Picks are the record season's picks (Moment.RecordSeason), any result,
+	// after the site's visibility filter (the handler applies it).
 	Picks   []models.Pick
 	Members []models.User
 	// TeamSort is the teams table's ?sort= value (teams.go).
@@ -46,6 +47,12 @@ type Scope struct {
 	// picks are never here, so nothing shows a pick before its Reveal Time.
 	// Records leave Void out; Game Days count it like a push.
 	Picks []models.Pick
+	// pending are the club's pending picks on RecordGames' weeks whose game's
+	// posted start has passed, so each is past its Reveal Time. They are kept
+	// only so a pending pick can zero its Game Day (BuildMembers), as in club
+	// scoring. Unexported so no template can reach them: they never render
+	// and enter no record.
+	pending []models.Pick
 	// GameByID finds a pick's game among RecordSeason's games.
 	GameByID map[int]models.Game
 	Members  []models.User
@@ -82,12 +89,17 @@ func NewScope(in Inputs) Scope {
 		if !ok || !m.CountsWeek(g.Week) {
 			continue
 		}
+		started := g.Date.Before(in.Now)
 		switch p.Result {
 		case models.PickResultWin, models.PickResultLoss, models.PickResultPush:
 			s.Picks = append(s.Picks, p)
 		case models.PickResultVoid:
-			if g.Date.Before(in.Now) {
+			if started {
 				s.Picks = append(s.Picks, p)
+			}
+		default: // pending
+			if started {
+				s.pending = append(s.pending, p)
 			}
 		}
 	}

@@ -52,7 +52,7 @@ func TestAnalyticsClubMembersRender(t *testing.T) {
 		},
 	}
 	models.RegisterSchedule(2026, data.games)
-	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, 2026)
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026)
 	h.SetClock(func() time.Time { return analyticsPacific(t, "2026-09-16 12:00") })
 
 	rec := httptest.NewRecorder()
@@ -69,7 +69,12 @@ func TestAnalyticsClubMembersRender(t *testing.T) {
 			t.Errorf("page lacks %q", want)
 		}
 	}
-	if strings.Contains(body, "Member Two") {
-		t.Error("a member with only a pending pick shows in the club tables")
+	// Member One has a row in the table and in each of the three grids;
+	// Member Two, with only a pending pick, has a table row only.
+	if n := strings.Count(body, "Member One"); n != 4 {
+		t.Errorf("Member One shows %d times; want 4 (table and three grids)", n)
+	}
+	if n := strings.Count(body, "Member Two"); n != 1 {
+		t.Errorf("Member Two shows %d times; want 1 (a table row, no grid row)", n)
 	}
 }

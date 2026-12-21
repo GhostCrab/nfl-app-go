@@ -11,11 +11,11 @@ import (
 // the club's graded picks in scope (Scope.Picks), so no pick shows before its
 // Reveal Time.
 type MembersSection struct {
-	Rows []MemberRow // members with graded picks in scope, by name
+	Rows []MemberRow // every club member, by name
 
 	// The member × team grid: Teams are its columns, alphabetically, and
-	// Grids its three breakdowns (All, Spread, Over/under), whose rows
-	// follow Rows.
+	// Grids its three breakdowns (All, Spread, Over/under), whose rows are
+	// the members with graded picks in scope, in Rows order.
 	Teams []string
 	Grids []MemberGrid
 
@@ -24,6 +24,10 @@ type MembersSection struct {
 	// bonus parlays).
 	DayWord string
 }
+
+// Graded reports whether any member has a graded pick in scope. Without one
+// the section shows neither table.
+func (s MembersSection) Graded() bool { return len(s.Grids) > 0 && len(s.Grids[0].Rows) > 0 }
 
 // Columns gives the grid's teams with their logos, in Teams order.
 func (s MembersSection) Columns() []TeamPicks {
@@ -91,7 +95,8 @@ type MemberRow struct {
 	Best, Worst *TeamPicks
 
 	// DaysHit of DaysPlayed: the member's Game Days (parlays before 2025)
-	// that scored. Void counts like a push.
+	// that scored. Void counts like a push; a pending pick on a started game
+	// zeroes its day, as in club scoring.
 	DaysHit, DaysPlayed int
 }
 
@@ -121,22 +126,36 @@ type member struct {
 	spreadTeams, totalTeams map[string]*Record
 	// days groups the member's picks, Void included, by scoring unit.
 	days map[string][]models.Pick
+	// pendingDays are the scoring units holding a pending pick, which zeroes
+	// the day.
+	pendingDays map[string]bool
+	// graded is true when the member has a graded or Void pick in scope, which
+	// puts them in the grid.
+	graded bool
+}
+
+func newMember(id int) *member {
+	return &member{row: MemberRow{UserID: id}, spreadTeams: map[string]*Record{}, totalTeams: map[string]*Record{},
+		days: map[string][]models.Pick{}, pendingDays: map[string]bool{}}
 }
 
 // BuildMembers builds the club member tables for the scope.
 func BuildMembers(s Scope) MembersSection {
 	modern := models.IsModernSeason(s.Moment.RecordSeason())
 	byID := map[int]*member{}
+	get := func(id int) *member {
+		if byID[id] == nil {
+			byID[id] = newMember(id)
+		}
+		return byID[id]
+	}
 	for _, p := range s.Picks {
 		g, ok := s.GameByID[p.GameID]
 		if !ok {
 			continue
 		}
-		m := byID[p.UserID]
-		if m == nil {
-			m = &member{row: MemberRow{UserID: p.UserID}, spreadTeams: map[string]*Record{}, totalTeams: map[string]*Record{}, days: map[string][]models.Pick{}}
-			byID[p.UserID] = m
-		}
+		m := get(p.UserID)
+		m.graded = true
 		unit := dayKey(g, modern)
 		m.days[unit] = append(m.days[unit], p)
 		if p.Result == models.PickResultVoid {
@@ -148,14 +167,26 @@ func BuildMembers(s Scope) MembersSection {
 			m.countSpread(p, g)
 		}
 	}
+	// A pending pick only marks its day as played and not hit. It enters no
+	// record and no grid cell, and never renders.
+	for _, p := range s.pending {
+		if g, ok := s.GameByID[p.GameID]; ok {
+			unit := dayKey(g, modern)
+			m := get(p.UserID)
+			if _, played := m.days[unit]; !played {
+				m.days[unit] = nil // a day with only pending picks is still played
+			}
+			m.pendingDays[unit] = true
+		}
+	}
 
+	// Every member has a row; only those with picks in scope have records.
 	var members []*member
 	for _, u := range s.Members {
-		if m := byID[u.ID]; m != nil {
-			m.row.Name = u.Name
-			m.finish(modern)
-			members = append(members, m)
-		}
+		m := get(u.ID)
+		m.row.Name = u.Name
+		m.finish(modern)
+		members = append(members, m)
 	}
 	sort.SliceStable(members, func(i, j int) bool { return members[i].row.Name < members[j].row.Name })
 
@@ -166,6 +197,9 @@ func BuildMembers(s Scope) MembersSection {
 	sec.Grids = []MemberGrid{{Key: "all", Label: "All"}, {Key: "spread", Label: "Spread"}, {Key: "ou", Label: "Over/under"}}
 	for _, m := range members {
 		sec.Rows = append(sec.Rows, m.row)
+		if !m.graded {
+			continue // the grid shows only members with graded picks in scope
+		}
 		all, spread, ou := GridRow{Name: m.row.Name}, GridRow{Name: m.row.Name}, GridRow{Name: m.row.Name}
 		for _, team := range sec.Teams {
 			sr, tr := recordOf(m.spreadTeams[team]), recordOf(m.totalTeams[team])
@@ -192,13 +226,13 @@ func dayKey(g models.Game, modern bool) string {
 // finish works out the member's team picks and days hit once every pick is
 // counted.
 func (m *member) finish(modern bool) {
-	for _, picks := range m.days {
+	for unit, picks := range m.days {
 		points := models.CalculateParlayPoints(picks)
 		if modern {
 			points = models.CalculateDailyParlayPoints(picks)
 		}
 		m.row.DaysPlayed++
-		if points > 0 {
+		if points > 0 && !m.pendingDays[unit] {
 			m.row.DaysHit++
 		}
 	}

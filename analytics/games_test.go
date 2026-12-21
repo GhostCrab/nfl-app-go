@@ -196,6 +196,28 @@ func TestPastMeetings(t *testing.T) {
 	}
 }
 
+// Washington reads WSH in past meetings and final scores, whether the game
+// stored it as WAS or WSH.
+func TestWashingtonReadsWSHInMeetingsAndFinals(t *testing.T) {
+	games := []models.Game{
+		final(t, 1, 2025, 5, "2025-10-05 10:00", "WAS", 27, "DAL", 20, -3, 44),
+		final(t, 2, 2026, 2, "2026-09-20 10:00", "DAL", 17, "WAS", 24, -2.5, 44),
+		scheduled(t, 3, 2026, 9, "2026-11-08 10:00", "WSH", "DAL", -1, 44),
+	}
+	got := BuildGames(scopeAt(t, Moment{Season: 2026, Week: 9}, "2026-11-01 12:00", games...)).Days[0].Games[0].Meetings
+	want := []string{
+		"2026 wk 2: DAL 17 @ WSH 24, WSH covered",
+		"2025 wk 5: WSH 27 @ DAL 20, WSH covered",
+	}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("meetings\n%v\nwant\n%v", got, want)
+	}
+	g := onlyGame(t, BuildGames(scopeAt(t, Moment{Season: 2026, Week: 2}, "2026-09-25 12:00", games[1])))
+	if g.Final != "DAL 17, WSH 24 · WSH covered · under" {
+		t.Errorf("final %q", g.Final)
+	}
+}
+
 // Season Final lists no games.
 func TestSeasonFinalHasNoGames(t *testing.T) {
 	sec := BuildGames(scopeAt(t, Moment{Season: 2026, Final: true}, "2027-02-01 12:00", comparisonGames(t)...))

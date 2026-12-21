@@ -60,6 +60,11 @@
     <script>
         // Theme toggle, and arrow-key and swipe week stepping. The ‹ › links
         // are the navigation; the keys and swipes only click them.
+        // Why not HTMX: arrow keys would need a trigger filter
+        // (hx-trigger="keyup[key=='ArrowLeft'] from:body"), which htmx compiles
+        // with Function(), and the site's Content-Security-Policy
+        // (middleware/security.go) has no 'unsafe-eval', so the filter can't
+        // run. HTMX has no swipe trigger at all.
         document.addEventListener('DOMContentLoaded', function() {
             var toggle = document.getElementById('theme-toggle');
             toggle.textContent = (localStorage.getItem('theme') || 'dark') === 'dark' ? '☀️' : '🌙';

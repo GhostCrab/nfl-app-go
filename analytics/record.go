@@ -21,6 +21,9 @@ func (r *Record) Add(margin float64) {
 	}
 }
 
+// Total counts every result, pushes included.
+func (r Record) Total() int { return r.W + r.L + r.P }
+
 // Decided counts the results that are not pushes.
 func (r Record) Decided() int { return r.W + r.L }
 

@@ -192,7 +192,7 @@ func finalText(g models.Game) string {
 	case !g.IsCompleted():
 		return ""
 	}
-	s := g.Away + " " + strconv.Itoa(g.AwayScore) + ", " + g.Home + " " + strconv.Itoa(g.HomeScore)
+	s := Team(g.Away) + " " + strconv.Itoa(g.AwayScore) + ", " + Team(g.Home) + " " + strconv.Itoa(g.HomeScore)
 	if !g.HasOdds() {
 		return s
 	}
@@ -211,9 +211,9 @@ func finalText(g models.Game) string {
 func coverText(g models.Game) string {
 	switch g.SpreadResult() {
 	case "home-covered":
-		return g.Home + " covered"
+		return Team(g.Home) + " covered"
 	case "away-covered":
-		return g.Away + " covered"
+		return Team(g.Away) + " covered"
 	}
 	return "push"
 }
@@ -266,7 +266,7 @@ func meetings(history []models.Game, g models.Game) []string {
 			break
 		}
 		s := strconv.Itoa(o.Season) + " wk " + strconv.Itoa(o.Week) + ": " +
-			o.Away + " " + strconv.Itoa(o.AwayScore) + " @ " + o.Home + " " + strconv.Itoa(o.HomeScore)
+			Team(o.Away) + " " + strconv.Itoa(o.AwayScore) + " @ " + Team(o.Home) + " " + strconv.Itoa(o.HomeScore)
 		if o.HasOdds() {
 			s += ", " + coverText(o)
 		}

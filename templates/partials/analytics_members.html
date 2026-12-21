@@ -8,7 +8,7 @@
 <section id="an-members" class="an-section">
     <h2 class="an-h">Club members <small>graded picks only · records: {{.RecordsLabel}} · cover % leaves pushes out</small></h2>
     {{with .Members}}
-    {{if not .Rows}}<p class="an-empty">No graded picks yet.</p>{{else}}
+    {{if not .Graded}}<p class="an-empty">No graded picks yet.</p>{{else}}
     <div class="an-scroll">
     <table class="anm-table">
         <thead><tr>

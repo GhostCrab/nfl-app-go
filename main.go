@@ -340,7 +340,7 @@ func main() {
 
 	// Create analytics handler
 	userService := services.NewDatabaseUserService(userRepo)
-	analyticsHandler := handlers.NewAnalyticsHandler(templates, gameService, pickService, userService, currentSeason)
+	analyticsHandler := handlers.NewAnalyticsHandler(templates, gameService, pickService, userService, visibilityService, currentSeason)
 
 	// Create odds details handler
 	oddsDetailHandler := handlers.NewOddsDetailHandler(templates, espnService, gameService, analyticsService, currentSeason)

@@ -20,4 +20,10 @@ most picked counts picks, ties alphabetical	analytics/members.go	if tp.Picks > m
 Game Days are Pacific dates from 2025	analytics/members.go	\t\treturn GameDayKey(g)\n	\t\treturn strconv.Itoa(g.Week)\n
 parlays before 2025 group by week and category	analytics/members.go	return strconv.Itoa(g.Week) + "-" + string(models.CategorizeGameByDate(g.Date, g.Season, g.Week))	return strconv.Itoa(0) + "-" + string(models.CategorizeGameByDate(g.Date, g.Season, g.Week))
 a void pick counts toward a Game Day like a push	analytics/members.go	\t\tm.days[unit] = append(m.days[unit], p)\n	\t\tif p.Result != models.PickResultVoid {\n\t\t\tm.days[unit] = append(m.days[unit], p)\n\t\t}\n
-members with nothing graded are left out	analytics/members.go	\t\tif m := byID[u.ID]; m != nil {	\t\tif m := byID[u.ID]; true {\n\t\t\tif m == nil {\n\t\t\t\tm = &member{}\n\t\t\t}
+every member has a table row	analytics/members.go	m := get(u.ID)\n\t\tm.row.Name = u.Name	m := byID[u.ID]\n\t\tif m == nil {\n\t\t\tcontinue\n\t\t}\n\t\tm.row.Name = u.Name
+the grid shows only members with graded picks	analytics/members.go	if !m.graded {	if !m.graded && false {
+a pending pick zeroes its Game Day	analytics/members.go	if points > 0 && !m.pendingDays[unit] {	if points > 0 && (m.pendingDays[unit] || true) {
+a day with only pending picks is played	analytics/members.go	if _, played := m.days[unit]; !played {	if _, played := m.days[unit]; false && !played {
+a pending pick waits for its game to start	analytics/scope.go	default: // pending\n\t\t\tif started {	default: // pending\n\t\t\tif true {
+a pending pick on a started game counts	analytics/scope.go	default: // pending\n\t\t\tif started {	default: // pending\n\t\t\tif false {
+a pending pick enters no record	analytics/scope.go	\t\t\t\ts.pending = append(s.pending, p)\n	\t\t\t\ts.pending = append(s.pending, p)\n\t\t\t\ts.Picks = append(s.Picks, p)\n
