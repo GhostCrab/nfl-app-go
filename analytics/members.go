@@ -14,7 +14,7 @@ type MembersSection struct {
 	Rows []MemberRow // every club member, by name
 
 	// The member × team grid: Teams are its columns, alphabetically, and
-	// Grids its three breakdowns (All, Spread, Over/under), whose rows are
+	// Grids its four breakdowns (All, Spread, Over/under, Against), whose rows are
 	// the members with graded picks in scope, in Rows order.
 	Teams []string
 	Grids []MemberGrid
@@ -40,7 +40,8 @@ func (s MembersSection) Columns() []TeamPicks {
 
 // MemberGrid is one breakdown of the member × team grid.
 type MemberGrid struct {
-	Key, Label string // "all"/"All", "spread"/"Spread", "ou"/"Over/under"
+	Key, Label string // "all"/"All", "spread"/"Spread", "ou"/"Over/under", "against"/"Against"
+	Note       string // what a cell counts, shown above the grid
 	Rows       []GridRow
 }
 
@@ -88,11 +89,13 @@ type MemberRow struct {
 	// Over/under picks, split into overs and unders.
 	OverUnder, Over, Under Record
 
-	// MostPicked is the team with the most graded spread picks. Best and
-	// Worst are the teams with the highest and lowest Cover % among those
-	// with 3+ decided picks; Worst is nil when it would repeat Best.
-	MostPicked  TeamPicks
-	Best, Worst *TeamPicks
+	// MostPicked is the team with the most graded spread picks, and
+	// MostAgainst the team with the most graded spread picks on its opponent
+	// (with the member's record on them). Best and Worst are the teams with
+	// the highest and lowest Cover % among those with 3+ decided picks; Worst
+	// is nil when it would repeat Best.
+	MostPicked, MostAgainst TeamPicks
+	Best, Worst             *TeamPicks
 
 	// DaysHit of DaysPlayed: the member's Game Days (parlays before 2025)
 	// that scored. Void counts like a push. A day holding a pick still
@@ -100,7 +103,7 @@ type MemberRow struct {
 	DaysHit, DaysPlayed int
 }
 
-// TeamPicks is a member's graded spread picks on one team.
+// TeamPicks is a member's graded spread picks on one team, or against it.
 type TeamPicks struct {
 	Team  string
 	Picks int
@@ -121,9 +124,10 @@ func (r MemberRow) HitPct() int {
 // member gathers one member's figures while picks are counted.
 type member struct {
 	row MemberRow
-	// Records by canonical team: spread picks on the team, and over/under
-	// picks in its games (one pick counts under both teams).
-	spreadTeams, totalTeams map[string]*Record
+	// Records by canonical team: spread picks on the team, spread picks on
+	// its opponent, and over/under picks in its games (one pick counts under
+	// both teams).
+	spreadTeams, againstTeams, totalTeams map[string]*Record
 	// days groups the member's picks, Void included, by scoring unit.
 	days map[string][]models.Pick
 	// pendingDays are the scoring units holding a pending pick on a started
@@ -135,7 +139,7 @@ type member struct {
 }
 
 func newMember(id int) *member {
-	return &member{row: MemberRow{UserID: id}, spreadTeams: map[string]*Record{}, totalTeams: map[string]*Record{},
+	return &member{row: MemberRow{UserID: id}, spreadTeams: map[string]*Record{}, againstTeams: map[string]*Record{}, totalTeams: map[string]*Record{},
 		days: map[string][]models.Pick{}, pendingDays: map[string]bool{}}
 }
 
@@ -190,22 +194,29 @@ func BuildMembers(s Scope) MembersSection {
 	if modern {
 		sec.DayWord = "Game Day"
 	}
-	sec.Grids = []MemberGrid{{Key: "all", Label: "All"}, {Key: "spread", Label: "Spread"}, {Key: "ou", Label: "Over/under"}}
+	sec.Grids = []MemberGrid{
+		{Key: "all", Label: "All", Note: "Spread picks on the team plus over/under picks in its games."},
+		{Key: "spread", Label: "Spread", Note: "Spread picks on the team."},
+		{Key: "ou", Label: "Over/under", Note: "Over/under picks in the team's games: one pick counts under both teams."},
+		{Key: "against", Label: "Against", Note: "Spread picks against the team, on its opponent. The record is the member's own: they cover when the team doesn't."},
+	}
 	for _, m := range members {
 		sec.Rows = append(sec.Rows, m.row)
 		if !m.graded {
 			continue // the grid shows only members with graded picks in scope
 		}
-		all, spread, ou := GridRow{Name: m.row.Name}, GridRow{Name: m.row.Name}, GridRow{Name: m.row.Name}
+		all, spread, ou, against := GridRow{Name: m.row.Name}, GridRow{Name: m.row.Name}, GridRow{Name: m.row.Name}, GridRow{Name: m.row.Name}
 		for _, team := range sec.Teams {
 			sr, tr := recordOf(m.spreadTeams[team]), recordOf(m.totalTeams[team])
 			spread.Cells = append(spread.Cells, GridCell{sr})
 			ou.Cells = append(ou.Cells, GridCell{tr})
+			against.Cells = append(against.Cells, GridCell{recordOf(m.againstTeams[team])})
 			all.Cells = append(all.Cells, GridCell{Record{sr.W + tr.W, sr.L + tr.L, sr.P + tr.P}})
 		}
 		sec.Grids[0].Rows = append(sec.Grids[0].Rows, all)
 		sec.Grids[1].Rows = append(sec.Grids[1].Rows, spread)
 		sec.Grids[2].Rows = append(sec.Grids[2].Rows, ou)
+		sec.Grids[3].Rows = append(sec.Grids[3].Rows, against)
 	}
 	return sec
 }
@@ -236,16 +247,11 @@ func (m *member) finish(modern bool) {
 		}
 	}
 
-	var teams []TeamPicks
-	for team, rec := range m.spreadTeams {
-		teams = append(teams, TeamPicks{Team: team, Picks: rec.Total(), Rec: *rec})
-	}
-	sort.Slice(teams, func(i, j int) bool { return teams[i].Team < teams[j].Team })
+	m.row.MostAgainst = mostPicked(byTeamPicks(m.againstTeams))
+	teams := byTeamPicks(m.spreadTeams)
+	m.row.MostPicked = mostPicked(teams)
 	var qualified []TeamPicks
 	for _, tp := range teams {
-		if tp.Picks > m.row.MostPicked.Picks {
-			m.row.MostPicked = tp
-		}
 		if tp.Rec.Decided() >= 3 {
 			qualified = append(qualified, tp)
 		}
@@ -267,6 +273,27 @@ func (m *member) finish(modern bool) {
 		worst := qualified[len(qualified)-1]
 		m.row.Worst = &worst
 	}
+}
+
+// byTeamPicks lists a by-team map's records alphabetically by team.
+func byTeamPicks(byTeam map[string]*Record) []TeamPicks {
+	var teams []TeamPicks
+	for team, rec := range byTeam {
+		teams = append(teams, TeamPicks{Team: team, Picks: rec.Total(), Rec: *rec})
+	}
+	sort.Slice(teams, func(i, j int) bool { return teams[i].Team < teams[j].Team })
+	return teams
+}
+
+// mostPicked is the team with the most picks; the first in the list wins a tie.
+func mostPicked(teams []TeamPicks) TeamPicks {
+	var most TeamPicks
+	for _, tp := range teams {
+		if tp.Picks > most.Picks {
+			most = tp
+		}
+	}
+	return most
 }
 
 func recordOf(r *Record) Record {
@@ -296,8 +323,10 @@ func (m *member) countSpread(p models.Pick, g models.Game, margin float64) {
 	home := p.TeamID == homeID
 	if home {
 		r.Home.Add(margin)
+		teamRecord(m.againstTeams, g.Away).Add(margin)
 	} else {
 		r.Road.Add(margin)
+		teamRecord(m.againstTeams, g.Home).Add(margin)
 	}
 	if g.Odds != nil && g.Odds.Spread != 0 {
 		if (g.Odds.Spread < 0) == home {

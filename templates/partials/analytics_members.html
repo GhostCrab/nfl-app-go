@@ -1,6 +1,6 @@
 {{/* Analytics: Club members (analytics/members.go): the member table and the
      member × team grid. Data: analytics.Page. The grid's All | Spread |
-     Over/under buttons are CSS radio tabs: all three grids are rendered and
+     Over/under | Against buttons are CSS radio tabs: all four grids are rendered and
      the checked radio shows one, so switching needs no request and no JS. */}}
 {{define "analytics-members-link"}}<a href="#an-members" hx-boost="false">Club members</a>{{end}}
 
@@ -13,7 +13,7 @@
     <table class="anm-table">
         <thead><tr>
             <th class="anm-sticky">Member</th><th>Spread picks</th><th>Favorites</th><th>Underdogs</th><th>Home</th><th>Road</th>
-            <th>Over/under picks</th><th>Overs</th><th>Unders</th><th>Most picked</th><th>Best team</th><th>Worst team</th><th>{{.DayWord}}s hit</th>
+            <th>Over/under picks</th><th>Overs</th><th>Unders</th><th>Most picked</th><th>Most picked against</th><th>Best team</th><th>Worst team</th><th>{{.DayWord}}s hit</th>
         </tr></thead>
         <tbody>
         {{range .Rows}}
@@ -21,7 +21,7 @@
             <th class="anm-sticky">{{.Name}}</th>
             {{template "analytics-member-rec" .Spread}}{{template "analytics-member-rec" .Favorite}}{{template "analytics-member-rec" .Underdog}}{{template "analytics-member-rec" .Home}}{{template "analytics-member-rec" .Road}}
             {{template "analytics-member-rec" .OverUnder}}{{template "analytics-member-rec" .Over}}{{template "analytics-member-rec" .Under}}
-            <td>{{if .MostPicked.Team}}<span class="anm-team"><img src="{{.MostPicked.Logo}}" alt="" width="18" height="18">{{.MostPicked.Team}}</span> <small>{{.MostPicked.Picks}} picks · {{.MostPicked.Rec}}</small>{{else}}<span class="an-muted">&ndash;</span>{{end}}</td>
+            {{template "analytics-member-most" .MostPicked}}{{template "analytics-member-most" .MostAgainst}}
             <td>{{with .Best}}<span class="anm-team"><img src="{{.Logo}}" alt="" width="18" height="18">{{.Team}}</span> <small>{{.Rec}}</small>{{else}}<span class="an-muted">&ndash;</span>{{end}}</td>
             <td>{{with .Worst}}<span class="anm-team"><img src="{{.Logo}}" alt="" width="18" height="18">{{.Team}}</span> <small>{{.Rec}}</small>{{else}}<span class="an-muted">&ndash;</span>{{end}}</td>
             <td>{{if .DaysPlayed}}{{.HitPct}}% <small>{{.DaysHit}} of {{.DaysPlayed}}</small>{{else}}<span class="an-muted">&ndash;</span>{{end}}</td>
@@ -30,14 +30,14 @@
         </tbody>
     </table>
     </div>
-    <p class="an-note">Best and worst team need 3 or more decided spread picks on that team. A {{.DayWord}} with a pick still ungraded after its game's start time counts once it is graded.</p>
+    <p class="an-note">Most picked against counts spread picks on that team's opponent, with the member's own record on them. Best and worst team need 3 or more decided spread picks on that team. A {{.DayWord}} with a pick still ungraded after its game's start time counts once it is graded.</p>
 
     <h2 class="an-h">Club members by team <small>graded picks only · records: {{$.RecordsLabel}}</small></h2>
     <div class="anm-grids">
         {{range .Grids}}<input type="radio" name="anm-grid" id="anm-k-{{.Key}}" {{if eq .Key "all"}}checked{{end}}><label for="anm-k-{{.Key}}">{{.Label}}</label>{{end}}
         {{range .Grids}}
         <div class="anm-pane" id="anm-p-{{.Key}}">
-            <p class="an-note anm-what">{{if eq .Key "all"}}Spread picks on the team plus over/under picks in its games.{{else if eq .Key "spread"}}Spread picks on the team.{{else}}Over/under picks in the team's games: one pick counts under both teams.{{end}}</p>
+            <p class="an-note anm-what">{{.Note}}</p>
             <div class="an-scroll">
             <table class="anm-grid">
                 <thead><tr><th class="anm-sticky">Member</th>{{range $.Members.Columns}}<th><img src="{{.Logo}}" alt="" width="20" height="20"><span>{{.Team}}</span></th>{{end}}</tr></thead>
@@ -80,10 +80,14 @@
 .anm-grids > input:checked + label { background: var(--nav-bg); color: #fff; }
 .anm-grids > input:focus-visible + label { outline: 2px solid var(--nav-bg); outline-offset: 2px; }
 .anm-pane { display: none; }
-#anm-k-all:checked ~ #anm-p-all, #anm-k-spread:checked ~ #anm-p-spread, #anm-k-ou:checked ~ #anm-p-ou { display: block; }
+#anm-k-all:checked ~ #anm-p-all, #anm-k-spread:checked ~ #anm-p-spread, #anm-k-ou:checked ~ #anm-p-ou, #anm-k-against:checked ~ #anm-p-against { display: block; }
 .anm-what { text-align: left; }
 </style>
 {{end}}
+
+{{/* A team cell in the member table (Most picked, Most picked against): the
+     team with its logo, how many picks and the member's record on them. */}}
+{{define "analytics-member-most"}}<td>{{if .Team}}<span class="anm-team"><img src="{{.Logo}}" alt="" width="18" height="18">{{.Team}}</span> <small>{{.Picks}} pick{{if ne .Picks 1}}s{{end}} · {{.Rec}}</small>{{else}}<span class="an-muted">&ndash;</span>{{end}}</td>{{end}}
 
 {{/* One record cell in the member table: Cover % with its record, tinted at
      55% or better and 45% or worse. */}}

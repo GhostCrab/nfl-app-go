@@ -90,6 +90,10 @@ Settled after the build, from the tickets' open decisions. Code changes are in [
 - A Game Day with a pick still ungraded after its game's posted start time counts as neither played nor hit until it is graded. Before that time the pick stays hidden and the day reads from its graded picks alone.
 - Kept though not specified: the jump chips to each section, the Season Final note under the control, and the member table's green/red tints at 55%+/45%−.
 
+## Added after the spec (owner request, 2026-12-21)
+
+- **Picks against a team.** The member × team grid gains a fourth button, **Against**: each cell is the member's spread picks on that team's opponent, with the member's own record on them (they cover when that team doesn't). The member table gains a **Most picked against** column beside Most picked: the team, how many picks, and that record. Same rules as the rest of the section: graded picks only, Void left out, ties go alphabetically, Against never adds into All.
+
 ## Decided without asking
 
 - "Night game" means kickoff at 5 PM PT or later.

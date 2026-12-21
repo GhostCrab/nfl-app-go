@@ -154,8 +154,8 @@ func TestMemberGridBreakdowns(t *testing.T) {
 	for _, g := range sec.Grids {
 		keys = append(keys, g.Key+"="+g.Label)
 	}
-	if got := strings.Join(keys, " "); got != "all=All spread=Spread ou=Over/under" {
-		t.Errorf("grid breakdowns %q; want All, Spread, Over/under", got)
+	if got := strings.Join(keys, " "); got != "all=All spread=Spread ou=Over/under against=Against" {
+		t.Errorf("grid breakdowns %q; want All, Spread, Over/under, Against", got)
 	}
 	tests := []struct{ view, team, want string }{
 		{"spread", "WSH", "1-0"},
@@ -174,6 +174,81 @@ func TestMemberGridBreakdowns(t *testing.T) {
 		if got != tt.want {
 			t.Errorf("%s grid, %s: %q; want %q", tt.view, tt.team, got, tt.want)
 		}
+	}
+}
+
+// The Against grid counts a spread pick under the team the member picked
+// against: the picked team's opponent, home or road. The record is the
+// member's own: they cover when that team doesn't. Over/under picks
+// and Void picks stay out, and Against never adds into All. Washington is one
+// column whether a game says WAS or WSH.
+func TestMemberGridAgainst(t *testing.T) {
+	games := []models.Game{
+		final(t, 1, 2026, 1, "2026-09-13 10:00", "LAC", 20, "KC", 24, -3, 48),
+		final(t, 2, 2026, 2, "2026-09-20 10:00", "DEN", 20, "LAC", 17, -3, 48),
+		final(t, 3, 2026, 3, "2026-09-27 10:00", "LAC", 20, "WAS", 20, -3, 48),
+		final(t, 4, 2026, 4, "2026-10-04 10:00", "LAC", 20, "LV", 20, -3, 48),
+	}
+	W, L, P, V := models.PickResultWin, models.PickResultLoss, models.PickResultPush, models.PickResultVoid
+	sec := membersAt(t, Moment{Season: 2026, Final: true}, games, []models.User{ann},
+		spreadPick(t, 1, 1, "KC", W),  // against LAC on the road
+		spreadPick(t, 1, 2, "DEN", W), // against LAC at home
+		spreadPick(t, 1, 3, "LAC", L), // against WSH, listed as WAS
+		spreadPick(t, 1, 3, "WAS", P), // against LAC
+		totalPick(1, 2, true, L),      // over/under: no side
+		spreadPick(t, 1, 4, "LV", V),  // Void: left out
+	)
+	tests := []struct{ team, want string }{
+		{"LAC", "2-0-1"},
+		{"WSH", "0-1"},
+		{"KC", ""},
+		{"DEN", ""},
+		{"LV", ""},
+	}
+	for _, tt := range tests {
+		c := gridCell(t, sec, "against", "Ann", tt.team)
+		got := ""
+		if c.Picked() {
+			got = c.Rec.String()
+		}
+		if got != tt.want {
+			t.Errorf("against grid, %s: %q; want %q", tt.team, got, tt.want)
+		}
+	}
+	if c := gridCell(t, sec, "all", "Ann", "LAC"); c.Rec.String() != "0-2" {
+		t.Errorf("all grid, LAC: %s; want 0-2 (the LAC pick and the over, nothing from Against)", c.Rec)
+	}
+}
+
+// Most picked against is the team with the most graded spread picks on its
+// opponent (ties go alphabetically), with the member's record on those picks.
+func TestMemberMostPickedAgainst(t *testing.T) {
+	var games []models.Game
+	var picks []models.Pick
+	add := func(user int, against, picked string, results ...models.PickResult) {
+		for _, res := range results {
+			id := len(games) + 1
+			games = append(games, final(t, id, 2026, 1+id%17, "2026-09-13 10:00", against, 20, picked, 24, -3, 48))
+			picks = append(picks, spreadPick(t, user, id, picked, res))
+		}
+	}
+	W, L, P := models.PickResultWin, models.PickResultLoss, models.PickResultPush
+	add(1, "LAC", "KC", W, W, L)
+	add(1, "LAC", "DEN", W, P)
+	add(1, "NYJ", "BUF", W, W, W, W)
+	add(2, "NE", "MIA", W)
+	add(2, "ARI", "SEA", L)
+	cal := models.User{ID: 3, Name: "Cal"}
+	sec := membersAt(t, Moment{Season: 2026, Final: true}, games, []models.User{ann, bob, cal}, picks...)
+
+	if a := memberRow(t, sec, "Ann").MostAgainst; a.Team != "LAC" || a.Picks != 5 || a.Rec.String() != "3-1-1" {
+		t.Errorf("Ann most picked against %+v; want LAC, 5 picks, 3-1-1", a)
+	}
+	if b := memberRow(t, sec, "Bob").MostAgainst; b.Team != "ARI" || b.Picks != 1 {
+		t.Errorf("Bob most picked against %+v; want ARI (tied, first alphabetically)", b)
+	}
+	if c := memberRow(t, sec, "Cal").MostAgainst; c.Team != "" {
+		t.Errorf("Cal most picked against %+v; want none", c)
 	}
 }
 

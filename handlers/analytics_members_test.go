@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -36,7 +37,8 @@ func (f fakeMemberPicks) GetAllUsers() ([]models.User, error) {
 }
 
 // The club member table and the grid render with graded picks only, and the
-// grid's All | Spread | Over/under buttons switch it without a request.
+// grid's All | Spread | Over/under | Against buttons switch it without a
+// request. The table names the team each member most often picked against.
 func TestAnalyticsClubMembersRender(t *testing.T) {
 	game := func(id, week int, kickoff string, state models.GameState) models.Game {
 		return models.Game{ID: id, Season: 2026, Week: week, Date: analyticsPacific(t, kickoff), Away: "GB", Home: "DET",
@@ -63,16 +65,28 @@ func TestAnalyticsClubMembersRender(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		`id="an-members"`, `href="#an-members"`, "Member One", "Game Days hit",
-		`type="radio"`, ">All<", ">Spread<", ">Over/under<",
+		`type="radio"`, ">All<", ">Spread<", ">Over/under<", ">Against<", `id="anm-p-against"`,
+		"Most picked against", "GB</span> <small>1 pick · 1-0</small>",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page lacks %q", want)
 		}
 	}
-	// Member One has a row in the table and in each of the three grids;
+	// Each grid button needs a CSS rule showing its pane, or picking it shows
+	// nothing.
+	keys := regexp.MustCompile(`id="anm-k-(\w+)"`).FindAllStringSubmatch(body, -1)
+	if len(keys) != 4 {
+		t.Errorf("page has %d grid buttons; want 4", len(keys))
+	}
+	for _, k := range keys {
+		if rule := "#anm-k-" + k[1] + ":checked ~ #anm-p-" + k[1]; !strings.Contains(body, rule) {
+			t.Errorf("no CSS rule %q shows the %s grid", rule, k[1])
+		}
+	}
+	// Member One has a row in the table and in each of the four grids;
 	// Member Two, with only a pending pick, has a table row only.
-	if n := strings.Count(body, "Member One"); n != 4 {
-		t.Errorf("Member One shows %d times; want 4 (table and three grids)", n)
+	if n := strings.Count(body, "Member One"); n != 5 {
+		t.Errorf("Member One shows %d times; want 5 (table and four grids)", n)
 	}
 	if n := strings.Count(body, "Member Two"); n != 1 {
 		t.Errorf("Member Two shows %d times; want 1 (a table row, no grid row)", n)
