@@ -54,3 +54,5 @@ split-repomix/
 split_repomix.py
 nfl-app
 nfl-app-go
+# Python bytecode
+__pycache__/
