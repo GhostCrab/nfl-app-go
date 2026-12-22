@@ -16,3 +16,11 @@ Elsewhere the app groups by date: `models.GroupPicksByDay` (Pick Alert, `get_tod
 - [ ] A Daily Parlay won on a Tuesday Game Day adds its points to the member's week (Seam 3, through `MemoryParlayScorer`)
 - [ ] The live scorer groups by Pacific date: a fixture week with two Game Days on the same weekday name scores them as two Daily Parlays (Seam 3)
 - [ ] Club scores for the 2025 and 2026 seasons are unchanged on the dev copy of ops (checked once, by hand)
+
+## Comments
+
+2026-12-21, from the architecture review (read, not reproduced):
+
+- The pick form (`templates/modern-daily-picker.html`) has a section per weekday and none for Tuesday, so a Tuesday game can't be picked on the site. A Tuesday pick made through `/mcp` is deleted by that member's next save on the site before Kickoff, because the save replaces picks on every open game.
+- Scoring is planned as part of [architecture-review 01](../../architecture-review/issues/01-one-module-for-club-scoring.md). The form needs one section per Game Day.
+- The owner notes Tuesday games don't happen on a normal schedule, so this is low priority.
