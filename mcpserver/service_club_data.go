@@ -10,8 +10,8 @@ import (
 
 // ServiceClubData adapts the app's existing services and repositories to the
 // ClubData port. Reads go straight to the repositories and the game service;
-// other members' picks go through the site's visibility filter, and scores
-// come from the in-memory parlay scorer. Writes go through the pick service's
+// other members' picks come from services.ClubPicks, as the site's do, and
+// scores from the in-memory parlay scorer. Writes go through the pick service's
 // UpdateUserPicksForScheduledGames, as the site's pick submission does, and so
 // under its Kickoff lock.
 type ServiceClubData struct {
@@ -19,13 +19,13 @@ type ServiceClubData struct {
 }
 
 // ClubServices are the app's services and repositories the adapter reads from.
-// Pass main's own instances, so the MCP shares the website's visibility clock
+// Pass main's own instances, so the MCP shares the website's Reveal Time clock
 // and in-memory scores.
 type ClubServices struct {
 	Games       services.GameService
-	WeeklyPicks *database.MongoWeeklyPicksRepository
+	WeeklyPicks *database.MongoWeeklyPicksRepository // read only for the agent's own member
 	Members     *database.MongoUserRepository
-	Visibility  *services.PickVisibilityService
+	ClubPicks   *services.ClubPicks
 	Scores      *services.MemoryParlayScorer
 	Picks       *services.PickService
 }
@@ -52,41 +52,21 @@ func (d *ServiceClubData) MemberPicks(ctx context.Context, memberID, season, wee
 	return weekly.Picks, nil
 }
 
-// VisiblePicks returns every club member's picks for a week after the site's
-// own visibility filter, FilterVisibleUserPicks, has judged them for viewerID.
-// Picks from a weekly document whose member no longer exists are skipped, as
-// the website skips them.
+// VisiblePicks returns every club member's picks for a week as viewerID's own
+// dashboard shows them. An agent acts for a member, never in Admin Mode, so the
+// admin's agent sees what any other member's does.
 func (d *ServiceClubData) VisiblePicks(ctx context.Context, season, week, viewerID int) ([]MemberPicks, error) {
-	weeks, err := d.s.WeeklyPicks.FindAllByWeek(ctx, season, week)
+	clubWeek, err := d.s.ClubPicks.Week(ctx, services.MemberViewer(viewerID), season, week)
 	if err != nil {
 		return nil, err
 	}
-	names, err := d.memberNames()
-	if err != nil {
-		return nil, err
-	}
-	all := make([]*models.UserPicks, 0, len(weeks))
-	for _, weekly := range weeks {
-		name, ok := names[weekly.UserID]
-		if !ok {
-			continue
-		}
-		userPicks := weekly.ToUserPicks()
-		userPicks.UserName = name
-		all = append(all, userPicks)
-	}
-
-	visible, err := d.s.Visibility.FilterVisibleUserPicks(ctx, all, season, week, viewerID)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]MemberPicks, 0, len(visible))
-	for _, v := range visible {
+	out := make([]MemberPicks, 0, len(clubWeek.Members))
+	for _, member := range clubWeek.Members {
 		hidden := 0
-		for _, n := range v.HiddenPickCounts {
+		for _, n := range member.HiddenPickCounts {
 			hidden += n
 		}
-		out = append(out, MemberPicks{MemberID: v.UserID, Name: v.UserName, Picks: v.Picks, Hidden: hidden})
+		out = append(out, MemberPicks{MemberID: member.UserID, Name: member.UserName, Picks: member.Picks, Hidden: hidden})
 	}
 	return out, nil
 }

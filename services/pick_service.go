@@ -708,20 +708,6 @@ func (s *PickService) allPicksForWeek(ctx context.Context, season, week int) ([]
 	return allPicks, nil
 }
 
-// GetPicksForAnalytics returns every club pick of a season, any result, as
-// stored: the Analytics page keeps only graded ones (analytics.NewScope).
-func (s *PickService) GetPicksForAnalytics(ctx context.Context, season int) ([]models.Pick, error) {
-	weeks, err := s.weeklyPicksRepo.FindBySeason(ctx, season)
-	if err != nil {
-		return nil, err
-	}
-	var picks []models.Pick
-	for _, week := range weeks {
-		picks = append(picks, week.ToIndividualPicks()...)
-	}
-	return picks, nil
-}
-
 // checkAndTriggerScoring checks if any parlay categories are now complete and triggers scoring.
 // It waits on legacy parlay categories even in modern seasons, not on Game
 // Days: in most weeks Thursday through Monday is the one regular category.

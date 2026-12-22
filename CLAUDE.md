@@ -42,7 +42,7 @@ Always scope builds and vets to `.` plus the packages you touched. `go vet` also
 
 Two things about this wiring are easy to break:
 
-1. **Order-dependent two-phase construction.** `services.NewPickServices` ([services/pick_wiring.go](services/pick_wiring.go)) builds the pick service, parlay service, analytics service and `MemoryParlayScorer`, most of which refer to each other. `main` and every test harness call it, so wire a new pick-related service there. `main` then warms the scorer (`InitializeClubScores`), builds the handlers (`sseHandler.SetServices(...)`), and only then calls `SetBroadcaster` on the pick and parlay services, since the broadcaster is the SSE handler.
+1. **Order-dependent two-phase construction.** `services.NewPickServices` ([services/pick_wiring.go](services/pick_wiring.go)) builds the pick service, parlay service, `MemoryParlayScorer` and `ClubPicks`, most of which refer to each other. `main` and every test harness call it, so wire a new pick-related service there. `main` then warms the scorer (`InitializeClubScores`), builds the handlers (`sseHandler.SetServices(...)`), and only then calls `SetBroadcaster` on the pick and parlay services, since the broadcaster is the SSE handler.
 2. **Graceful degradation to demo mode.** If the Mongo connection fails, `main` doesn't exit — it parses templates, spins up `services.NewDemoGameService()`, serves only `/` and `/games`, and returns. Demo mode has no picks, auth, or parlay scoring. Changes to the normal path often need a matching look at this early-return block.
 
 Templates are parsed once at startup from `templates/*.html` plus `templates/partials/*.html`, with helpers from [templates/template_funcs.go](templates/template_funcs.go). Because they're parsed at boot, template edits need a restart (`air` handles this — it watches `.html`).
@@ -86,9 +86,9 @@ Other members' picks are hidden until each game's Reveal Time (GLOSSARY.md). `se
 - **The rules** are plain functions of a game and a moment in [services/reveal_time.go](services/reveal_time.go), evaluated in `America/Los_Angeles`.
 - **The clock** is the `now` given to `NewPickServices`, fixed at construction. Nothing on the running app can move it.
 
-A member's own picks for the pick form, reminders and scoring come from `PickService` instead.
+The dashboard page, the live updates, analytics and `/mcp` all read other members' picks through `ClubPicks`. Analytics is the same page for everyone, so it reads as a Visitor. `/mcp` reads as the agent's member. `VisibilityTimerService` asks it every minute which weeks had a Reveal Time since its last check, and sends those weeks' sections.
 
-The dashboard page and the live updates read through `ClubPicks`. `VisibilityTimerService` asks it every minute which weeks had a Reveal Time since its last check, and sends those weeks' sections. Analytics and `/mcp` still use the older `services.PickVisibilityService` filter (`FilterVisibleUserPicks`), which judges by the same rules, until [club-picks](.scratch/club-picks/spec.md) ticket 04 moves them. New code uses `ClubPicks`.
+A member's own picks are a different question. `PickService.GetUserPicksForWeek` answers it for the pick form, reminders and scoring, and `/mcp` reads its member's week from the repository. Neither hides anything.
 
 ### Real-time: SSE + out-of-band swaps
 

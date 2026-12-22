@@ -17,13 +17,12 @@ import (
 
 // OddsDetailHandler handles odds details dashboard requests
 type OddsDetailHandler struct {
-	templates        *template.Template
-	espnService      *services.ESPNService
-	gameService      services.GameService
-	analyticsService *services.AnalyticsService
-	logger           *logging.Logger
-	cache            *OddsCache
-	currentSeason    int
+	templates     *template.Template
+	espnService   *services.ESPNService
+	gameService   services.GameService
+	logger        *logging.Logger
+	cache         *OddsCache
+	currentSeason int
 }
 
 // OddsCache stores fetched odds data with expiration
@@ -88,13 +87,12 @@ type DailyPicks struct {
 }
 
 // NewOddsDetailHandler creates a new odds detail handler
-func NewOddsDetailHandler(templates *template.Template, espnService *services.ESPNService, gameService services.GameService, analyticsService *services.AnalyticsService, currentSeason int) *OddsDetailHandler {
+func NewOddsDetailHandler(templates *template.Template, espnService *services.ESPNService, gameService services.GameService, currentSeason int) *OddsDetailHandler {
 	return &OddsDetailHandler{
-		templates:        templates,
-		espnService:      espnService,
-		gameService:      gameService,
-		analyticsService: analyticsService,
-		logger:           logging.WithPrefix("OddsDetail"),
+		templates:   templates,
+		espnService: espnService,
+		gameService: gameService,
+		logger:      logging.WithPrefix("OddsDetail"),
 		cache: &OddsCache{
 			data: make(map[string]*CachedOddsData),
 		},

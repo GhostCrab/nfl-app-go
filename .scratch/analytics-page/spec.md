@@ -112,6 +112,6 @@ Line movement (only the Locked Line is stored), injuries, weather, dome or outdo
 ## Further Notes
 
 - This replaces `handlers/analytics.go` and `templates/analytics_htmx.html` outright. The existing bugs above go with them and need no separate fix.
-- Team figures come from games alone (`GameService`). Club figures come from picks (`PickService.GetPicksForAnalytics`, graded only). Neither needs the memory scorer.
+- Team figures come from games alone (`GameService`). Club figures come from picks (`services.ClubPicks.Season`, read as a Visitor, graded only). Neither needs the memory scorer.
 - The team and club calculations are pure functions over games and picks. Test them with hand-built fixtures (no real member data), Going into Week cut-offs included.
 - The keyboard and swipe week navigation on the current page should keep working with the new control.

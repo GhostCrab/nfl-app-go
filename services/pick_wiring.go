@@ -18,7 +18,6 @@ type PickRepositories struct {
 type PickServices struct {
 	Picks     *PickService
 	Parlays   *ParlayService
-	Analytics *AnalyticsService
 	Scorer    *MemoryParlayScorer
 	ClubPicks *ClubPicks
 }
@@ -46,10 +45,9 @@ func NewPickServices(repos PickRepositories, now func() time.Time) PickServices 
 	parlays.memoryScorer = scorer
 
 	return PickServices{
-		Picks:     picks,
-		Parlays:   parlays,
-		Analytics: NewAnalyticsService(repos.WeeklyPicks, repos.Games, repos.Members),
-		Scorer:    scorer,
+		Picks:   picks,
+		Parlays: parlays,
+		Scorer:  scorer,
 		ClubPicks: &ClubPicks{
 			weeklyPicks: repos.WeeklyPicks,
 			games:       repos.Games,

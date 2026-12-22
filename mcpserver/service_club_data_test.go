@@ -22,11 +22,15 @@ import (
 // repositories used to seed it and the parlay scorer it reads scores from.
 type mongoClub struct {
 	club        *mcpserver.ServiceClubData
+	db          *database.MongoDB
+	gameService services.GameService
+	clubPicks   *services.ClubPicks
 	games       *database.MongoGameRepository
 	weeklyPicks *database.MongoWeeklyPicksRepository
 	members     *database.MongoUserRepository
 	scorer      *services.MemoryParlayScorer
-	setNow      func(time.Time) // moves the clock the services judge by; the real time until then
+	now         func() time.Time // the clock the services judge by; the real time until setNow
+	setNow      func(time.Time)
 	picks       *services.PickService
 }
 
@@ -47,10 +51,14 @@ func newMongoClub(t *testing.T) mongoClub {
 			Games:       gameService,
 			WeeklyPicks: weeklyPicks,
 			Members:     members,
-			Visibility:  services.NewPickVisibilityService(gameService, now),
+			ClubPicks:   wired.ClubPicks,
 			Scores:      wired.Scorer,
 			Picks:       wired.Picks,
 		}),
+		db:          db,
+		gameService: gameService,
+		clubPicks:   wired.ClubPicks,
+		now:         now,
 		games:       games,
 		weeklyPicks: weeklyPicks,
 		members:     members,

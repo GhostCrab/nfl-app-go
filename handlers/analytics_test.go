@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"nfl-app-go/models"
+	"nfl-app-go/services"
 	tmpl "nfl-app-go/templates"
 )
 
@@ -22,7 +23,7 @@ func (f fakeAnalyticsData) GetGamesBySeason(season int) ([]models.Game, error) {
 	return f.games[season], nil
 }
 
-func (f fakeAnalyticsData) GetPicksForAnalytics(ctx context.Context, season int) ([]models.Pick, error) {
+func (f fakeAnalyticsData) Season(ctx context.Context, viewer services.Viewer, season int) ([]models.Pick, error) {
 	return f.picks[season], nil
 }
 
@@ -69,7 +70,7 @@ func TestAnalyticsDirectLoadsReturnThePage(t *testing.T) {
 		},
 	}}
 	models.RegisterSchedule(2026, data.games[2026]) // main indexes the current season at boot
-	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026,
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, 2026,
 		func() time.Time { return analyticsPacific(t, "2026-09-22 12:00") })
 
 	tests := []struct {
@@ -114,7 +115,7 @@ func TestAnalyticsStopsAtTheCurrentWeek(t *testing.T) {
 		game(4, 18, "2027-01-10 10:00", models.GameStateScheduled),
 	}}}
 	models.RegisterSchedule(2026, data.games[2026])
-	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026,
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, 2026,
 		func() time.Time { return analyticsPacific(t, "2026-09-22 12:00") })
 
 	for _, url := range []string{"/analytics", "/analytics?season=2026&week=3", "/analytics?season=2026&week=9", "/analytics?season=2026&week=final"} {
@@ -155,7 +156,7 @@ func TestAnalyticsStopsAtTheCurrentWeek(t *testing.T) {
 func TestAnalyticsPageHasNoAdvice(t *testing.T) {
 	data := fakeAnalyticsData{games: map[int][]models.Game{2026: {{ID: 1, Season: 2026, Week: 1,
 		Date: analyticsPacific(t, "2026-09-13 10:00"), Away: "GB", Home: "DET", Odds: &models.Odds{Spread: -3, OU: 44.5}}}}}
-	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026,
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, 2026,
 		func() time.Time { return analyticsPacific(t, "2026-09-01 12:00") })
 	rec := httptest.NewRecorder()
 	h.ShowAnalytics(rec, httptest.NewRequest(http.MethodGet, "/analytics", nil))
@@ -178,7 +179,7 @@ func TestAnalyticsPageShowsTrendsAndMargins(t *testing.T) {
 			Odds: &models.Odds{Spread: -3, OU: 44}})
 	}
 	data := fakeAnalyticsData{games: map[int][]models.Game{2025: games}}
-	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026,
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, 2026,
 		func() time.Time { return analyticsPacific(t, "2026-03-01 12:00") })
 	rec := httptest.NewRecorder()
 	h.ShowAnalytics(rec, httptest.NewRequest(http.MethodGet, "/analytics?season=2025&week=final", nil))

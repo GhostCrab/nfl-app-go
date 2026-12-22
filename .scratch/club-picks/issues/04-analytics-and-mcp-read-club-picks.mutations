@@ -1,0 +1,13 @@
+# club-picks 04 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
+# Fields are tab-separated: label, file, old, new, packages.
+analytics reads as a Visitor	handlers/analytics.go	services.Viewer{}, season)	services.ViewerFor(middleware.GetUserFromContext(r), false), season)	./handlers
+analytics is never in Admin Mode	handlers/analytics.go	services.Viewer{}, season)	viewerFromRequest(r), season)	./handlers
+analytics shows nothing when picks can't be judged	handlers/analytics.go	\t\t\tfail("picks", err)\n\t\t\treturn\n	\t\t\tlogger.Errorf("%v", err)\n	./handlers
+analytics counts picks of the season its records do	handlers/analytics.go	services.Viewer{}, season)	services.Viewer{}, moment.Season)	./handlers
+an agent is told what its own member may see	mcpserver/service_club_data.go	services.MemberViewer(viewerID)	services.MemberViewer(0)	./mcpserver
+an agent sees its member's own picks as the site does	mcpserver/service_club_data.go	services.MemberViewer(viewerID)	services.Viewer{}	./mcpserver
+the admin's agent is never in Admin Mode	mcpserver/service_club_data.go	services.MemberViewer(viewerID)	services.ViewerFor(&models.User{ID: viewerID}, true)	./mcpserver
+an agent reads the week it asked for	mcpserver/service_club_data.go	services.MemberViewer(viewerID), season, week)	services.MemberViewer(viewerID), season, week+1)	./mcpserver
+an agent gets no picks when they can't be judged	mcpserver/service_club_data.go	season, week)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tout := make([]MemberPicks, 0, len(clubWeek.Members))	season, week)\n\tif err != nil {\n\t\tclubWeek = &services.ClubWeek{}\n\t}\n\tout := make([]MemberPicks, 0, len(clubWeek.Members))	./mcpserver
+an agent is told how many picks are hidden on every day	mcpserver/service_club_data.go	hidden += n	hidden = n	./mcpserver
+season picks are judged at the module's clock	services/club_picks.go	now := c.now()\n\tstored,	now := time.Now()\n\tstored,	./services ./handlers

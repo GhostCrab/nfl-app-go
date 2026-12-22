@@ -39,6 +39,3 @@ the page is the analytics-page template	handlers/analytics.go	ExecuteTemplate(w,
 past meetings print Washington as WSH	analytics/games.go	Team(o.Away) + " " + strconv.Itoa(o.AwayScore)	o.Away + " " + strconv.Itoa(o.AwayScore)
 final scores print Washington as WSH	analytics/games.go	", " + Team(g.Home) + " "	", " + g.Home + " "
 cover text prints Washington as WSH	analytics/games.go	return Team(g.Home) + " covered"	return g.Home + " covered"
-club picks pass the visibility filter	handlers/analytics.go	if in.Picks, err = h.visiblePicks(r.Context(), picks, in.Games[season], season); err != nil {	if in.Picks, err = picks, nil; err != nil {	./handlers/
-the filter judges for no particular member	handlers/analytics.go	season, week, -1)	season, week, 0)	./handlers/
-each week is filtered as its own week	handlers/analytics.go	week, ok := weekOf[p.GameID]	week, ok := 1, weekOf[p.GameID] != 0	./handlers/

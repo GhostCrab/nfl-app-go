@@ -89,7 +89,7 @@ type fakeClub struct {
 	games  []models.Game
 	picks  map[[2]int][]models.Pick // (memberID, week) -> picks
 	names  map[int]string           // memberID -> name
-	hidden map[int]bool             // games whose picks the fake visibility filter withholds
+	hidden map[int]bool             // games whose picks are hidden from other members
 	scores map[int]map[int]int      // memberID -> week -> points in the parlay scorer
 
 	kickOffOnWrite int // a game that kicks off just before the next write lands; 0 for none
@@ -108,7 +108,7 @@ func newFakeClub(games []models.Game) *fakeClub {
 // addMember names a club member.
 func (f *fakeClub) addMember(member int, name string) { f.names[member] = name }
 
-// hide makes the fake visibility filter withhold other members' picks on a game.
+// hide keeps members' picks on a game from everyone else, as before its Reveal Time.
 func (f *fakeClub) hide(gameID int) { f.hidden[gameID] = true }
 
 // score records a member's points for a week in the fake parlay scorer.
@@ -141,8 +141,8 @@ func (f *fakeClub) MemberPicks(_ context.Context, member, s, week int) ([]models
 	return f.picks[[2]int{member, week}], nil
 }
 
-// VisiblePicks applies a fake visibility filter: every member's picks on a
-// hidden game are withheld, except the viewer's own, as on the site.
+// VisiblePicks withholds every member's picks on a hidden game, except the
+// viewer's own, as on the site.
 func (f *fakeClub) VisiblePicks(_ context.Context, s, week, viewerID int) ([]mcpserver.MemberPicks, error) {
 	if s != season {
 		return nil, nil
@@ -177,8 +177,14 @@ func (f *fakeClub) SeasonScores(_ context.Context, s int) ([]mcpserver.MemberSco
 	return out, nil
 }
 
-// connect starts the MCP server for one club member and returns a connected client.
+// connect starts the MCP server for club member memberID and returns a connected client.
 func connect(t *testing.T, club mcpserver.ClubData, now time.Time) *mcp.ClientSession {
+	t.Helper()
+	return connectAs(t, club, memberID, now)
+}
+
+// connectAs is connect for any club member.
+func connectAs(t *testing.T, club mcpserver.ClubData, member int, now time.Time) *mcp.ClientSession {
 	t.Helper()
 	ctx := context.Background()
 	if fake, ok := club.(*fakeClub); ok {
@@ -189,7 +195,7 @@ func connect(t *testing.T, club mcpserver.ClubData, now time.Time) *mcp.ClientSe
 	server := mcpserver.NewServer(mcpserver.Options{
 		Club:     club,
 		Season:   season,
-		MemberID: memberID,
+		MemberID: member,
 		Now:      func() time.Time { return now },
 	})
 	serverT, clientT := mcp.NewInMemoryTransports()

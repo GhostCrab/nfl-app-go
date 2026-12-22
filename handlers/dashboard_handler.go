@@ -14,12 +14,11 @@ import (
 // DashboardHandler handles dashboard and user statistics functionality
 // This handler provides comprehensive user performance data and analytics
 type DashboardHandler struct {
-	templates        *template.Template
-	gameService      services.GameService
-	pickService      *services.PickService
-	authService      *services.AuthService
-	analyticsService *services.AnalyticsService
-	dataLoader       *services.DataLoader
+	templates   *template.Template
+	gameService services.GameService
+	pickService *services.PickService
+	authService *services.AuthService
+	dataLoader  *services.DataLoader
 }
 
 // NewDashboardHandler creates a new dashboard handler
@@ -28,16 +27,14 @@ func NewDashboardHandler(
 	gameService services.GameService,
 	pickService *services.PickService,
 	authService *services.AuthService,
-	analyticsService *services.AnalyticsService,
 	dataLoader *services.DataLoader,
 ) *DashboardHandler {
 	return &DashboardHandler{
-		templates:        templates,
-		gameService:      gameService,
-		pickService:      pickService,
-		authService:      authService,
-		analyticsService: analyticsService,
-		dataLoader:       dataLoader,
+		templates:   templates,
+		gameService: gameService,
+		pickService: pickService,
+		authService: authService,
+		dataLoader:  dataLoader,
 	}
 }
 

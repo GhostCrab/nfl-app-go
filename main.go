@@ -164,7 +164,6 @@ func main() {
 	// Create services using centralized config
 	authService := services.NewAuthService(userRepo, cfg.Auth.JWTSecret)
 	gameService := services.NewDatabaseGameService(gameRepo, currentSeason)
-	visibilityService := services.NewPickVisibilityService(gameService, time.Now)
 
 	// The pick services refer to each other, so one constructor wires them
 	pickServices := services.NewPickServices(services.PickRepositories{
@@ -209,7 +208,7 @@ func main() {
 	gameDisplayHandler := handlers.NewGameDisplayHandler(templates, gameService, cfg)
 	gameDisplayHandler.SetClubPicks(pickServices.ClubPicks)
 	pickManagementHandler := handlers.NewPickManagementHandler(templates, gameService, pickService, authService, sseHandler, time.Now)
-	dashboardHandler := handlers.NewDashboardHandler(templates, gameService, pickService, authService, nil, dataLoader)
+	dashboardHandler := handlers.NewDashboardHandler(templates, gameService, pickService, authService, dataLoader)
 
 	// Create auth handler
 	authHandler := handlers.NewAuthHandler(templates, authService, emailService)
@@ -235,14 +234,14 @@ func main() {
 	go agentStore.PruneUnusedClientsEvery(ctx, time.Hour)
 
 	// MCP server for club members' agents; never served in demo mode. It
-	// shares the website's visibility service and in-memory scorer, so agents
-	// see what the site shows.
+	// shares the website's club picks and in-memory scorer, so agents see what
+	// the site shows.
 	mcpHandler := mcpserver.NewHandler(mcpserver.HandlerOptions{
 		Club: mcpserver.NewServiceClubData(mcpserver.ClubServices{
 			Games:       gameService,
 			WeeklyPicks: weeklyPicksRepo,
 			Members:     userRepo,
-			Visibility:  visibilityService,
+			ClubPicks:   pickServices.ClubPicks,
 			Scores:      memoryScorer,
 			Picks:       pickService,
 		}),
@@ -317,10 +316,10 @@ func main() {
 
 	// Create analytics handler
 	userService := services.NewDatabaseUserService(userRepo)
-	analyticsHandler := handlers.NewAnalyticsHandler(templates, gameService, pickService, userService, visibilityService, currentSeason, time.Now)
+	analyticsHandler := handlers.NewAnalyticsHandler(templates, gameService, pickServices.ClubPicks, userService, currentSeason, time.Now)
 
 	// Create odds details handler
-	oddsDetailHandler := handlers.NewOddsDetailHandler(templates, espnService, gameService, pickServices.Analytics, currentSeason)
+	oddsDetailHandler := handlers.NewOddsDetailHandler(templates, espnService, gameService, currentSeason)
 
 	// Auth routes (public)
 	r.HandleFunc("/login", authHandler.LoginPage).Methods("GET")

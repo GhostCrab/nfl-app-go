@@ -17,7 +17,7 @@ Hiding picks until their Reveal Time is a step each caller has to remember. The 
 
 ## Solution
 
-One module in `services`, called club picks here, answers "this week's picks, as this viewer may see them". Pages, live updates, analytics and `/mcp` all read other members' picks through it. Code outside `services` has no way to read them unfiltered.
+One module in `services`, called club picks here, answers "this week's picks, as this viewer may see them". Pages, live updates, analytics and `/mcp` all read other members' picks through it. No code outside `services` reads them unfiltered.
 
 ## Club rules (owner, 2026-12-21)
 

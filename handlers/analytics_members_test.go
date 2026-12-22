@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"nfl-app-go/models"
+	"nfl-app-go/services"
 )
 
 // fakeMemberPicks serves one season's games and picks for two members.
@@ -25,7 +26,7 @@ func (f fakeMemberPicks) GetGamesBySeason(season int) ([]models.Game, error) {
 	return nil, nil
 }
 
-func (f fakeMemberPicks) GetPicksForAnalytics(ctx context.Context, season int) ([]models.Pick, error) {
+func (f fakeMemberPicks) Season(ctx context.Context, viewer services.Viewer, season int) ([]models.Pick, error) {
 	if season == 2026 {
 		return f.picks, nil
 	}
@@ -54,7 +55,7 @@ func TestAnalyticsClubMembersRender(t *testing.T) {
 		},
 	}
 	models.RegisterSchedule(2026, data.games)
-	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026,
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, 2026,
 		func() time.Time { return analyticsPacific(t, "2026-09-16 12:00") })
 
 	rec := httptest.NewRecorder()
@@ -121,7 +122,7 @@ func TestAnalyticsClubTablesGoingIntoWeek1UseLastSeason(t *testing.T) {
 		picks: map[int][]models.Pick{2025: {{UserID: 0, GameID: 1, TeamID: det, PickType: models.PickTypeSpread, Result: models.PickResultWin}}},
 	}
 	models.RegisterSchedule(2026, data.games[2026])
-	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026,
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, 2026,
 		func() time.Time { return analyticsPacific(t, "2026-09-01 12:00") })
 
 	rec := httptest.NewRecorder()

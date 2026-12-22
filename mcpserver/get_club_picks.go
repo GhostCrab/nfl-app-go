@@ -52,8 +52,8 @@ func addGetClubPicks(server *mcp.Server, opts Options) {
 }
 
 // clubPicks builds get_club_picks' structured content and its text summary.
-// Every pick it returns came through the port's visibility filter; it only
-// drops and regroups, never adds.
+// Every pick it returns came from the port, which withholds hidden ones; it
+// only drops and regroups, never adds.
 func clubPicks(ctx context.Context, opts Options, requestedWeek int) (ClubPicksResult, string, error) {
 	games, err := opts.Club.SeasonGames(ctx, opts.Season)
 	if err != nil {

@@ -16,7 +16,7 @@ type Inputs struct {
 	// meetings reach back two seasons; week 1 records use last season).
 	Games map[int][]models.Game
 	// Picks are the record season's picks (Moment.RecordSeason), any result,
-	// after the site's visibility filter (the handler applies it).
+	// that a Visitor may see (the handler reads them from services.ClubPicks).
 	Picks   []models.Pick
 	Members []models.User
 	// TeamSort is the teams table's ?sort= value (teams.go).

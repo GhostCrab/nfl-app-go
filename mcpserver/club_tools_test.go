@@ -29,7 +29,7 @@ type clubGameDayOut struct {
 	Picks []pickOut `json:"picks"`
 }
 
-func TestGetClubPicksReturnsOnlyWhatTheVisibilityFilterAllows(t *testing.T) {
+func TestGetClubPicksReturnsOnlyWhatTheMemberMaySee(t *testing.T) {
 	club := newFakeClub(week16Games())
 	club.addMember(memberID, "Me")
 	club.addMember(0, "Alice")
