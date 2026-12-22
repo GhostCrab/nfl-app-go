@@ -83,5 +83,5 @@ Gone: `connection` (now the comment), `pick-state-updated`, `pick-container-refr
 - **Tests**: [watched_changes_mongo_test.go](../../../handlers/watched_changes_mongo_test.go) goes through the real watcher, which hand-made events had bypassed. `StartWatching` now takes a context, so a test can stop it.
 - Grading done outside the running app, as the legacy importer does, no longer refreshes open dashboards. It grades only completed games, and a reload shows the results.
 
-**Open club-rule questions.**
-- A Void pick on a game still hidden counts toward the two-pick minimum at once. A member with one win that day can go from 0 to 1 point in Club Scores before the game's Reveal Time, which shows they picked the called-off game. Should the point wait until the Reveal Time? Nothing is changed for now.
+**Club-rule questions, settled.**
+- A Void pick on a game still hidden counts toward the two-pick minimum at once. A member with one win that day can go from 0 to 1 point in Club Scores before the game's Reveal Time, which shows they picked the called-off game. Decided by the owner (2026-12-21): the point shows immediately. The case is very unlikely, and members learning each other's picks matters little.
