@@ -23,7 +23,7 @@ Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, go
 
 ## Visibility and access
 
-- **Other members' picks are read through `services.ClubPicks`**, for a `services.Viewer`, before reaching any page, live update, API, or MCP tool. A live update carrying picks goes through `SSEHandler.sendClubWeek`, never `BroadcastToAllClients`. Showing a pick before its Reveal Time is the most damaging bug this app can have, so any diff that exposes picks gets a line-by-line read of that path. Its tests must fail when the read is handed the wrong week, the wrong viewer or the wrong "now".
+- **Other members' picks are read through `services.ClubPicks`**, for a `services.Viewer`, before reaching any page, live update, API, or MCP tool. A live update carrying picks goes through `SSEHandler.sendClubWeek`, never `BroadcastToAllClients`. Picks stay hidden until their Reveal Time, and none are sent when they can't be judged. Keep that to the simple rules in place: never trade app integrity or simplicity for pick secrecy. Unlikely cases (a moved, postponed or cancelled game, or a hint about who picked a game) get a best effort, not extra machinery. Its tests must fail when the read is handed the wrong week, the wrong viewer or the wrong "now".
 - **If picks can't be judged, show none.** An error from `ClubPicks` never falls back to unfiltered picks.
 - **Admin Mode comes only from `services.ViewerFor`**, given the request's authenticated user. Never compare a member ID to decide it: `models.User.IsAdmin` does.
 - **Acting member comes from the authenticated identity**, never from a request parameter, except in explicit admin flows on the website.
