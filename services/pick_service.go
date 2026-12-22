@@ -6,8 +6,6 @@ import (
 	"sort"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson/primitive"
-
 	"nfl-app-go/database"
 	"nfl-app-go/logging"
 	"nfl-app-go/models"
@@ -172,26 +170,6 @@ func (s *PickService) GetUserPicksForWeek(ctx context.Context, userID, season, w
 	}
 
 	return userPicks, nil
-}
-
-// UpdatePickResult updates the result of a pick (called when games are completed)
-// NOTE: This method is legacy and may not work with new WeeklyPicks model
-func (s *PickService) UpdatePickResult(ctx context.Context, pickID primitive.ObjectID, result models.PickResult) error {
-	// TODO: Implement with WeeklyPicks repository
-	return fmt.Errorf("UpdatePickResult not implemented with WeeklyPicks model - use UpdatePickResultsByGame instead")
-}
-
-// UpdatePickResultsByGame updates pick results for all users who have picks on a specific game
-func (s *PickService) UpdatePickResultsByGame(ctx context.Context, season, week, gameID int, pickResults map[int]models.PickResult) error {
-	logger := logging.WithPrefix("PickService")
-
-	// Use the WeeklyPicksRepository's UpdatePickResults method
-	if err := s.weeklyPicksRepo.UpdatePickResults(ctx, season, week, gameID, pickResults); err != nil {
-		return fmt.Errorf("failed to update pick results for game %d: %w", gameID, err)
-	}
-
-	logger.Infof("Updated pick results for game %d: %d users affected", gameID, len(pickResults))
-	return nil
 }
 
 // UpdateIndividualPickResults updates individual pick results for a game

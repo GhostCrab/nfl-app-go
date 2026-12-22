@@ -176,49 +176,30 @@ func (h *SSEHandler) HandleDatabaseChange(event services.ChangeEvent) {
 		h.handleGameChange(event)
 	}
 
-	// Handle weekly_picks collection changes (actual pick submissions, not game-driven updates)
-	if event.Collection == "weekly_picks" && event.UserID >= 0 {
-		// Debug logging for troubleshooting
-		isGameCompletion := h.isGameCompletionUpdate(event)
-		logger.Debugf("Weekly picks change - UserID: %d, Operation: %s, IsGameCompletion: %t, UpdatedFields: %+v",
-			event.UserID, event.Operation, isGameCompletion, event.UpdatedFields)
-
-		// Only broadcast for genuine pick changes, not game-completion updates
-		if !isGameCompletion {
-			logger.Debugf("Broadcasting user section update for user %d", event.UserID)
-			h.BroadcastPickUpdate(event.UserID, event.Season, event.Week)
-		} else {
-			logger.Debugf("Skipping game completion update for user %d", event.UserID)
-		}
+	if event.Collection == "weekly_picks" && event.UserID >= 0 && !leavesPicksAlone(event) {
+		h.BroadcastPickUpdate(event.UserID, event.Season, event.Week)
 	}
 }
 
-// isGameCompletionUpdate determines if this change came from ProcessGameCompletion
-// vs actual user pick submissions by checking if only pick result fields were updated
-func (h *SSEHandler) isGameCompletionUpdate(event services.ChangeEvent) bool {
-	// Check if this is an update operation with updated fields
-	if event.Operation != "update" || event.UpdatedFields == nil {
+// pickResult names the result of one stored pick, the only field of a pick that
+// grading and un-grading write. A save writes the whole list, as "picks".
+var pickResult = regexp.MustCompile(`^picks\.\d+\.result$`)
+
+// leavesPicksAlone reports whether a change to a member's stored picks changed
+// none of them: it graded or un-graded picks, or wrote back what was there. Such
+// a change is not sent. The game's own change already sends everyone's sections,
+// results included, and a message for each graded pick would tell the club who
+// picked a game whose picks are still hidden.
+func leavesPicksAlone(event services.ChangeEvent) bool {
+	if event.Operation != "update" || len(event.UpdatedFields) == 0 {
 		return false
 	}
-
-	// Check if only pick result fields were updated (indicates game completion processing)
-	for fieldName := range event.UpdatedFields {
-		// If any field other than pick results and timestamps was updated, this is likely a user change
-		if fieldName != "updated_at" && !strings.Contains(fieldName, "picks.") && !strings.Contains(fieldName, ".result") {
+	for field := range event.UpdatedFields {
+		if field != "updated_at" && !pickResult.MatchString(field) {
 			return false
 		}
 	}
-
-	// If we only see pick result updates, this is likely from game completion processing
-	hasPickResultUpdate := false
-	for fieldName := range event.UpdatedFields {
-		if strings.Contains(fieldName, "picks.") && strings.Contains(fieldName, ".result") {
-			hasPickResultUpdate = true
-			break
-		}
-	}
-
-	return hasPickResultUpdate
+	return true
 }
 
 // BroadcastToAllClients sends every open connection the same message, whoever its

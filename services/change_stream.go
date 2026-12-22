@@ -39,12 +39,13 @@ func NewChangeStreamWatcher(db *database.MongoDB, onUpdate func(event ChangeEven
 	}
 }
 
-// StartWatching begins watching for changes in games and weekly_picks collections
-func (w *ChangeStreamWatcher) StartWatching() {
+// StartWatching begins watching for changes in games and weekly_picks collections,
+// until ctx is done
+func (w *ChangeStreamWatcher) StartWatching(ctx context.Context) {
 	// Start watching games collection
-	go w.watchCollection("games")
+	go w.watchCollection(ctx, "games")
 	// Start watching new weekly_picks collection (instead of individual picks)
-	go w.watchCollection("weekly_picks")
+	go w.watchCollection(ctx, "weekly_picks")
 }
 
 // watchedGameChanges matches the changes to games that open dashboards must
@@ -63,7 +64,7 @@ func watchedGameChanges() mongo.Pipeline {
 }
 
 // watchCollection watches a specific collection for changes
-func (w *ChangeStreamWatcher) watchCollection(collectionName string) {
+func (w *ChangeStreamWatcher) watchCollection(ctx context.Context, collectionName string) {
 	logger := logging.WithPrefix("ChangeStream")
 	logger.Infof("Starting to watch %s collection for changes", collectionName)
 
@@ -82,9 +83,7 @@ func (w *ChangeStreamWatcher) watchCollection(collectionName string) {
 	}
 
 	// Watch for changes with error handling and auto-reconnect
-	for {
-		ctx := context.Background()
-
+	for ctx.Err() == nil {
 		// Configure change stream options to include full document on updates
 		opts := options.ChangeStream()
 		opts.SetFullDocument(options.UpdateLookup) // Include full document for update operations on all collections
@@ -144,18 +143,6 @@ func (w *ChangeStreamWatcher) watchCollection(collectionName string) {
 			// Create change event with extracted information
 			changeEvent := w.extractChangeInfo(event, collectionName, operationType)
 
-			// For update operations, extract the updated fields for more detailed SSE events
-			if operationType == "update" && collectionName == "games" {
-				if updateDesc, ok := event["updateDescription"].(bson.M); ok {
-					if updatedFields, ok := updateDesc["updatedFields"].(bson.M); ok {
-						changeEvent.UpdatedFields = make(map[string]interface{})
-						for key, value := range updatedFields {
-							changeEvent.UpdatedFields[key] = value
-						}
-					}
-				}
-			}
-
 			// Log concise change summary for monitoring
 			if changeEvent.Collection == "games" && changeEvent.GameID != "" {
 				fieldNames := make([]string, 0)
@@ -186,12 +173,16 @@ func (w *ChangeStreamWatcher) watchCollection(collectionName string) {
 			}
 		}
 
+		changeStream.Close(context.Background())
+		if ctx.Err() != nil {
+			return
+		}
+
 		// Handle stream errors
 		if err := changeStream.Err(); err != nil {
 			logger.Errorf("Change stream error for %s: %v", collectionName, err)
 		}
 
-		changeStream.Close(ctx)
 		logger.Warnf("Connection to %s closed, attempting to reconnect in 5 seconds...", collectionName)
 		time.Sleep(5 * time.Second)
 	}
@@ -223,6 +214,16 @@ func (w *ChangeStreamWatcher) extractChangeInfo(event bson.M, collection, operat
 	} else if operation == "delete" {
 		if docKey, ok := event["documentKey"].(bson.M); ok {
 			doc = docKey
+		}
+	}
+
+	// What an update changed. Listeners tell a member's save from the results
+	// grading writes by it, so every collection's updates carry it.
+	if operation == "update" {
+		if description, ok := event["updateDescription"].(bson.M); ok {
+			if updated, ok := description["updatedFields"].(bson.M); ok {
+				changeEvent.UpdatedFields = map[string]interface{}(updated)
+			}
 		}
 	}
 

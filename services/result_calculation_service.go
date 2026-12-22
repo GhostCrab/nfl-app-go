@@ -10,7 +10,6 @@ import (
 
 // PickServiceInterface defines the methods needed from PickService for result updates
 type PickServiceInterface interface {
-	UpdatePickResultsByGame(ctx context.Context, season, week, gameID int, pickResults map[int]models.PickResult) error
 	UpdateIndividualPickResults(ctx context.Context, season, week, gameID int, pickUpdates []database.PickUpdate) error
 }
 

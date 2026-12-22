@@ -26,3 +26,7 @@ Club Scores carry their week	templates/partials/scores.html	id="club-scores-{{.S
 sections carry their week	templates/dashboard.html	id="user-picks-{{$userPicks.UserID}}-{{$season}}-{{$week}}"	id="user-picks-{{$userPicks.UserID}}"	./handlers
 the page and its updates agree whose section it is	templates/dashboard.html	eq .UserID $.User.ID}}	eq .UserName $.User.Name}}	./handlers
 every listener has an event	templates/dashboard.html	sse-swap="pick-item-updated"	sse-swap="pick-item-update"	./handlers
+grading a pick sends no message of its own	handlers/sse_handler.go	 && !leavesPicksAlone(event) {	 {	./handlers
+re-grading that changes no result sends none either	handlers/sse_handler.go	if field != "updated_at" && !pickResult	if (field != "updated_at" || len(event.UpdatedFields) == 1) && !pickResult	./handlers
+the watcher says what a change to picks changed	services/change_stream.go	\tif operation == "update" {\n\t\tif description	\tif operation == "update" && collection == "games" {\n\t\tif description	./handlers
+a save is not taken for grading	handlers/sse_handler.go	`^picks\\.\\d+\\.result$`	`^picks(\\.\\d+\\.result)?$`	./handlers

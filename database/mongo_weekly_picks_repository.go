@@ -185,72 +185,10 @@ func (r *MongoWeeklyPicksRepository) Count(ctx context.Context) (int64, error) {
 	return r.collection.CountDocuments(ctx, bson.M{})
 }
 
-// UpdatePickResults updates the results for specific picks within weekly pick documents
-// This is used when games complete and pick results need to be calculated
-func (r *MongoWeeklyPicksRepository) UpdatePickResults(ctx context.Context, season, week, gameID int, updates map[int]models.PickResult) error {
-	// Update all weekly pick documents that have picks for this game
-	filter := bson.M{
-		"season":        season,
-		"week":          week,
-		"picks.game_id": gameID,
-	}
-
-	// Build update operations for each user
-	var operations []mongo.WriteModel
-
-	cursor, err := r.collection.Find(ctx, filter)
-	if err != nil {
-		return fmt.Errorf("failed to find weekly picks for result update: %w", err)
-	}
-	defer cursor.Close(ctx)
-
-	for cursor.Next(ctx) {
-		var weeklyPicks models.WeeklyPicks
-		if err := cursor.Decode(&weeklyPicks); err != nil {
-			continue
-		}
-
-		// Check if this user has a pick result to update
-		if newResult, hasUpdate := updates[weeklyPicks.UserID]; hasUpdate {
-			// Update the specific pick's result for ALL picks on this game (ATS + O/U)
-			for i := range weeklyPicks.Picks {
-				if weeklyPicks.Picks[i].GameID == gameID {
-					weeklyPicks.Picks[i].Result = newResult
-					// CRITICAL FIX: Don't break - user may have multiple picks (ATS + O/U) for same game
-				}
-			}
-
-			// Create update operation
-			updateFilter := bson.M{
-				"user_id": weeklyPicks.UserID,
-				"season":  season,
-				"week":    week,
-			}
-			updateDoc := bson.M{
-				"$set": bson.M{
-					"picks":      weeklyPicks.Picks,
-					"updated_at": time.Now(),
-				},
-			}
-			updateOp := mongo.NewUpdateOneModel().SetFilter(updateFilter).SetUpdate(updateDoc)
-			operations = append(operations, updateOp)
-		}
-	}
-
-	// Execute bulk update if we have operations
-	if len(operations) > 0 {
-		opts := options.BulkWrite().SetOrdered(false)
-		_, err := r.collection.BulkWrite(ctx, operations, opts)
-		if err != nil {
-			return fmt.Errorf("failed to bulk update pick results: %w", err)
-		}
-	}
-
-	return nil
-}
-
 // UpdateIndividualPickResults updates specific picks individually based on game, user, and pick type
 // This handles the case where users have multiple picks per game (spread, over/under)
+// It writes the results alone, never the whole list: live updates tell grading
+// from a member's save by that.
 func (r *MongoWeeklyPicksRepository) UpdateIndividualPickResults(ctx context.Context, season, week, gameID int, pickUpdates []PickUpdate) error {
 	if len(pickUpdates) == 0 {
 		return nil

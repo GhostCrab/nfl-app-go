@@ -281,7 +281,7 @@ func main() {
 
 	// Start change stream watcher for real-time updates
 	changeWatcher := services.NewChangeStreamWatcher(db, sseHandler.HandleDatabaseChange)
-	changeWatcher.StartWatching()
+	changeWatcher.StartWatching(ctx)
 
 	// Show picks on open dashboards when their Reveal Time comes
 	visibilityTimer := services.NewVisibilityTimerService(pickServices.ClubPicks, currentSeason, sseHandler.BroadcastPickSections, time.Now)

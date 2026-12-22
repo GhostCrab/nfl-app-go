@@ -33,7 +33,7 @@ Covers a saved pick, a game's score or state change, a graded game, Club Scores,
 | (a comment, no event) | a stream opens | `connected` | that connection | nothing to filter | no |
 | `heartbeat` | every 30 seconds | fixed text | everyone | nothing to filter | no |
 | `game-state-update` | any game change the watcher passes on | one game's row: teams, score, state, line | everyone | nothing to filter | no |
-| `user-section-updated` | a member's picks are stored | that member's section | everyone, rendered per viewer | `ClubPicks.Week` | no |
+| `user-section-updated` | a member's picks change: a save, a removal or an Admin Correction, but not grading (see "Fixed after the leak review") | that member's section | everyone, rendered per viewer | `ClubPicks.Week` | no |
 | `user-section-updated` | a game's new state or start time, a new game, a Reveal Time | every member's section | everyone, rendered per viewer | `ClubPicks.Week` | no |
 | `pick-item-updated` | a game's new score, quarter or status | the rows on that game the viewer may see | everyone, rendered per viewer; nothing when they may see none | `ClubPicks.Week` | no |
 | `parlay-scores-updated` | a week is re-scored | every member's name and points | everyone, rendered per viewer | `ClubPicks.Week` | no picks |
@@ -44,7 +44,7 @@ Gone: `connection` (now the comment), `pick-state-updated`, `pick-container-refr
 
 **For 04.** Only analytics and `/mcp` still use `services.PickVisibilityService`, and only `FilterVisibleUserPicks` is left on it. `NewDashboardHandler` no longer takes it.
 
-**Mutations.** [03-live-updates-read-club-picks.mutations](03-live-updates-read-club-picks.mutations): all 26 guarded. A fallback to unfiltered picks is guarded separately for a saved pick, a section refresh, a score change and Club Scores. Three of 02's mutations were rewritten for the new code, and one now runs the `/mcp` tests; all 11 are guarded. Two rules have none:
+**Mutations.** [03-live-updates-read-club-picks.mutations](03-live-updates-read-club-picks.mutations): all 30 guarded. A fallback to unfiltered picks is guarded separately for a saved pick, a section refresh, a score change and Club Scores. Four of 02's mutations were rewritten for the new code, and one now runs the `/mcp` tests; all 11 are guarded. Two rules have none:
 - `sendClubWeek` sends one update at a time, so an older read can't arrive after a newer one and undo it. No test can force that timing.
 - The page's refetch when its stream reopens, since the repo can't test page scripts. Checked in Chrome.
 
@@ -73,4 +73,15 @@ Gone: `connection` (now the comment), `pick-state-updated`, `pick-container-refr
 - An open page also shows a game's new start time as soon as it moves, though not its new place in the list.
 - The page decides which section is "MY PICKS" by member ID, not by name, as live updates do.
 
-**Open club-rule questions.** None.
+- Saving the same picks again sends nothing to open dashboards. It used to resend that member's section.
+
+**Fixed after the leak review (2026-12-21).** Calling off a hidden game, or putting it back to scheduled, sent every connection one extra `user-section-updated` per pick on it, naming the member. The picks in it were filtered, but the messages showed who had picked the game.
+- **Cause**: grading writes each pick's result, which comes back as a change to that member's picks. The handler meant to skip those, but the watcher passed on which fields changed only for games, so the skip never fired. That was so before this ticket too.
+- **Fix**: the watcher says what changed for picks as well, and `leavesPicksAlone` skips a change that touched only results. It also skips one that touched only `updated_at`: re-grading a pick that is already Void writes nothing else, so postponed to cancelled still leaked with the first half alone.
+- **Every write of results**: grading (`ProcessGameCompletion`) and un-grading (`ResetPickResultsForGame`) both use `UpdateIndividualPickResults`, which writes results alone. A save or an Admin Correction writes the whole list, results included, so it still goes out. `UpdatePickResults`, which graded by writing the whole list, had no callers and is deleted.
+- **Owners** still see Void, and pending again, from the sections the game's own change sends.
+- **Tests**: [watched_changes_mongo_test.go](../../../handlers/watched_changes_mongo_test.go) goes through the real watcher, which hand-made events had bypassed. `StartWatching` now takes a context, so a test can stop it.
+- Grading done outside the running app, as the legacy importer does, no longer refreshes open dashboards. It grades only completed games, and a reload shows the results.
+
+**Open club-rule questions.**
+- A Void pick on a game still hidden counts toward the two-pick minimum at once. A member with one win that day can go from 0 to 1 point in Club Scores before the game's Reveal Time, which shows they picked the called-off game. Should the point wait until the Reveal Time? Nothing is changed for now.
