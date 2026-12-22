@@ -10,6 +10,10 @@ A pick'em pool where club members pick NFL games against the spread or the total
 A person in the pool who makes picks and is scored on them. "Player" is an accepted synonym; the app never deals with NFL players.
 _Avoid_: Account (for the person; the site's "account page" names a page and is fine), user (in domain prose)
 
+**Visitor**:
+Anyone looking at the site without signing in. A visitor sees the dashboard and **Analytics** as the club sees them, with every **Pick** hidden until its **Reveal Time**, and cannot make picks.
+_Avoid_: Guest, anonymous user, member 0
+
 **Pick**:
 A club member's prediction on one game: either a Spread Pick or an Over/Under Pick. A single game can carry one of each.
 _Avoid_: Bet, selection
@@ -46,15 +50,18 @@ All of a club member's picks on one game day, which score only if none lose and 
 _Avoid_: Weekly parlay (legacy only)
 
 **Reveal Time**:
-The moment other club members can first see a club member's pick on a game. Before it the pick is hidden; the club member always sees their own. It depends on the game's day: the posted start time for Wednesday and Monday games, 5 PM PT on Thursday (10 AM PT on Thanksgiving), 10 AM PT Saturday for Friday and Saturday games, and 10 AM PT Sunday for Sunday games. Once a game reaches **Kickoff**, its picks are visible.
+The moment other club members, and any **Visitor**, can first see a club member's pick on a game. Before it the pick is hidden from everyone except the club member who made it and the admin in **Admin Mode**. It depends on the game's day: the posted start time for Monday, Tuesday and Wednesday games, 5 PM PT on Thursday (10 AM PT on Thanksgiving), 10 AM PT Saturday for Friday and Saturday games, and 10 AM PT Sunday for Sunday games. Once a game reaches **Kickoff**, its picks are visible. A game postponed or cancelled before then keeps its Reveal Time.
 _Avoid_: Visibility deadline, unlock time
 
 **Kickoff**:
 The moment a game is reported as under way, which can come after its posted start time. A **Pick** on a game can be made, changed or removed only before the game's **Kickoff**, except through an **Admin Correction**.
 _Avoid_: Game start, start time
 
+**Admin Mode**:
+The view the club's admin switches on to look after the club. In it the admin sees every pick, hidden ones included, and can make an **Admin Correction**. Outside it the admin, who may also play, sees what any other club member sees.
+
 **Admin Correction**:
-A change the club's admin makes to a **Club Member**'s picks after **Kickoff**, to fix a mistake.
+A change the club's admin makes in **Admin Mode** to a **Club Member**'s picks, to fix a mistake. It can touch any game of the week, before or after **Kickoff**.
 
 ### Reminders
 

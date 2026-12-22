@@ -8,9 +8,13 @@ Build a harness that serves a real handler (starting with `GameDisplayHandler`) 
 
 **Blocked by:** None (can start immediately)
 
-**Status:** needs-triage
+**Status:** wontfix
 
 - [ ] A handler test builds the dashboard handler over the test harness and the real templates without duplicating `main`'s wiring by hand in every test
 - [ ] A test shows the dashboard ignores a requested season outside the first season with data through `CURRENT_SEASON`, and accepts one inside it
 - [ ] A test shows the dashboard renders `data-first-season` and `data-last-season` from the helper and the configured season
 - [ ] The handler's call to `models.IsSeasonWithData` is guarded (a mutation that bypasses it fails a test)
+
+## Comments
+
+2026-12-21: replaced by [club-picks 01](../../club-picks/issues/01-club-picks-module-and-dashboard.md), which does this work as part of the club picks module.

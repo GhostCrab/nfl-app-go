@@ -8,8 +8,12 @@ Found in ticket 10's retro.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
-- [ ] `main.go` and the three test harnesses build the pick service, parlay service and scorer through one `services` constructor
+- [ ] `main.go` and the five test harnesses build the pick service, parlay service and scorer through one `services` constructor
 - [ ] No test file calls `SetSpecializedServices` or `SetMemoryScorer` directly
 - [ ] `scripts/smoke.sh` passes, showing the app still starts and scores warm at boot
+
+## Comments
+
+2026-12-21: first ticket of [club-picks](../../club-picks/spec.md). Two more harnesses now copy the sequence: `handlers/game_void_mongo_test.go` and `handlers/dashboard_hidden_picks_mongo_test.go`, so all five move to the constructor.

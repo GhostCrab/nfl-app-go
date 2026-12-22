@@ -10,9 +10,13 @@ This is a clarity fix, not a defect. Nothing is broken; the names simply invite 
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 - [ ] The models-layer type and its constructor are renamed to describe rule evaluation
 - [ ] The services wrapper keeps its name and public method signatures unchanged
 - [ ] No handler or route behaviour changes
 - [ ] `CLAUDE.md`'s gotcha note about the duplicated name is updated or removed
+
+## Comments
+
+2026-12-21: replaced by [club-picks 01](../../club-picks/issues/01-club-picks-module-and-dashboard.md), which does this work as part of the club picks module.
