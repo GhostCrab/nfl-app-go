@@ -48,7 +48,7 @@ Questions to answer from it:
 
 Recommend dashboard changes with real examples from the recording, and bring them to the owner before building.
 
-## Aggregating it (design, not built)
+## Aggregating it (design, not built: [ticket 01](issues/01-aggregate-and-report-on-the-recordings.md))
 
 The raw recording is far too big to read: a game is about 3,000 polls, and one copy of the game feed holds about 19,000 values, nearly all unchanged from the poll before. Build this script against the real recordings, once they exist. The owner chose not to rehearse on other games: the raw data is kept, so any analysis can be run later.
 
