@@ -25,7 +25,7 @@ func TestEverySSEEventTheServerSendsHasADashboardListener(t *testing.T) {
 	sent := map[string]bool{}
 	for _, re := range []*regexp.Regexp{
 		regexp.MustCompile(`BroadcastToAllClients\("([a-z-]+)"`),
-		regexp.MustCompile(`EventType:\s*"([a-z-]+)"`),
+		regexp.MustCompile(`\.send\("([a-z-]+)"`),
 	} {
 		for _, m := range re.FindAllStringSubmatch(string(handlerSrc), -1) {
 			sent[m[1]] = true

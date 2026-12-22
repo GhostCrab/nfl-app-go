@@ -8,29 +8,39 @@ import (
 	"nfl-app-go/config"
 	"nfl-app-go/database"
 	"nfl-app-go/logging"
-	"nfl-app-go/middleware"
 	"nfl-app-go/models"
 	"nfl-app-go/services"
 	"regexp"
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
-// SSEClient represents a connected SSE client with user context
+// SSEClient is one open connection to /events.
 type SSEClient struct {
-	Channel chan string
-	UserID  int
+	Channel chan string     // messages on their way to the browser
+	Viewer  services.Viewer // who the connection's picks are filtered for
+
+	sending sync.Mutex // numbers and queues one message at a time, so they arrive in number order
+	lastID  uint64     // this connection's message numbers: 1, 2, 3...
 }
 
-// SSEMessage represents a queued SSE message with ordering and targeting info
-type SSEMessage struct {
-	EventType    string
-	Data         string
-	Reserved     uint64     // Pre-reserved message ID
-	TargetClient *SSEClient // nil = broadcast to all clients
+// send gives a message the connection's next number and queues it for the
+// browser. It never waits: when the queue is full the message is dropped and its
+// number is used up, so the page sees a gap and refetches. It reports whether the
+// message was queued.
+func (c *SSEClient) send(eventType, data string) bool {
+	c.sending.Lock()
+	defer c.sending.Unlock()
+	c.lastID++
+	select {
+	case c.Channel <- fmt.Sprintf("id: %d\nevent: %s\ndata: %s\n\n", c.lastID, eventType, data):
+		return true
+	default:
+		logging.WithPrefix("SSE").Warnf("Client channel full, dropping message %d (%s) to %s", c.lastID, eventType, c.Viewer)
+		return false
+	}
 }
 
 // SSEHandler handles all Server-Sent Events functionality
@@ -43,29 +53,21 @@ type SSEHandler struct {
 	memoryScorer      *services.MemoryParlayScorer
 	userRepo          *database.MongoUserRepository // Added for BroadcastPickUpdate fix
 	sseClients        map[*SSEClient]bool
-	clientsMutex      sync.RWMutex    // Protects sseClients map
-	messageCounter    uint64          // Atomic counter for message sequencing
-	messageQueue      chan SSEMessage // Ordered message queue
-	heartbeatTicker   *time.Ticker    // Heartbeat timer
-	stopHeartbeat     chan bool       // Channel to stop heartbeat
-	stopMessageQueue  chan bool       // Channel to stop message processor
+	clientsMutex      sync.RWMutex // Protects sseClients map
+	heartbeatTicker   *time.Ticker // Heartbeat timer
+	stopHeartbeat     chan bool    // Channel to stop heartbeat
 	config            *config.Config
 }
 
 // NewSSEHandler creates a new SSE handler
 func NewSSEHandler(templates *template.Template, gameService services.GameService, cfg *config.Config) *SSEHandler {
 	handler := &SSEHandler{
-		templates:        templates,
-		gameService:      gameService,
-		sseClients:       make(map[*SSEClient]bool),
-		messageQueue:     make(chan SSEMessage, 1000), // Buffered queue for message ordering
-		stopHeartbeat:    make(chan bool),
-		stopMessageQueue: make(chan bool),
-		config:           cfg,
+		templates:     templates,
+		gameService:   gameService,
+		sseClients:    make(map[*SSEClient]bool),
+		stopHeartbeat: make(chan bool),
+		config:        cfg,
 	}
-
-	// Start message processor for ordered delivery
-	go handler.messageProcessor()
 
 	// Start heartbeat goroutine
 	handler.startHeartbeat()
@@ -107,15 +109,10 @@ func (h *SSEHandler) forEachClient(fn func(*SSEClient)) {
 
 // SSEHandler handles Server-Sent Events for real-time game updates
 func (h *SSEHandler) Handle(w http.ResponseWriter, r *http.Request) {
-	// Get user from context (if authenticated)
-	user := middleware.GetUserFromContext(r)
-	userID := 0 // Default to user 0 if not authenticated
-	if user != nil {
-		userID = user.ID
-	}
+	viewer := viewerFromRequest(r)
 
 	logger := logging.WithPrefix("SSE")
-	logger.Infof("New client connected from %s (UserID: %d)", r.RemoteAddr, userID)
+	logger.Infof("New client connected from %s as %s", r.RemoteAddr, viewer)
 
 	// Set SSE headers
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -127,7 +124,7 @@ func (h *SSEHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	// Create a new client
 	client := &SSEClient{
 		Channel: make(chan string, 100), // Buffer for messages
-		UserID:  userID,
+		Viewer:  viewer,
 	}
 
 	// Add client to the map (thread-safe)
@@ -139,8 +136,9 @@ func (h *SSEHandler) Handle(w http.ResponseWriter, r *http.Request) {
 		h.clientsMutex.Lock()
 		delete(h.sseClients, client)
 		h.clientsMutex.Unlock()
-		close(client.Channel)
-		logger.Infof("Client disconnected (UserID: %d)", userID)
+		// The channel stays open: a broadcast under way may still send to it, and
+		// sending on a closed channel would stop the app.
+		logger.Infof("Client disconnected (%s)", viewer)
 	}()
 
 	// Flusher for real-time streaming
@@ -157,17 +155,14 @@ func (h *SSEHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	// Listen for messages
 	for {
 		select {
-		case message, ok := <-client.Channel:
-			if !ok {
-				return
-			}
+		case message := <-client.Channel:
 			// Message is already in proper SSE format (id:/event:/data:)
 			// Just write it directly to the response
 			fmt.Fprint(w, message)
 			flusher.Flush()
 
 		case <-r.Context().Done():
-			logger.Debugf("Client context cancelled (UserID: %d)", userID)
+			logger.Debugf("Client context cancelled (%s)", viewer)
 			return
 		}
 	}
@@ -200,7 +195,7 @@ func (h *SSEHandler) HandleDatabaseChange(event services.ChangeEvent) {
 	}
 
 	// Handle weekly_picks collection changes (actual pick submissions, not game-driven updates)
-	if event.Collection == "weekly_picks" && event.UserID > 0 {
+	if event.Collection == "weekly_picks" && event.UserID >= 0 {
 		// Debug logging for troubleshooting
 		isGameCompletion := h.isGameCompletionUpdate(event)
 		logger.Debugf("Weekly picks change - UserID: %d, Operation: %s, IsGameCompletion: %t, UpdatedFields: %+v",
@@ -244,90 +239,23 @@ func (h *SSEHandler) isGameCompletionUpdate(event services.ChangeEvent) bool {
 	return hasPickResultUpdate
 }
 
-// getNextMessageID returns the next atomic message ID for SSE ordering
-func (h *SSEHandler) getNextMessageID() uint64 {
-	return atomic.AddUint64(&h.messageCounter, 1)
-}
-
-// BroadcastToAllClients sends a message with sequence ID to all connected SSE clients via queue
+// BroadcastToAllClients sends every open connection the same message, whoever its
+// viewer is, so it is not for picks. Game changes still send picks through it
+// until club-picks 03.
 func (h *SSEHandler) BroadcastToAllClients(eventType, data string) {
-	if h.getClientCount() == 0 {
+	clientCount := h.getClientCount()
+	if clientCount == 0 {
 		return
 	}
 
-	// Reserve message ID and queue for ordered delivery
-	msgID := h.getNextMessageID()
-	message := SSEMessage{
-		EventType:    eventType,
-		Data:         compactHTMLForSSE(data),
-		Reserved:     msgID,
-		TargetClient: nil, // nil = broadcast to all clients
-	}
-
-	// Send to queue for ordered processing
-	select {
-	case h.messageQueue <- message:
-		// Message queued successfully
-	default:
-		logger := logging.WithPrefix("SSE")
-		logger.Warnf("Message queue full, dropping broadcast message %d", msgID)
-	}
-}
-
-// sendMessageToClient sends a message with sequence ID to a specific client
-func (h *SSEHandler) sendMessageToClient(client *SSEClient, messageData string) bool {
-	select {
-	case client.Channel <- messageData:
-		return true
-	default:
-		return false
-	}
-}
-
-// messageProcessor processes queued messages in order to prevent race conditions
-func (h *SSEHandler) messageProcessor() {
-	logger := logging.WithPrefix("SSE:MessageProcessor")
-	logger.Debug("Message processor started")
-
-	for {
-		select {
-		case message := <-h.messageQueue:
-			// Process message in order
-			if message.TargetClient != nil {
-				// Send to specific client
-				messageData := fmt.Sprintf("id: %d\nevent: %s\ndata: %s\n\n", message.Reserved, message.EventType, message.Data)
-				h.sendMessageToClient(message.TargetClient, messageData)
-			} else {
-				// Broadcast to all clients
-				h.broadcastDirectly(message.EventType, message.Data, message.Reserved)
-			}
-		case <-h.stopMessageQueue:
-			logger.Debug("Message processor stopped")
-			return
-		}
-	}
-}
-
-// broadcastDirectly sends message directly to all clients with pre-reserved ID
-func (h *SSEHandler) broadcastDirectly(eventType, data string, messageID uint64) {
-	messageData := fmt.Sprintf("id: %d\nevent: %s\ndata: %s\n\n", messageID, eventType, data)
-
-	logger := logging.WithPrefix("SSE")
-	clientCount := h.getClientCount()
+	data = compactHTMLForSSE(data)
 	sentCount := 0
-
 	h.forEachClient(func(client *SSEClient) {
-		select {
-		case client.Channel <- messageData:
+		if client.send(eventType, data) {
 			sentCount++
-		default:
-			logger.Warnf("Client channel full, skipping message %d", messageID)
 		}
 	})
-
-	if clientCount > 0 {
-		logger.Debugf("Broadcasted message %d (%s) to %d/%d clients", messageID, eventType, sentCount, clientCount)
-	}
+	logging.WithPrefix("SSE").Debugf("Broadcasted %s to %d/%d clients", eventType, sentCount, clientCount)
 }
 
 // startHeartbeat starts sending periodic heartbeat messages
@@ -464,19 +392,19 @@ func (h *SSEHandler) BroadcastPickUpdate(userID, season, week int) {
 	// Send update to each client with visibility filtering
 	sentCount := 0
 	h.forEachClient(func(client *SSEClient) {
-		viewingUserID := client.UserID
+		viewer := client.Viewer
 
 		// Apply visibility filtering - only show this user's picks if viewer can see them
 		visibleUserPicks := []*models.UserPicks{}
-		filteredPicks, err := h.visibilityService.FilterVisibleUserPicks(
+		filteredPicks, err := h.visibilityService.FilterForViewer(
 			ctx,
 			[]*models.UserPicks{userPicks},
 			season,
 			week,
-			viewingUserID,
+			viewer,
 		)
 		if err != nil {
-			logger.Errorf("Error filtering picks for viewing user %d: %v", viewingUserID, err)
+			logger.Errorf("Error filtering picks for %s: %v", viewer, err)
 			return
 		}
 
@@ -487,7 +415,7 @@ func (h *SSEHandler) BroadcastPickUpdate(userID, season, week int) {
 
 		// If no picks are visible to this viewer, skip
 		if len(visibleUserPicks) == 0 {
-			logger.Debugf("User %d's picks not visible to viewer %d, skipping", userID, viewingUserID)
+			logger.Debugf("User %d's picks not visible to %s, skipping", userID, viewer)
 			return
 		}
 
@@ -495,7 +423,7 @@ func (h *SSEHandler) BroadcastPickUpdate(userID, season, week int) {
 		templateData := map[string]interface{}{
 			"UserPicks":     visibleUserPicks[0],
 			"Games":         weekGames,
-			"IsCurrentUser": viewingUserID == userID,
+			"IsCurrentUser": viewer.Is(userID),
 			"Season":        season,
 			"Week":          week,
 			"UseOOBSwap":    true,
@@ -508,21 +436,9 @@ func (h *SSEHandler) BroadcastPickUpdate(userID, season, week int) {
 		}
 
 		// Send to specific client
-		htmlContent := compactHTMLForSSE(htmlBuffer.String())
-		msgID := h.getNextMessageID()
-		message := SSEMessage{
-			EventType:    "user-section-updated",
-			Data:         htmlContent,
-			Reserved:     msgID,
-			TargetClient: client,
-		}
-
-		select {
-		case h.messageQueue <- message:
+		if client.send("user-section-updated", compactHTMLForSSE(htmlBuffer.String())) {
 			sentCount++
-			logger.Debugf("Queued single user pick update for user %d to viewer %d", userID, viewingUserID)
-		default:
-			logger.Warnf("Message queue full, dropping pick update for user %d", userID)
+			logger.Debugf("Sent single user pick update for user %d to %s", userID, viewer)
 		}
 	})
 

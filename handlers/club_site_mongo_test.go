@@ -58,6 +58,15 @@ func (c clubSite) dashboard(t *testing.T) http.Handler {
 	return http.HandlerFunc(dashboard.GetGames)
 }
 
+// sseHandler sends the live updates.
+func (c clubSite) sseHandler(t *testing.T) *handlers.SSEHandler {
+	t.Helper()
+	sse := handlers.NewSSEHandler(parseTemplates(t), c.gameService, nil)
+	sse.SetServices(c.wired.Picks, nil, services.NewPickVisibilityService(c.gameService, c.now), c.wired.Scorer, c.members)
+	t.Cleanup(sse.Stop)
+	return sse
+}
+
 func (c clubSite) seedMember(t *testing.T, id int, name string) {
 	t.Helper()
 	if err := c.members.CreateUser(&models.User{ID: id, Name: name, Email: fmt.Sprintf("member%d@example.test", id)}); err != nil {

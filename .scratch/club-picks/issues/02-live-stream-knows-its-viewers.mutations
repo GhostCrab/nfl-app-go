@@ -1,0 +1,13 @@
+# club-picks 02 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
+# Fields are tab-separated: label, file, old, new, packages.
+member 0's saves reach open dashboards	handlers/sse_handler.go	event.UserID >= 0 {	event.UserID > 0 {	./handlers
+a pick change naming no member is not member 0	services/change_stream.go	UserID:     -1,	UserID:     0,	./services
+a Visitor's stream is not member 0	handlers/sse_handler.go	viewer := viewerFromRequest(r)	viewer := viewerFromRequest(r)\n\tif viewer == (services.Viewer{}) {\n\t\tviewer = services.MemberViewer(0)\n\t}	./handlers
+a saved pick is filtered	handlers/sse_handler.go	visibleUserPicks = filteredPicks	visibleUserPicks = []*models.UserPicks{userPicks}	./handlers
+a saved pick is filtered for the connection's viewer	handlers/sse_handler.go	\t\t\tweek,\n\t\t\tviewer,\n	\t\t\tweek,\n\t\t\tservices.MemberViewer(userID),\n	./handlers
+only the owner is told a section is theirs	handlers/sse_handler.go	"IsCurrentUser": viewer.Is(userID),	"IsCurrentUser": true,	./handlers
+the old filter judges for its viewer	services/pick_visibility_service.go	kept, _ := judge(viewer,	kept, _ := judge(MemberViewer(0),	./handlers
+the dashboard in Admin Mode opens its stream in Admin Mode	templates/dashboard.html	sse-connect="/events{{if .IsAdminMode}}?admin=true{{end}}"	sse-connect="/events"	./handlers
+each connection has its own numbers	handlers/sse_handler.go	func (c *SSEClient) send(eventType, data string) bool {\n\tc.sending.Lock()\n\tdefer c.sending.Unlock()\n\tc.lastID++\n	var sharedID uint64\n\nfunc (c *SSEClient) send(eventType, data string) bool {\n\tc.sending.Lock()\n\tdefer c.sending.Unlock()\n\tsharedID++\n\tc.lastID = sharedID\n	./handlers
+a dropped message uses up its number	handlers/sse_handler.go	\tdefault:\n\t\tlogging.WithPrefix("SSE").Warnf("Client channel full	\tdefault:\n\t\tc.lastID--\n\t\tlogging.WithPrefix("SSE").Warnf("Client channel full	./handlers
+per-viewer events are held to the listener contract	templates/dashboard.html	sse-swap="user-section-updated"	sse-swap="user-section"	./handlers

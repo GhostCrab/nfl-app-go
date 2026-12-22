@@ -30,10 +30,7 @@ func newGradingClub(t *testing.T) gradingClub {
 	t.Helper()
 	club := newClubSite(t, time.Now)
 	club.seedMember(t, memberID, "Member One")
-	sse := handlers.NewSSEHandler(parseTemplates(t), club.gameService, nil)
-	sse.SetServices(club.wired.Picks, nil, services.NewPickVisibilityService(club.gameService, time.Now), club.wired.Scorer, club.members)
-	t.Cleanup(sse.Stop)
-	return gradingClub{clubSite: club, sse: sse}
+	return gradingClub{clubSite: club, sse: club.sseHandler(t)}
 }
 
 // sundayAt is a posted start time on Sunday of week 2.

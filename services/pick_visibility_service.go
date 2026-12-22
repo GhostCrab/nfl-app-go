@@ -25,10 +25,15 @@ func (s *PickVisibilityService) GetCurrentTime() time.Time {
 	return s.now()
 }
 
-// FilterVisibleUserPicks keeps the picks the viewing member may see, their own
-// included, and counts the rest by day. Picks on games outside the week are
-// dropped. viewingUserID is -1 for no particular member.
+// FilterVisibleUserPicks is FilterForViewer for a caller that has only a member
+// ID, so never for Admin Mode. viewingUserID is -1 for no particular member.
 func (s *PickVisibilityService) FilterVisibleUserPicks(ctx context.Context, userPicks []*models.UserPicks, season, week int, viewingUserID int) ([]*models.UserPicks, error) {
+	return s.FilterForViewer(ctx, userPicks, season, week, MemberViewer(viewingUserID))
+}
+
+// FilterForViewer keeps the picks the viewer may see and counts the rest by day.
+// Picks on games outside the week are dropped.
+func (s *PickVisibilityService) FilterForViewer(ctx context.Context, userPicks []*models.UserPicks, season, week int, viewer Viewer) ([]*models.UserPicks, error) {
 	games, err := s.weekGames(season, week)
 	if err != nil {
 		return nil, err
@@ -37,7 +42,7 @@ func (s *PickVisibilityService) FilterVisibleUserPicks(ctx context.Context, user
 	for _, game := range games {
 		gameByID[game.ID] = game
 	}
-	viewer, now := MemberViewer(viewingUserID), s.now()
+	now := s.now()
 	visible := func(picks []models.Pick) []models.Pick {
 		kept, _ := judge(viewer, picks, gameByID, now)
 		return kept

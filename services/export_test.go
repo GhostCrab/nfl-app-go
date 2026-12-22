@@ -1,6 +1,10 @@
 package services
 
-import "time"
+import (
+	"time"
+
+	"go.mongodb.org/mongo-driver/bson"
+)
 
 // Hooks for the external tests in services_test, which can use the test
 // harness (this package's own tests can't: mongotest imports config, which
@@ -14,4 +18,9 @@ func PointESPNAt(e *ESPNService, url string) { e.baseURL = url }
 func RunScoreUpdate(bu *BackgroundUpdater) {
 	bu.lastOddsUpdate = time.Now()
 	bu.updateGames()
+}
+
+// ChangeInfo is what the change stream watcher passes on about one change.
+func ChangeInfo(change bson.M, collection, operation string) ChangeEvent {
+	return (&ChangeStreamWatcher{}).extractChangeInfo(change, collection, operation)
 }

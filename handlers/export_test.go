@@ -1,0 +1,6 @@
+package handlers
+
+// Hooks for the external tests in handlers_test.
+
+// SendHeartbeat sends the heartbeat its 30-second timer sends.
+func (h *SSEHandler) SendHeartbeat() { h.sendHeartbeat() }

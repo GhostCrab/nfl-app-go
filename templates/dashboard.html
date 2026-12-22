@@ -45,10 +45,11 @@
     </mat-toolbar>
 
     <!-- Dashboard Container - Exact legacy three-column layout -->
-    <!-- SSE listener - persistent across navigation -->
+    <!-- SSE listener - persistent across navigation. A page in Admin Mode asks
+         for an Admin Mode stream, which the server gives only to the admin. -->
     <div id="sse-listener" 
          hx-ext="sse" 
-         sse-connect="/events">
+         sse-connect="/events{{if .IsAdminMode}}?admin=true{{end}}">
         <!-- User picks listener - a saved pick re-renders that user's section in place (OOB) -->
         <div sse-swap="user-section-updated"
              hx-swap="none"></div>
@@ -943,8 +944,9 @@ This prevents the picks-container from becoming empty during week switching.
             }
         });
 
-        // SSE Message ID tracking for missed updates detection
-        let expectedMessageId = null; // Will be set from first message received
+        // SSE Message ID tracking for missed updates detection. The server numbers
+        // each connection's messages from 1 and skips a number when it drops one.
+        let expectedMessageId = 1;
 
         document.addEventListener('htmx:sseMessage', function(e) {
             // Any traffic - including heartbeats - proves the stream is alive.
@@ -955,22 +957,14 @@ This prevents the picks-container from becoming empty during week switching.
             if (lastEventId) {
                 const messageId = parseInt(lastEventId);
 
-                // Initialize expected message ID from first message
-                if (expectedMessageId === null) {
-                    expectedMessageId = messageId + 1;
-                    console.log(`SSE: Initialized message sequence starting from ${messageId}`);
-                    return;
-                }
-
-                // Check for gaps in message sequence - any gap triggers resync
-                if (messageId !== expectedMessageId) {
+                // Any gap means missed updates: refetch once, then carry on from
+                // the number received.
+                const missed = messageId !== expectedMessageId;
+                if (missed) {
                     console.warn(`SSE Message gap detected: expected ${expectedMessageId}, got ${messageId}. Triggering dashboard refresh.`);
-                    refreshDashboard();
-                    return;
                 }
-
-                // Update expected next message ID
                 expectedMessageId = messageId + 1;
+                if (missed) resyncDashboard('missed SSE messages');
             }
         });
 
@@ -997,6 +991,7 @@ This prevents the picks-container from becoming empty during week switching.
 
         let lastServerContactAt = Date.now();
         let lastResyncAt = 0;
+        let resyncTimeoutId = null;
         let messageTimeoutId = null;
 
         function msSinceServerContact() {
@@ -1011,7 +1006,18 @@ This prevents the picks-container from becoming empty during week switching.
 
         // Connection is alive, we just missed a delta - refetch content only.
         function resyncDashboard(reason) {
-            if (Date.now() - lastResyncAt < RESYNC_THROTTLE_MS) return;
+            // Too soon after the last refetch: do it when the wait is over, since
+            // a gap is only noticed once.
+            const wait = lastResyncAt + RESYNC_THROTTLE_MS - Date.now();
+            if (wait > 0) {
+                if (!resyncTimeoutId) {
+                    resyncTimeoutId = setTimeout(function () {
+                        resyncTimeoutId = null;
+                        resyncDashboard(reason);
+                    }, wait);
+                }
+                return;
+            }
             lastResyncAt = Date.now();
 
             const weekSelect = document.getElementById('week-select');
@@ -1085,20 +1091,14 @@ This prevents the picks-container from becoming empty during week switching.
         // Log SSE connection status
         document.addEventListener('htmx:sseOpen', function (e) {
             console.log('SSE connection opened successfully');
+            expectedMessageId = 1; // every connection's numbers start over
             resetMessageTimeout();
         });
 
         // Handle SSE connection errors and server restarts
         document.addEventListener('htmx:sseError', function (e) {
             console.warn('SSE connection error:', e.detail);
-            // Reset expected message ID on connection error (server may have restarted)
-            expectedMessageId = null;
         });
-
-        // Kept for the message-gap detector above.
-        function refreshDashboard() {
-            resyncDashboard('missed SSE messages');
-        }
 
         // Start the watchdog
         resetMessageTimeout();

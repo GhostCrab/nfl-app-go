@@ -19,7 +19,7 @@ type ChangeEvent struct {
 	Season        int                    `json:"season"`
 	Week          int                    `json:"week"`
 	GameID        string                 `json:"gameId,omitempty"`
-	UserID        int                    `json:"userId,omitempty"`
+	UserID        int                    `json:"userId"`                  // -1 when the change names no member: 0 is a real one
 	UpdatedFields map[string]interface{} `json:"updatedFields,omitempty"` // Fields that changed in update operations
 }
 
@@ -208,6 +208,7 @@ func (w *ChangeStreamWatcher) extractChangeInfo(event bson.M, collection, operat
 	changeEvent := ChangeEvent{
 		Collection: collection,
 		Operation:  operation,
+		UserID:     -1, // a deleted document, for one, no longer says whose it was
 	}
 
 	// Extract document information based on operation type
