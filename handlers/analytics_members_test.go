@@ -54,8 +54,8 @@ func TestAnalyticsClubMembersRender(t *testing.T) {
 		},
 	}
 	models.RegisterSchedule(2026, data.games)
-	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026)
-	h.SetClock(func() time.Time { return analyticsPacific(t, "2026-09-16 12:00") })
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026,
+		func() time.Time { return analyticsPacific(t, "2026-09-16 12:00") })
 
 	rec := httptest.NewRecorder()
 	h.ShowAnalytics(rec, httptest.NewRequest(http.MethodGet, "/analytics?season=2026&week=2", nil))
@@ -121,8 +121,8 @@ func TestAnalyticsClubTablesGoingIntoWeek1UseLastSeason(t *testing.T) {
 		picks: map[int][]models.Pick{2025: {{UserID: 0, GameID: 1, TeamID: det, PickType: models.PickTypeSpread, Result: models.PickResultWin}}},
 	}
 	models.RegisterSchedule(2026, data.games[2026])
-	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026)
-	h.SetClock(func() time.Time { return analyticsPacific(t, "2026-09-01 12:00") })
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026,
+		func() time.Time { return analyticsPacific(t, "2026-09-01 12:00") })
 
 	rec := httptest.NewRecorder()
 	h.ShowAnalytics(rec, httptest.NewRequest(http.MethodGet, "/analytics?season=2026&week=1", nil))

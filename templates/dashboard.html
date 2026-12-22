@@ -134,8 +134,8 @@
                             <label for="admin-user-select" class="form-label" style="color: #ff6b6b;">Admin: Edit As</label>
                             <select id="admin-user-select" class="week-select">
                                 <option value="">-- Select User --</option>
-                                {{range .Users}}
-                                    <option value="{{.ID}}">{{.Name}}</option>
+                                {{range .UserPicks}}
+                                    <option value="{{.UserID}}">{{.UserName}}</option>
                                 {{end}}
                             </select>
                         </div>
@@ -196,9 +196,9 @@
     {{end}}
 {{else}}
     <div class="user-picks-section mt-4">
-        <div class="user-picks-header">My Picks</div>
+        <div class="user-picks-header">Picks</div>
         <div class="user-picks-content">
-            <div class="no-picks">Please log in to see picks</div>
+            <div class="no-picks">Picks can't be shown right now</div>
         </div>
     </div>
 {{end}}
@@ -289,47 +289,21 @@ This prevents the picks-container from becoming empty during week switching.
 
 {{/* Show hidden pick counts if user is not viewing their own picks */}}
 {{if and (not $isCurrentUser) $userPicks.HiddenPickCounts -}}
-{{$hasHiddenPicks := false -}}
-{{range $day, $count := $userPicks.HiddenPickCounts}}{{if gt $count 0}}{{$hasHiddenPicks = true}}{{end}}{{end -}}
-{{if $hasHiddenPicks -}}
 <div class="hidden-picks-section">
 <div class="picks-category-header">HIDDEN PICKS</div>
 <div class="hidden-picks-summary">
-{{/* Display hidden picks in chronological order */}}
-{{/* Check if this is a modern season (2025+) based on the presence of separate Sunday/Monday keys */}}
-{{$isModernSeason := false -}}
-{{if index $userPicks.HiddenPickCounts "Sunday"}}{{$isModernSeason = true}}{{end -}}
-{{if index $userPicks.HiddenPickCounts "Monday"}}{{$isModernSeason = true}}{{end -}}
-
-{{if $isModernSeason -}}
-    {{/* Modern seasons: separate Sunday and Monday, include Wednesday for 2026+ */}}
-    {{$orderedDays := (slice "Wednesday" "Thursday" "Friday" "Saturday" "Sunday" "Monday") -}}
-    {{range $orderedDays -}}
-    {{$count := index $userPicks.HiddenPickCounts . -}}
-    {{if gt $count 0 -}}
-    <div class="hidden-pick-count">
-    <span class="day-name">{{.}}:</span>
-    <span class="count-value">{{$count}} pick{{if ne $count 1}}s{{end}}</span>
-    </div>
-    {{end -}}
-    {{end -}}
-{{else -}}
-    {{/* Legacy seasons: combined Sunday/Monday */}}
-    {{$orderedDays := (slice "Thursday" "Friday" "Saturday" "Sunday/Monday") -}}
-    {{range $orderedDays -}}
-    {{$count := index $userPicks.HiddenPickCounts . -}}
-    {{if gt $count 0 -}}
-    <div class="hidden-pick-count">
-    <span class="day-name">{{.}}:</span>
-    <span class="count-value">{{$count}} pick{{if ne $count 1}}s{{end}}</span>
-    </div>
-    {{end -}}
-    {{end -}}
+{{range hiddenPickDays $season -}}
+{{$count := index $userPicks.HiddenPickCounts . -}}
+{{if gt $count 0 -}}
+<div class="hidden-pick-count">
+<span class="day-name">{{.}}:</span>
+<span class="count-value">{{$count}} pick{{if ne $count 1}}s{{end}}</span>
+</div>
+{{end -}}
 {{end -}}
 <div class="hidden-picks-note">Picks will be revealed based on game schedule</div>
 </div>
 </div>
-{{end -}}
 {{end -}}
 
 </div>

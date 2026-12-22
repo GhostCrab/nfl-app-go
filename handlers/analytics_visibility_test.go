@@ -61,8 +61,8 @@ func TestAnalyticsClubPicksPassTheVisibilityFilter(t *testing.T) {
 	}
 	models.RegisterSchedule(2026, data.games)
 	var calls []visibilityCall
-	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, hidingVisibility{hideGame: 2, calls: &calls}, 2026)
-	h.SetClock(func() time.Time { return analyticsPacific(t, "2026-09-23 12:00") })
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, hidingVisibility{hideGame: 2, calls: &calls}, 2026,
+		func() time.Time { return analyticsPacific(t, "2026-09-23 12:00") })
 
 	rec := httptest.NewRecorder()
 	h.ShowAnalytics(rec, httptest.NewRequest(http.MethodGet, "/analytics?season=2026&week=final", nil))

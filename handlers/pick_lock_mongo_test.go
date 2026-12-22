@@ -10,12 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"nfl-app-go/database"
-	"nfl-app-go/database/mongotest"
 	"nfl-app-go/handlers"
-	"nfl-app-go/middleware"
 	"nfl-app-go/models"
-	"nfl-app-go/services"
 	tmpl "nfl-app-go/templates"
 )
 
@@ -31,35 +27,20 @@ const (
 	sunBUFatNE  = 803
 )
 
+// pickSite is a clubSite serving the pick form and submission.
 type pickSite struct {
-	handler     *handlers.PickManagementHandler
-	picks       *services.PickService
-	games       *database.MongoGameRepository
-	weeklyPicks *database.MongoWeeklyPicksRepository
+	clubSite
+	handler *handlers.PickManagementHandler
 }
 
-// setClock fixes "now" for the pick form and the pick service alike.
-func (s pickSite) setClock(now time.Time) {
-	clock := func() time.Time { return now }
-	s.handler.SetClock(clock)
-	s.picks.SetClock(clock)
-}
-
-func newPickSite(t *testing.T) pickSite {
+// newPickSite serves the pick form on one clock for the form and the pick
+// service alike, with Member One seeded.
+func newPickSite(t *testing.T, now func() time.Time) pickSite {
 	t.Helper()
-	db := mongotest.New(t)
-	games := database.NewMongoGameRepository(db)
-	weeklyPicks := database.NewMongoWeeklyPicksRepository(db)
-	members := database.NewMongoUserRepository(db)
-	if err := members.CreateUser(&models.User{ID: memberID, Name: "Member One", Email: "member1@example.test"}); err != nil {
-		t.Fatalf("seed member: %v", err)
-	}
-	gameService := services.NewDatabaseGameService(games, season)
-	wired := services.NewPickServices(services.PickRepositories{WeeklyPicks: weeklyPicks, Games: games, Members: members})
-
-	handler := handlers.NewPickManagementHandler(parseTemplates(t), gameService, wired.Picks, nil,
-		services.NewPickVisibilityService(gameService), nil)
-	return pickSite{handler: handler, picks: wired.Picks, games: games, weeklyPicks: weeklyPicks}
+	club := newClubSite(t, now)
+	club.seedMember(t, memberID, "Member One")
+	handler := handlers.NewPickManagementHandler(parseTemplates(t), club.gameService, club.wired.Picks, nil, nil, now)
+	return pickSite{clubSite: club, handler: handler}
 }
 
 // parseTemplates parses the site's templates the way main does.
@@ -78,14 +59,9 @@ func parseTemplates(t *testing.T) *template.Template {
 // seedWeek stores the week's games and the member's picks.
 func (s pickSite) seedWeek(t *testing.T, games []*models.Game, picks ...models.Pick) {
 	t.Helper()
-	if err := s.games.BulkUpsertGames(games); err != nil {
-		t.Fatalf("seed games: %v", err)
-	}
-	if len(picks) == 0 {
-		return
-	}
-	if err := s.weeklyPicks.Upsert(context.Background(), &models.WeeklyPicks{UserID: memberID, Season: season, Week: week, Picks: picks}); err != nil {
-		t.Fatalf("seed picks: %v", err)
+	s.seedGames(t, games...)
+	if len(picks) > 0 {
+		s.seedPicks(t, memberID, picks...)
 	}
 }
 
@@ -108,7 +84,7 @@ func (s pickSite) storedTeams(t *testing.T, gameID int) []int {
 }
 
 func asMember(r *http.Request) *http.Request {
-	return r.WithContext(context.WithValue(r.Context(), middleware.UserKey, &models.User{ID: memberID, Name: "Member One"}))
+	return signedInAs(r, memberID)
 }
 
 func team(abbr string) int {
@@ -131,7 +107,7 @@ func lockWeek() []*models.Game {
 }
 
 func TestSiteSubmissionSavesUnlockedPicksAndNamesGamesPastKickoff(t *testing.T) {
-	site := newPickSite(t)
+	site := newPickSite(t, time.Now)
 	site.seedWeek(t, lockWeek(), models.Pick{UserID: memberID, Season: season, Week: week, GameID: thuLARatSEA, TeamID: team("LAR"), PickType: models.PickTypeSpread, Result: models.PickResultPending})
 
 	form := url.Values{
@@ -162,7 +138,7 @@ func TestSiteSubmissionSavesUnlockedPicksAndNamesGamesPastKickoff(t *testing.T) 
 }
 
 func TestPickFormLocksGamesByReportedState(t *testing.T) {
-	site := newPickSite(t)
+	site := newPickSite(t, time.Now)
 	site.seedWeek(t, lockWeek())
 
 	req := httptest.NewRequest(http.MethodGet, "/pick-picker?season=2027&week=2", nil)
@@ -183,7 +159,7 @@ func TestPickFormLocksGamesByReportedState(t *testing.T) {
 
 // The admin (club member 4) corrects member 1's pick on a game under way.
 func TestAdminSubmissionCorrectsPicksPastKickoff(t *testing.T) {
-	site := newPickSite(t)
+	site := newPickSite(t, time.Now)
 	site.seedWeek(t, lockWeek(), models.Pick{UserID: memberID, Season: season, Week: week, GameID: thuLARatSEA, TeamID: team("LAR"), PickType: models.PickTypeSpread, Result: models.PickResultPending})
 
 	form := url.Values{
@@ -196,9 +172,8 @@ func TestAdminSubmissionCorrectsPicksPastKickoff(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/submit-picks", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("HX-Request", "true")
-	req = req.WithContext(context.WithValue(req.Context(), middleware.UserKey, &models.User{ID: 4, Name: "Admin"}))
 	rec := httptest.NewRecorder()
-	site.handler.SubmitPicks(rec, req)
+	site.handler.SubmitPicks(rec, signedInAs(req, models.AdminMemberID))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d, body %q; want 200", rec.Code, rec.Body.String())

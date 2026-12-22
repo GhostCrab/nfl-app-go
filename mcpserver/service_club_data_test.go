@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"testing"
+	"time"
 
 	"nfl-app-go/database"
 	"nfl-app-go/database/mongotest"
@@ -25,7 +26,7 @@ type mongoClub struct {
 	weeklyPicks *database.MongoWeeklyPicksRepository
 	members     *database.MongoUserRepository
 	scorer      *services.MemoryParlayScorer
-	visibility  *services.PickVisibilityService
+	setNow      func(time.Time) // moves the clock the services judge by; the real time until then
 	picks       *services.PickService
 }
 
@@ -38,14 +39,15 @@ func newMongoClub(t *testing.T) mongoClub {
 	weeklyPicks := database.NewMongoWeeklyPicksRepository(db)
 	members := database.NewMongoUserRepository(db)
 	gameService := services.NewDatabaseGameService(games, season)
-	wired := services.NewPickServices(services.PickRepositories{WeeklyPicks: weeklyPicks, Games: games, Members: members})
-	visibility := services.NewPickVisibilityService(gameService)
+	clock := time.Now
+	now := func() time.Time { return clock() }
+	wired := services.NewPickServices(services.PickRepositories{WeeklyPicks: weeklyPicks, Games: games, Members: members}, now)
 	return mongoClub{
 		club: mcpserver.NewServiceClubData(mcpserver.ClubServices{
 			Games:       gameService,
 			WeeklyPicks: weeklyPicks,
 			Members:     members,
-			Visibility:  visibility,
+			Visibility:  services.NewPickVisibilityService(gameService, now),
 			Scores:      wired.Scorer,
 			Picks:       wired.Picks,
 		}),
@@ -53,7 +55,7 @@ func newMongoClub(t *testing.T) mongoClub {
 		weeklyPicks: weeklyPicks,
 		members:     members,
 		scorer:      wired.Scorer,
-		visibility:  visibility,
+		setNow:      func(at time.Time) { clock = func() time.Time { return at } },
 		picks:       wired.Picks,
 	}
 }
@@ -213,7 +215,7 @@ func TestServiceClubDataWithholdsPicksTheSiteWouldHide(t *testing.T) {
 	m.seedMember(t, memberID, "Me")
 	// Friday Dec 18, 9 AM PT: Thursday's game is final, so its picks are
 	// revealed; Saturday's picks stay hidden until 10 AM Saturday.
-	m.visibility.SetDebugDateTime(pt(18, 9, 0))
+	m.setNow(pt(18, 9, 0))
 	games := week16Games()
 	games[0].State, games[0].AwayScore, games[0].HomeScore = models.GameStateCompleted, 27, 20 // LAR @ SEA
 	m.seedGames(t, games)

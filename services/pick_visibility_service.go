@@ -2,241 +2,141 @@ package services
 
 import (
 	"context"
-	"fmt"
-	"log"
 	"nfl-app-go/models"
 	"time"
 )
 
-// PickVisibilityService manages pick visibility rules and timing
+// PickVisibilityService is the filter the live updates, analytics and /mcp pass
+// other members' picks through until they read ClubPicks, which replaces it. It
+// judges by the same Reveal Time rules.
 type PickVisibilityService struct {
-	visibilityModel *models.PickVisibilityService
-	gameService     GameService
+	gameService GameService
+	now         func() time.Time
 }
 
-// NewPickVisibilityService creates a new pick visibility service
-func NewPickVisibilityService(gameService GameService) *PickVisibilityService {
-	return &PickVisibilityService{
-		visibilityModel: models.NewPickVisibilityService(),
-		gameService:     gameService,
-	}
+// NewPickVisibilityService creates the filter. now is the clock Reveal Time is
+// judged by: time.Now in main, a fixed moment in tests.
+func NewPickVisibilityService(gameService GameService, now func() time.Time) *PickVisibilityService {
+	return &PickVisibilityService{gameService: gameService, now: now}
 }
 
-// SetDebugDateTime sets debug time for testing visibility rules
-func (s *PickVisibilityService) SetDebugDateTime(debugTime time.Time) {
-	s.visibilityModel.SetDebugDateTime(debugTime)
-	log.Printf("PickVisibilityService: Debug time set to %v", debugTime.Format("2006-01-02 15:04:05 MST"))
-}
-
-// ClearDebugDateTime removes debug time override
-func (s *PickVisibilityService) ClearDebugDateTime() {
-	s.visibilityModel.ClearDebugDateTime()
-	log.Printf("PickVisibilityService: Debug time cleared, using real time")
-}
-
-// GetCurrentTime returns the current effective time (debug or real)
+// GetCurrentTime returns the moment picks are judged at.
 func (s *PickVisibilityService) GetCurrentTime() time.Time {
-	return s.visibilityModel.GetCurrentTime()
+	return s.now()
 }
 
-// FilterVisibleUserPicks filters user picks based on visibility rules for the viewing user
+// FilterVisibleUserPicks keeps the picks the viewing member may see, their own
+// included, and counts the rest by day. Picks on games outside the week are
+// dropped. viewingUserID is -1 for no particular member.
 func (s *PickVisibilityService) FilterVisibleUserPicks(ctx context.Context, userPicks []*models.UserPicks, season, week int, viewingUserID int) ([]*models.UserPicks, error) {
-	// Get games for the week to determine visibility
-	var games []models.Game
-	var err error
-
-	if gameServiceWithSeason, ok := s.gameService.(interface {
-		GetGamesBySeason(int) ([]models.Game, error)
-	}); ok {
-		games, err = gameServiceWithSeason.GetGamesBySeason(season)
-		if err != nil {
-			return nil, err
-		}
-
-		// Filter to this week's games
-		weekGames := make([]models.Game, 0)
-		for _, game := range games {
-			if game.Week == week {
-				weekGames = append(weekGames, game)
-			}
-		}
-		games = weekGames
-	} else {
-		games, err = s.gameService.GetGames()
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	// Filter picks for each user
-	filteredUserPicks := make([]*models.UserPicks, 0, len(userPicks))
-
-	for _, userPicksEntry := range userPicks {
-		if userPicksEntry == nil {
-			continue
-		}
-
-		// Create filtered copy
-		filteredEntry := &models.UserPicks{
-			UserID:   userPicksEntry.UserID,
-			UserName: userPicksEntry.UserName,
-			Record:   userPicksEntry.Record,
-			// IMPORTANT: Copy DailyPickGroups for modern season template support
-			DailyPickGroups: make(map[string][]models.Pick),
-		}
-
-		// Filter each pick category
-		filteredEntry.Picks = s.visibilityModel.GetVisiblePicksForUser(userPicksEntry.Picks, games, viewingUserID)
-		filteredEntry.SpreadPicks = s.visibilityModel.GetVisiblePicksForUser(userPicksEntry.SpreadPicks, games, viewingUserID)
-		filteredEntry.OverUnderPicks = s.visibilityModel.GetVisiblePicksForUser(userPicksEntry.OverUnderPicks, games, viewingUserID)
-		filteredEntry.BonusThursdayPicks = s.visibilityModel.GetVisiblePicksForUser(userPicksEntry.BonusThursdayPicks, games, viewingUserID)
-		filteredEntry.BonusFridayPicks = s.visibilityModel.GetVisiblePicksForUser(userPicksEntry.BonusFridayPicks, games, viewingUserID)
-
-		// CRITICAL: Filter DailyPickGroups for modern seasons
-		if len(userPicksEntry.DailyPickGroups) > 0 {
-			for dayKey, dayPicks := range userPicksEntry.DailyPickGroups {
-				filteredDayPicks := s.visibilityModel.GetVisiblePicksForUser(dayPicks, games, viewingUserID)
-				if len(filteredDayPicks) > 0 {
-					filteredEntry.DailyPickGroups[dayKey] = filteredDayPicks
-				}
-			}
-		}
-
-		// Get hidden pick counts for this user - collect ALL picks from all arrays
-		allPicks := make([]models.Pick, 0)
-
-		// Add picks from all arrays to get complete count
-		allPicks = append(allPicks, userPicksEntry.Picks...)
-		allPicks = append(allPicks, userPicksEntry.BonusThursdayPicks...)
-		allPicks = append(allPicks, userPicksEntry.BonusFridayPicks...)
-
-		// For modern seasons, also check DailyPickGroups
-		if userPicksEntry.DailyPickGroups != nil {
-			for _, dayPicks := range userPicksEntry.DailyPickGroups {
-				allPicks = append(allPicks, dayPicks...)
-			}
-		}
-
-		// Remove duplicates by GameID and UserID to avoid counting same pick multiple times
-		seenPicks := make(map[string]bool)
-		uniquePicks := make([]models.Pick, 0)
-		for _, pick := range allPicks {
-			key := fmt.Sprintf("%d-%d-%d", pick.UserID, pick.GameID, pick.TeamID)
-			if !seenPicks[key] {
-				seenPicks[key] = true
-				uniquePicks = append(uniquePicks, pick)
-			}
-		}
-
-		hiddenCounts := s.visibilityModel.GetHiddenPickCounts(uniquePicks, games, viewingUserID)
-
-		// Add hidden count metadata (we'll extend UserPicks model for this)
-		if hasHiddenPicks(hiddenCounts) {
-			// Store hidden counts in a way the template can access
-			// For now, we'll add them as a special field extension
-			filteredEntry.HiddenPickCounts = hiddenCounts
-		}
-
-		filteredUserPicks = append(filteredUserPicks, filteredEntry)
-	}
-
-	return filteredUserPicks, nil
-}
-
-// GetVisibilityStatus returns visibility information for all games in a week
-func (s *PickVisibilityService) GetVisibilityStatus(ctx context.Context, season, week int) (map[int]models.PickVisibility, error) {
-	// Get games for the week
-	var games []models.Game
-	var err error
-
-	if gameServiceWithSeason, ok := s.gameService.(interface {
-		GetGamesBySeason(int) ([]models.Game, error)
-	}); ok {
-		games, err = gameServiceWithSeason.GetGamesBySeason(season)
-		if err != nil {
-			return nil, err
-		}
-
-		// Filter to this week's games
-		weekGames := make([]models.Game, 0)
-		for _, game := range games {
-			if game.Week == week {
-				weekGames = append(weekGames, game)
-			}
-		}
-		games = weekGames
-	} else {
-		games, err = s.gameService.GetGames()
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	// Calculate visibility for each game
-	visibilityMap := make(map[int]models.PickVisibility)
-	for _, game := range games {
-		visibility := s.visibilityModel.CalculateVisibility(game)
-		visibilityMap[game.ID] = visibility
-	}
-
-	return visibilityMap, nil
-}
-
-// GetNextVisibilityChange returns the next time pick visibility will change
-func (s *PickVisibilityService) GetNextVisibilityChange(ctx context.Context, season, week int) (*time.Time, error) {
-	visibilityMap, err := s.GetVisibilityStatus(ctx, season, week)
+	games, err := s.weekGames(season, week)
 	if err != nil {
 		return nil, err
 	}
+	gameByID := make(map[int]models.Game, len(games))
+	for _, game := range games {
+		gameByID[game.ID] = game
+	}
+	viewer, now := MemberViewer(viewingUserID), s.now()
+	visible := func(picks []models.Pick) []models.Pick {
+		kept, _ := judge(viewer, picks, gameByID, now)
+		return kept
+	}
 
-	currentTime := s.GetCurrentTime()
-	var nextChange *time.Time
-
-	for _, visibility := range visibilityMap {
-		// Skip games that are already visible
-		if visibility.IsVisible {
+	filteredUserPicks := make([]*models.UserPicks, 0, len(userPicks))
+	for _, entry := range userPicks {
+		if entry == nil {
 			continue
 		}
-
-		// Check if this visibility change is sooner than current next change
-		if nextChange == nil || visibility.VisibleAt.Before(*nextChange) {
-			nextChange = &visibility.VisibleAt
+		filtered := &models.UserPicks{
+			UserID:             entry.UserID,
+			UserName:           entry.UserName,
+			Record:             entry.Record,
+			Picks:              visible(entry.Picks),
+			SpreadPicks:        visible(entry.SpreadPicks),
+			OverUnderPicks:     visible(entry.OverUnderPicks),
+			BonusThursdayPicks: visible(entry.BonusThursdayPicks),
+			BonusFridayPicks:   visible(entry.BonusFridayPicks),
+			DailyPickGroups:    make(map[string][]models.Pick),
 		}
-	}
+		// A pick can sit in several of the entry's lists: count it once.
+		all := append([]models.Pick{}, entry.Picks...)
+		all = append(all, entry.BonusThursdayPicks...)
+		all = append(all, entry.BonusFridayPicks...)
+		for day, picks := range entry.DailyPickGroups {
+			all = append(all, picks...)
+			if kept := visible(picks); len(kept) > 0 {
+				filtered.DailyPickGroups[day] = kept
+			}
+		}
+		_, hidden := judge(viewer, distinctPicks(all), gameByID, now)
+		filtered.HiddenPickCounts = countHidden(hidden)
 
-	// Only return future times
-	if nextChange != nil && nextChange.Before(currentTime) {
-		return nil, nil // No future visibility changes
+		filteredUserPicks = append(filteredUserPicks, filtered)
 	}
-
-	return nextChange, nil
+	return filteredUserPicks, nil
 }
 
-// ShouldTriggerVisibilityUpdate checks if visibility has changed since last check
+func distinctPicks(picks []models.Pick) []models.Pick {
+	seen := make(map[[3]int]bool, len(picks))
+	var out []models.Pick
+	for _, pick := range picks {
+		key := [3]int{pick.UserID, pick.GameID, pick.TeamID}
+		if !seen[key] {
+			seen[key] = true
+			out = append(out, pick)
+		}
+	}
+	return out
+}
+
+// weekGames returns the games of one week of a season.
+func (s *PickVisibilityService) weekGames(season, week int) ([]models.Game, error) {
+	all, err := s.gameService.GetGamesBySeason(season)
+	if err != nil {
+		return nil, err
+	}
+	var games []models.Game
+	for _, game := range all {
+		if game.Week == week {
+			games = append(games, game)
+		}
+	}
+	return games, nil
+}
+
+// GetNextVisibilityChange returns the week's next Reveal Time, or nil when it
+// has none to come.
+func (s *PickVisibilityService) GetNextVisibilityChange(ctx context.Context, season, week int) (*time.Time, error) {
+	games, err := s.weekGames(season, week)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	var next *time.Time
+	for _, game := range games {
+		if isRevealed(game, now) || game.Date.IsZero() {
+			continue
+		}
+		if at := revealTime(game); next == nil || at.Before(*next) {
+			next = &at
+		}
+	}
+	return next, nil
+}
+
+// ShouldTriggerVisibilityUpdate reports whether any of the week's games reached
+// its Reveal Time since lastCheck.
 func (s *PickVisibilityService) ShouldTriggerVisibilityUpdate(ctx context.Context, season, week int, lastCheck time.Time) (bool, error) {
-	visibilityMap, err := s.GetVisibilityStatus(ctx, season, week)
+	games, err := s.weekGames(season, week)
 	if err != nil {
 		return false, err
 	}
-
-	currentTime := s.GetCurrentTime()
-
-	// Check if any games became visible since last check
-	for _, visibility := range visibilityMap {
-		if visibility.VisibleAt.After(lastCheck) && visibility.VisibleAt.Before(currentTime) {
+	now := s.now()
+	for _, game := range games {
+		if revealsBetween(game, lastCheck, now) {
 			return true, nil
 		}
 	}
-
 	return false, nil
-}
-
-// Helper function to check if there are any hidden picks
-func hasHiddenPicks(counts map[string]int) bool {
-	for _, count := range counts {
-		if count > 0 {
-			return true
-		}
-	}
-	return false
 }

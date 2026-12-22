@@ -24,6 +24,7 @@ type MemoryParlayScorer struct {
 	parlayService *ParlayService
 	pickService   *PickService
 	logger        *logging.Logger
+	now           func() time.Time // the clock that caps season totals at the current week
 }
 
 // NewMemoryParlayScorer creates a new in-memory parlay scorer
@@ -33,6 +34,7 @@ func NewMemoryParlayScorer(parlayService *ParlayService, pickService *PickServic
 		parlayService: parlayService,
 		pickService:   pickService,
 		logger:        logging.WithPrefix("MemoryParlayScorer"),
+		now:           time.Now,
 	}
 }
 
@@ -201,7 +203,7 @@ func (mps *MemoryParlayScorer) GetUserSeasonTotal(season, throughWeek, userID in
 	defer mps.mu.RUnlock()
 
 	// Cap throughWeek at the current week to prevent future weeks from being included in cumulative totals
-	actualCurrentWeek := models.GetNFLWeekForDate(time.Now(), season)
+	actualCurrentWeek := models.GetNFLWeekForDate(mps.now(), season)
 	if throughWeek > actualCurrentWeek {
 		throughWeek = actualCurrentWeek
 	}

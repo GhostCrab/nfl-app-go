@@ -5,8 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"nfl-app-go/database"
-	"nfl-app-go/database/mongotest"
 	"nfl-app-go/handlers"
 	"nfl-app-go/models"
 	"nfl-app-go/services"
@@ -22,29 +20,20 @@ const (
 	sunNYJatBUF = 804
 )
 
+// gradingClub is a clubSite with the SSE handler that grades.
 type gradingClub struct {
-	sse         *handlers.SSEHandler
-	scorer      *services.MemoryParlayScorer
-	games       *database.MongoGameRepository
-	weeklyPicks *database.MongoWeeklyPicksRepository
+	clubSite
+	sse *handlers.SSEHandler
 }
 
 func newGradingClub(t *testing.T) gradingClub {
 	t.Helper()
-	db := mongotest.New(t)
-	games := database.NewMongoGameRepository(db)
-	weeklyPicks := database.NewMongoWeeklyPicksRepository(db)
-	members := database.NewMongoUserRepository(db)
-	if err := members.CreateUser(&models.User{ID: memberID, Name: "Member One", Email: "member1@example.test"}); err != nil {
-		t.Fatalf("seed member: %v", err)
-	}
-	gameService := services.NewDatabaseGameService(games, season)
-	wired := services.NewPickServices(services.PickRepositories{WeeklyPicks: weeklyPicks, Games: games, Members: members})
-
-	sse := handlers.NewSSEHandler(parseTemplates(t), gameService, nil)
-	sse.SetServices(wired.Picks, nil, services.NewPickVisibilityService(gameService), wired.Scorer, members)
+	club := newClubSite(t, time.Now)
+	club.seedMember(t, memberID, "Member One")
+	sse := handlers.NewSSEHandler(parseTemplates(t), club.gameService, nil)
+	sse.SetServices(club.wired.Picks, nil, services.NewPickVisibilityService(club.gameService, time.Now), club.wired.Scorer, club.members)
 	t.Cleanup(sse.Stop)
-	return gradingClub{sse: sse, scorer: wired.Scorer, games: games, weeklyPicks: weeklyPicks}
+	return gradingClub{clubSite: club, sse: sse}
 }
 
 // sundayAt is a posted start time on Sunday of week 2.
@@ -68,21 +57,15 @@ func memberPick(gameID, teamID int, pickType models.PickType, result models.Pick
 
 func (c gradingClub) seed(t *testing.T, games []*models.Game, picks ...models.Pick) {
 	t.Helper()
-	if err := c.games.BulkUpsertGames(games); err != nil {
-		t.Fatalf("seed games: %v", err)
-	}
-	if err := c.weeklyPicks.Upsert(context.Background(), &models.WeeklyPicks{UserID: memberID, Season: season, Week: week, Picks: picks}); err != nil {
-		t.Fatalf("seed picks: %v", err)
-	}
+	c.seedGames(t, games...)
+	c.seedPicks(t, memberID, picks...)
 }
 
 // moveGame stores the game in a new state and hands the SSE handler the
 // change event the change stream would.
 func (c gradingClub) moveGame(t *testing.T, game *models.Game) {
 	t.Helper()
-	if err := c.games.BulkUpsertGames([]*models.Game{game}); err != nil {
-		t.Fatalf("store game %d: %v", game.ID, err)
-	}
+	c.seedGames(t, game)
 	c.sse.HandleDatabaseChange(services.ChangeEvent{
 		Collection:    "games",
 		Operation:     "update",
@@ -124,7 +107,7 @@ func TestGamesCalledOffVoidTheirPicksAndTheDailyParlayScoresLikeAPush(t *testing
 			if len(results) != 2 || results[0] != models.PickResultVoid || results[1] != models.PickResultVoid {
 				t.Errorf("stored results on NYJ @ BUF = %v; want both picks void", results)
 			}
-			score, ok := club.scorer.GetUserScore(season, week, memberID)
+			score, ok := club.wired.Scorer.GetUserScore(season, week, memberID)
 			if !ok || score.TotalPoints != 1 {
 				t.Errorf("week score = %+v (found %t); want 1 point: DET won, the two void picks count toward the minimum", score, ok)
 			}
@@ -149,7 +132,7 @@ func TestAPostponedGameReportedFinalGradesItsPicks(t *testing.T) {
 	if len(results) != 2 || results[0] != models.PickResultWin || results[1] != models.PickResultWin {
 		t.Errorf("stored results on NYJ @ BUF = %v; want BUF and the Under graded wins", results)
 	}
-	score, ok := club.scorer.GetUserScore(season, week, memberID)
+	score, ok := club.wired.Scorer.GetUserScore(season, week, memberID)
 	if !ok || score.TotalPoints != 3 {
 		t.Errorf("week score = %+v (found %t); want 3 points, all three picks won", score, ok)
 	}

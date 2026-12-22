@@ -48,9 +48,8 @@ func submit(t *testing.T, site pickSite, form url.Values) string {
 }
 
 func TestSiteSubmissionRefusesAGameWithNoLineAfterTheLockedLine(t *testing.T) {
-	site := newPickSite(t)
+	site := newPickSite(t, at(afterTheLockedLine))
 	site.seedWeek(t, offTheBoardWeek())
-	site.setClock(afterTheLockedLine)
 
 	body := submit(t, site, url.Values{
 		"season":        {"2027"},
@@ -74,9 +73,8 @@ func TestSiteSubmissionRefusesAGameWithNoLineAfterTheLockedLine(t *testing.T) {
 }
 
 func TestSiteSubmissionAcceptsAGameWithNoLineYetBeforeTheLockedLine(t *testing.T) {
-	site := newPickSite(t)
+	site := newPickSite(t, at(beforeTheLockedLine))
 	site.seedWeek(t, offTheBoardWeek())
-	site.setClock(beforeTheLockedLine)
 
 	body := submit(t, site, url.Values{"season": {"2027"}, "week": {"2"}, "pick-805-home": {"1"}})
 
@@ -99,9 +97,8 @@ func TestPickFormDisablesAGameWithNoLineAfterTheLockedLine(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			site := newPickSite(t)
+			site := newPickSite(t, at(tc.now))
 			site.seedWeek(t, offTheBoardWeek())
-			site.setClock(tc.now)
 
 			req := httptest.NewRequest(http.MethodGet, "/pick-picker?season=2027&week=2", nil)
 			rec := httptest.NewRecorder()

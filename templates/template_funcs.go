@@ -80,9 +80,6 @@ func GetTemplateFuncs() template.FuncMap {
 			}
 			return result
 		},
-		"slice": func(items ...string) []string {
-			return items
-		},
 
 		// String functions
 		"lower":    strings.ToLower,
@@ -149,6 +146,7 @@ func GetTemplateFuncs() template.FuncMap {
 
 		// Modern season functions
 		"hasDailyGroups": hasDailyGroups,
+		"hiddenPickDays": models.HiddenPickDays,
 	}
 }
 

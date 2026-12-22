@@ -48,13 +48,11 @@ type AnalyticsHandler struct {
 	now           func() time.Time
 }
 
-// NewAnalyticsHandler creates the Analytics page handler.
-func NewAnalyticsHandler(templates *template.Template, games AnalyticsGames, picks AnalyticsPicks, members AnalyticsMembers, visibility AnalyticsVisibility, currentSeason int) *AnalyticsHandler {
-	return &AnalyticsHandler{templates: templates, games: games, picks: picks, members: members, visibility: visibility, currentSeason: currentSeason, now: time.Now}
+// NewAnalyticsHandler creates the Analytics page handler. now is its clock:
+// time.Now in main, a fixed moment in tests.
+func NewAnalyticsHandler(templates *template.Template, games AnalyticsGames, picks AnalyticsPicks, members AnalyticsMembers, visibility AnalyticsVisibility, currentSeason int, now func() time.Time) *AnalyticsHandler {
+	return &AnalyticsHandler{templates: templates, games: games, picks: picks, members: members, visibility: visibility, currentSeason: currentSeason, now: now}
 }
-
-// SetClock replaces the handler's clock (tests).
-func (h *AnalyticsHandler) SetClock(now func() time.Time) { h.now = now }
 
 // ShowAnalytics renders the page for the ?season=&week= moment (week "1".."18"
 // or "final"), defaulting to the current week. A moment past the current week

@@ -802,11 +802,11 @@ func (h *SSEHandler) BroadcastPickContainerRefresh(season, week int) {
 		// Use anonymous user ID (-1) to get the base visibility (could be enhanced per-user if needed)
 		filteredUserPicks, err := h.visibilityService.FilterVisibleUserPicks(ctx, userPicks, season, week, -1)
 		if err != nil {
-			logger.Warnf("Failed to filter pick visibility for refresh: %v", err)
-		} else {
-			userPicks = filteredUserPicks
-			logger.Debugf("Applied pick visibility filtering for season %d, week %d", season, week)
+			logger.Errorf("Failed to filter pick visibility for refresh, sending nothing: %v", err)
+			return
 		}
+		userPicks = filteredUserPicks
+		logger.Debugf("Applied pick visibility filtering for season %d, week %d", season, week)
 	}
 
 	// Create template data for pick container

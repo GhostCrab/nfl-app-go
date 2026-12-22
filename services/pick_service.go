@@ -45,12 +45,6 @@ func NewPickService(weeklyPicksRepo *database.MongoWeeklyPicksRepository, gameRe
 	}
 }
 
-// SetClock replaces the clock the pick service judges the Locked Line by. Tests
-// use it to fix "now".
-func (s *PickService) SetClock(now func() time.Time) {
-	s.now = now
-}
-
 // SetBroadcaster sets the SSE broadcaster for real-time updates
 func (s *PickService) SetBroadcaster(broadcaster SSEBroadcaster) {
 	s.broadcaster = broadcaster
@@ -160,11 +154,11 @@ func (s *PickService) GetUserPicksForWeek(ctx context.Context, userID, season, w
 		}
 
 		// Sort all picks by game start time
-		s.sortPicksByGameTime(userPicks.Picks, gameMap)
-		s.sortPicksByGameTime(userPicks.SpreadPicks, gameMap)
-		s.sortPicksByGameTime(userPicks.OverUnderPicks, gameMap)
-		s.sortPicksByGameTime(userPicks.BonusThursdayPicks, gameMap)
-		s.sortPicksByGameTime(userPicks.BonusFridayPicks, gameMap)
+		sortPicksByGameTime(userPicks.Picks, gameMap)
+		sortPicksByGameTime(userPicks.SpreadPicks, gameMap)
+		sortPicksByGameTime(userPicks.OverUnderPicks, gameMap)
+		sortPicksByGameTime(userPicks.BonusThursdayPicks, gameMap)
+		sortPicksByGameTime(userPicks.BonusFridayPicks, gameMap)
 
 		// MODERN: Populate daily pick groups for 2025+ seasons
 		if models.IsModernSeason(season) {
@@ -172,7 +166,7 @@ func (s *PickService) GetUserPicksForWeek(ctx context.Context, userID, season, w
 
 			// Sort picks within each daily group by game start time
 			for date, dayPicks := range userPicks.DailyPickGroups {
-				s.sortPicksByGameTime(dayPicks, gameMap)
+				sortPicksByGameTime(dayPicks, gameMap)
 				userPicks.DailyPickGroups[date] = dayPicks
 			}
 		}
@@ -295,9 +289,9 @@ func (s *PickService) GetAllUserPicksForWeek(ctx context.Context, season, week i
 
 		// Sort all picks by game start time for each user
 		for _, userPicks := range userPicksList {
-			s.sortPicksByGameTime(userPicks.Picks, gameMap)
-			s.sortPicksByGameTime(userPicks.SpreadPicks, gameMap)
-			s.sortPicksByGameTime(userPicks.OverUnderPicks, gameMap)
+			sortPicksByGameTime(userPicks.Picks, gameMap)
+			sortPicksByGameTime(userPicks.SpreadPicks, gameMap)
+			sortPicksByGameTime(userPicks.OverUnderPicks, gameMap)
 		}
 
 		// MODERN: Populate daily pick groups for 2025+ seasons
@@ -310,7 +304,7 @@ func (s *PickService) GetAllUserPicksForWeek(ctx context.Context, season, week i
 
 				// Sort picks within each daily group by game start time
 				for date, dayPicks := range userPicks.DailyPickGroups {
-					s.sortPicksByGameTime(dayPicks, gameMap)
+					sortPicksByGameTime(dayPicks, gameMap)
 					userPicks.DailyPickGroups[date] = dayPicks
 					logger.Debugf("User %s - Date %s has %d picks (sorted)", userPicks.UserName, date, len(dayPicks))
 
@@ -428,8 +422,14 @@ func (s *PickService) EnrichPickWithGameData(pick *models.Pick) error {
 		return fmt.Errorf("game %d not found", pick.GameID)
 	}
 
+	describePick(pick, game)
+	return nil
+}
+
+// describePick fills in a pick's display fields from its game.
+func describePick(pick *models.Pick, game *models.Game) {
 	// Set game description with status
-	gameStatus := s.getGameStatusDescription(game)
+	gameStatus := getGameStatusDescription(game)
 	pick.GameDescription = fmt.Sprintf("%s @ %s (%s)", game.Away, game.Home, gameStatus)
 
 	// Determine team name based on pick type and team ID
@@ -450,7 +450,7 @@ func (s *PickService) EnrichPickWithGameData(pick *models.Pick) error {
 		}
 	case models.PickTypeSpread:
 		// Get team abbreviation from ID mapping
-		teamAbbr := s.getTeamNameFromID(pick.TeamID, game)
+		teamAbbr := getTeamNameFromID(pick.TeamID, game)
 
 		// Add spread information if available
 		hasOdds := game.Odds != nil
@@ -494,13 +494,11 @@ func (s *PickService) EnrichPickWithGameData(pick *models.Pick) error {
 	logger := logging.WithPrefix("PickService")
 	logger.Debugf("Pick enriched - Game %d, User %d, PickType %s, Result: %s, GameState: %s",
 		pick.GameID, pick.UserID, pick.PickType, pick.Result, game.State)
-
-	return nil
 }
 
 // getTeamNameFromID attempts to map team ID to team abbreviation
 // This is a heuristic based on common ESPN team ID patterns
-func (s *PickService) getTeamNameFromID(teamID int, game *models.Game) string {
+func getTeamNameFromID(teamID int, game *models.Game) string {
 	logger := logging.WithPrefix("PickService")
 	// Team ID mappings from legacy system - the definitive mapping
 	espnTeamMap := map[int]string{
@@ -539,7 +537,7 @@ func (s *PickService) getTeamNameFromID(teamID int, game *models.Game) string {
 }
 
 // getGameStatusDescription returns a human-readable game status
-func (s *PickService) getGameStatusDescription(game *models.Game) string {
+func getGameStatusDescription(game *models.Game) string {
 	switch game.State {
 	case models.GameStateScheduled:
 		return "Scheduled"
@@ -1010,8 +1008,8 @@ func getScorePoints(score *models.ParlayScore) interface{} {
 
 // sortPicksByGameTime sorts picks by their corresponding game start times
 // Uses the same sorting logic as sortGamesByKickoffTime for consistency
-func (s *PickService) sortPicksByGameTime(picks []models.Pick, gameMap map[int]models.Game) {
-	sort.Slice(picks, func(i, j int) bool {
+func sortPicksByGameTime(picks []models.Pick, gameMap map[int]models.Game) {
+	sort.SliceStable(picks, func(i, j int) bool {
 		gameI, existsI := gameMap[picks[i].GameID]
 		gameJ, existsJ := gameMap[picks[j].GameID]
 
@@ -1067,28 +1065,5 @@ func (s *PickService) ResetPickResultsForGame(ctx context.Context, game *models.
 	}
 
 	logger.Infof("Reset %d individual pick results to pending for game %d", len(pickUpdates), game.ID)
-	return nil
-}
-
-// PopulateParlayScores populates parlay scores for all users in the provided list
-// This is used by handlers to ensure all users have their cumulative scores populated
-func (s *PickService) PopulateParlayScores(ctx context.Context, userPicksList []*models.UserPicks, season, week int) error {
-	if s.memoryScorer == nil {
-		return fmt.Errorf("memory scorer not available")
-	}
-
-	for _, userPicks := range userPicksList {
-		// Get season total up to current week for ParlayPoints (cumulative)
-		seasonTotal := s.memoryScorer.GetUserSeasonTotal(season, week, userPicks.UserID)
-		userPicks.Record.ParlayPoints = seasonTotal
-
-		// Get current week's points for WeeklyPoints display
-		if weekParlayScore, exists := s.memoryScorer.GetUserScore(season, week, userPicks.UserID); exists {
-			userPicks.Record.WeeklyPoints = weekParlayScore.TotalPoints
-		} else {
-			userPicks.Record.WeeklyPoints = 0
-		}
-	}
-
 	return nil
 }

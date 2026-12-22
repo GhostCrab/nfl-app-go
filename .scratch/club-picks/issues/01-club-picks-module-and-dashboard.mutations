@@ -1,0 +1,47 @@
+# club-picks 01 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
+# Fields are tab-separated: label, file, old, new, packages.
+a hidden pick is withheld	services/club_picks.go	viewer.InAdminMode() || viewer.Is(pick.UserID) || isRevealed(game, now)	true || viewer.InAdminMode() || viewer.Is(pick.UserID) || isRevealed(game, now)	./services ./handlers
+a pick shows once revealed	services/club_picks.go	viewer.InAdminMode() || viewer.Is(pick.UserID) || isRevealed(game, now)	viewer.InAdminMode() || viewer.Is(pick.UserID)	./services ./handlers
+the owner always sees their picks	services/club_picks.go	viewer.InAdminMode() || viewer.Is(pick.UserID) || isRevealed(game, now)	viewer.InAdminMode() || isRevealed(game, now)	./services ./handlers
+Admin Mode sees every pick	services/club_picks.go	viewer.InAdminMode() || viewer.Is(pick.UserID) || isRevealed(game, now)	viewer.Is(pick.UserID) || isRevealed(game, now)	./services ./handlers
+a pick on an unknown game is withheld	services/club_picks.go	case !known:	case !known && false:	./services
+unreadable week games are an error	services/club_picks.go	return nil, fmt.Errorf("club picks: read games: %w", err)	logging.Errorf("%v", err)	./services ./handlers
+unreadable season games are an error	services/club_picks.go	return nil, fmt.Errorf("club picks: read season's games: %w", err)\n\t}\n\t_, gameByID	logging.Errorf("%v", err)\n\t}\n\t_, gameByID	./services
+the week read is the week asked for	services/club_picks.go	c.weeklyPicks.FindAllByWeek(ctx, season, week)	c.weeklyPicks.FindAllByWeek(ctx, season, week-1)	./services ./handlers
+a week is judged by its own games	services/club_picks.go	c.games.FindByWeek(ctx, season, week)	c.games.GetGamesBySeason(season)	./services
+the module judges at its own clock	services/club_picks.go	now := c.now()\n\tmembers,	now := time.Now()\n\tmembers,	./services ./handlers
+season picks are judged for the viewer	services/club_picks.go	judge(viewer, weekly.ToIndividualPicks()	judge(Viewer{}, weekly.ToIndividualPicks()	./services
+members with no picks have an entry	services/club_picks.go	\t\tvisible, hidden := judge(viewer, picksOf[m.ID], gameByID, now)\n	\t\tvisible, hidden := judge(viewer, picksOf[m.ID], gameByID, now)\n\t\tif len(picksOf[m.ID]) == 0 {\n\t\t\tcontinue\n\t\t}\n	./services ./handlers
+entries carry season points	services/club_picks.go	c.scorer.GetUserSeasonTotal(season, week, m.ID)	0	./services
+entries carry the week's points	services/club_picks.go	entry.Record.WeeklyPoints = score.TotalPoints	_ = score	./services
+season points count weeks by the services' clock	services/pick_wiring.go	\tscorer.now = now\n		./services
+the Locked Line is judged by the services' clock	services/pick_wiring.go	\tpicks.now = now\n		./services ./handlers
+picks come described	services/club_picks.go	\t\tdescribePick(&entry.Picks[i], &game)\n		./services
+picks come in game order	services/club_picks.go	\tsortPicksByGameTime(entry.Picks, gameByID)\n		./services
+picks come grouped by Game Day	services/club_picks.go	\tentry.PopulateDailyPickGroups(games, season)\n	\t_ = games\n	./services
+Kickoff reveals picks early	services/reveal_time.go	if game.IsInProgress() || game.IsCompleted() {	if game.IsCompleted() {	./services
+a postponed game keeps its Reveal Time	services/reveal_time.go	if game.IsInProgress() || game.IsCompleted() {	if game.PastKickoff() {	./services
+a game with no posted start waits for Kickoff	services/reveal_time.go	return !game.Date.IsZero() && !now	return !now	./services
+Reveal Time includes its own moment	services/reveal_time.go	!now.Before(revealTime(game))	now.After(revealTime(game))	./services
+Reveal Time goes by the Pacific day	services/reveal_time.go	game.Date.In(models.GetPacificTimeLocation())	game.Date.UTC()	./services
+Thanksgiving reveals at 10 AM	services/reveal_time.go	if isThanksgiving(start) {	if isThanksgiving(start) && false {	./services
+other November Thursdays reveal at 5 PM	services/reveal_time.go	day.Month() == holiday.Month() && day.Day() == holiday.Day()	day.Month() == holiday.Month()	./services
+Thursday reveals at 5 PM	services/reveal_time.go	return at(0, 17)	return start	./services
+Friday reveals on Saturday	services/reveal_time.go	return at(1, 10)	return at(0, 10)	./services
+weekend games reveal at 10 AM	services/reveal_time.go	\tcase time.Saturday, time.Sunday:\n\t\treturn at(0, 10)	\tcase time.Saturday, time.Sunday:\n\t\treturn start	./services
+Tuesday reveals at its posted start	services/reveal_time.go	\tdefault: // Monday, Tuesday, Wednesday\n	\tcase time.Tuesday:\n\t\treturn at(-3, 10)\n\tdefault:\n	./services
+a reveal on a check is reported	services/reveal_time.go	!at.After(to)	at.Before(to)	./services
+a reveal is reported once	services/reveal_time.go	at.After(from)	!at.Before(from)	./services
+only the admin gets Admin Mode	services/viewer.go	adminMode && user.IsAdmin()	adminMode	./services ./handlers
+the admin asks for Admin Mode	services/viewer.go	adminMode && user.IsAdmin()	user.IsAdmin()	./services ./handlers
+a Visitor is not member 0	services/viewer.go	return v.signedIn && v.memberID == memberID	return v.memberID == memberID	./services
+the dashboard's viewer is who signed in	handlers/viewer.go	services.ViewerFor(middleware.GetUserFromContext(r),	services.ViewerFor(middleware.GetUserFromContext(&http.Request{}),	./handlers
+Admin Mode comes from the request	handlers/viewer.go	r.URL.Query().Get("admin") == "true"	r.URL.Query().Get("admin") == "never"	./handlers
+the Admin Mode controls follow the viewer	handlers/game_display_handler.go	viewer.InAdminMode()	r.URL.Query().Get("admin") == "true"	./handlers
+the dashboard asks for the season requested only with data	handlers/game_display_handler.go	err == nil && models.IsSeasonWithData(s, h.config.App.CurrentSeason)	err == nil	./handlers
+the dashboard renders the first season	handlers/game_display_handler.go	models.FirstSeasonWithData,	season,	./handlers
+the dashboard renders the last season	handlers/game_display_handler.go	LastSeason:        h.config.App.CurrentSeason	LastSeason:        season	./handlers
+hidden picks list Tuesday	models/hidden_picks.go	"Sunday", "Monday", "Tuesday"}	"Sunday", "Monday"}	./handlers
+seasons before 2025 count Sunday and Monday as one	models/hidden_picks.go	!IsModernSeason(game.Season) && (day	false && (day	./handlers
+the page lists hidden days by season	templates/dashboard.html	{{range hiddenPickDays $season -}}	{{range hiddenPickDays 2023 -}}	./handlers
+the page says when picks can't be shown	templates/dashboard.html	Picks can't be shown right now		./handlers

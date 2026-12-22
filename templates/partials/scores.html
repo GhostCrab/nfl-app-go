@@ -14,12 +14,6 @@
         </div>
     {{end}}
 {{else}}
-    {{range .Users}}
-        <div class="score-item">
-            <span class="user-name">{{.Name}}</span>
-            <span class="weekly-gain weekly-gain-placeholder"></span>
-            <span class="user-score">0</span>
-        </div>
-    {{end}}
+    <div class="no-picks">Scores can't be shown right now</div>
 {{end}}
 {{end}}

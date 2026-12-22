@@ -19,40 +19,34 @@ import (
 // PickManagementHandler handles pick submission and management functionality
 // This handler is focused on user pick operations and the pick selection interface
 type PickManagementHandler struct {
-	templates         *template.Template
-	gameService       services.GameService
-	pickService       *services.PickService
-	authService       *services.AuthService
-	visibilityService *services.PickVisibilityService
-	sseHandler        *SSEHandler // Reference to SSE handler for broadcasts
+	templates   *template.Template
+	gameService services.GameService
+	pickService *services.PickService
+	authService *services.AuthService
+	sseHandler  *SSEHandler // Reference to SSE handler for broadcasts
 
 	now func() time.Time // the clock that judges whether a week's Locked Line has taken effect
 }
 
-// NewPickManagementHandler creates a new pick management handler
+// NewPickManagementHandler creates a new pick management handler. now is the
+// clock its form judges the Locked Line by: time.Now in main, a fixed moment in
+// tests.
 func NewPickManagementHandler(
 	templates *template.Template,
 	gameService services.GameService,
 	pickService *services.PickService,
 	authService *services.AuthService,
-	visibilityService *services.PickVisibilityService,
 	sseHandler *SSEHandler,
+	now func() time.Time,
 ) *PickManagementHandler {
 	return &PickManagementHandler{
-		templates:         templates,
-		gameService:       gameService,
-		pickService:       pickService,
-		authService:       authService,
-		visibilityService: visibilityService,
-		sseHandler:        sseHandler,
-		now:               time.Now,
+		templates:   templates,
+		gameService: gameService,
+		pickService: pickService,
+		authService: authService,
+		sseHandler:  sseHandler,
+		now:         now,
 	}
-}
-
-// SetClock replaces the clock the pick form judges the Locked Line by. Tests
-// use it to fix "now".
-func (h *PickManagementHandler) SetClock(now func() time.Time) {
-	h.now = now
 }
 
 // ShowPickPicker displays the pick selection interface for a specific week
@@ -75,8 +69,8 @@ func (h *PickManagementHandler) ShowPickPicker(w http.ResponseWriter, r *http.Re
 	targetUserID := user.ID
 	isAdminMode := false
 
-	if adminMode && user.ID == 4 && adminViewingAsStr != "" {
-		// Admin mode enabled - user ID 4 (RYAN) editing as another user
+	if adminMode && user.IsAdmin() && adminViewingAsStr != "" {
+		// Admin Mode: the admin editing as another user
 		if viewAsID, err := strconv.Atoi(adminViewingAsStr); err == nil {
 			targetUserID = viewAsID
 			isAdminMode = true
@@ -277,8 +271,8 @@ func (h *PickManagementHandler) SubmitPicks(w http.ResponseWriter, r *http.Reque
 	targetUserID := user.ID
 	isAdminMode := false
 
-	if adminModeStr == "true" && user.ID == 4 && targetUserIDStr != "" {
-		// Admin mode - user ID 4 (RYAN) editing as another user
+	if adminModeStr == "true" && user.IsAdmin() && targetUserIDStr != "" {
+		// Admin Mode: the admin editing as another user
 		if viewAsID, err := strconv.Atoi(targetUserIDStr); err == nil {
 			targetUserID = viewAsID
 			isAdminMode = true

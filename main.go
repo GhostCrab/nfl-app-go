@@ -164,14 +164,14 @@ func main() {
 	// Create services using centralized config
 	authService := services.NewAuthService(userRepo, cfg.Auth.JWTSecret)
 	gameService := services.NewDatabaseGameService(gameRepo, currentSeason)
-	visibilityService := services.NewPickVisibilityService(gameService)
+	visibilityService := services.NewPickVisibilityService(gameService, time.Now)
 
 	// The pick services refer to each other, so one constructor wires them
 	pickServices := services.NewPickServices(services.PickRepositories{
 		WeeklyPicks: weeklyPicksRepo,
 		Games:       gameRepo,
 		Members:     userRepo,
-	})
+	}, time.Now)
 	pickService := pickServices.Picks
 	parlayService := pickServices.Parlays
 	memoryScorer := pickServices.Scorer
@@ -207,8 +207,8 @@ func main() {
 	sseHandler.SetServices(pickService, authService, visibilityService, memoryScorer, userRepo)
 
 	gameDisplayHandler := handlers.NewGameDisplayHandler(templates, gameService, cfg)
-	gameDisplayHandler.SetServices(pickService, authService, visibilityService, userRepo)
-	pickManagementHandler := handlers.NewPickManagementHandler(templates, gameService, pickService, authService, visibilityService, sseHandler)
+	gameDisplayHandler.SetClubPicks(pickServices.ClubPicks)
+	pickManagementHandler := handlers.NewPickManagementHandler(templates, gameService, pickService, authService, sseHandler, time.Now)
 	dashboardHandler := handlers.NewDashboardHandler(templates, gameService, pickService, authService, visibilityService, nil, dataLoader)
 
 	// Create auth handler
@@ -334,7 +334,7 @@ func main() {
 
 	// Create analytics handler
 	userService := services.NewDatabaseUserService(userRepo)
-	analyticsHandler := handlers.NewAnalyticsHandler(templates, gameService, pickService, userService, visibilityService, currentSeason)
+	analyticsHandler := handlers.NewAnalyticsHandler(templates, gameService, pickService, userService, visibilityService, currentSeason, time.Now)
 
 	// Create odds details handler
 	oddsDetailHandler := handlers.NewOddsDetailHandler(templates, espnService, gameService, pickServices.Analytics, currentSeason)

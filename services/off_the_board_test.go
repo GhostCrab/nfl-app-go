@@ -31,8 +31,7 @@ func offTheBoardWeek() []*models.Game {
 func TestPickWritesRefuseAGameWithNoLineAfterTheLockedLine(t *testing.T) {
 	store := newClubStore(t)
 	store.seedLockWeek(t, offTheBoardWeek())
-	picks, _ := store.newPickService()
-	picks.SetClock(week2Clock(16, 9)) // Thursday morning: the Locked Line has taken effect
+	picks := store.newPickServices(week2Clock(16, 9)).Picks // Thursday morning: the Locked Line has taken effect
 
 	refused, err := picks.UpdateUserPicksForScheduledGames(context.Background(), member, newSeason, 2, sending(
 		spreadPick(sunMIAatNYJ, "MIA", ""),
@@ -56,8 +55,7 @@ func TestPickWritesRefuseAGameWithNoLineAfterTheLockedLine(t *testing.T) {
 func TestPickWritesAcceptAGameWithNoLineYetBeforeTheLockedLine(t *testing.T) {
 	store := newClubStore(t)
 	store.seedLockWeek(t, offTheBoardWeek())
-	picks, _ := store.newPickService()
-	picks.SetClock(week2Clock(15, 9)) // Wednesday morning: lines can still post
+	picks := store.newPickServices(week2Clock(15, 9)).Picks // Wednesday morning: lines can still post
 
 	refused, err := picks.UpdateUserPicksForScheduledGames(context.Background(), member, newSeason, 2, sending(
 		spreadPick(sunMIAatNYJ, "MIA", "")))
@@ -78,8 +76,7 @@ func TestPickWritesAcceptAGameWithNoLineYetBeforeTheLockedLine(t *testing.T) {
 func TestPickWritesLeaveAStoredPickOnAGameOffTheBoardAsStored(t *testing.T) {
 	store := newClubStore(t)
 	store.seedLockWeek(t, offTheBoardWeek(), spreadPick(sunMIAatNYJ, "MIA", models.PickResultPending))
-	picks, _ := store.newPickService()
-	picks.SetClock(week2Clock(16, 9))
+	picks := store.newPickServices(week2Clock(16, 9)).Picks
 
 	if _, err := picks.UpdateUserPicksForScheduledGames(context.Background(), member, newSeason, 2, sending(
 		spreadPick(sunBUFatNE, "BUF", ""))); err != nil {
@@ -95,8 +92,7 @@ func TestPickWritesLeaveAStoredPickOnAGameOffTheBoardAsStored(t *testing.T) {
 func TestAdminCorrectionCanPickAGameOffTheBoard(t *testing.T) {
 	store := newClubStore(t)
 	store.seedLockWeek(t, offTheBoardWeek())
-	picks, _ := store.newPickService()
-	picks.SetClock(week2Clock(16, 9))
+	picks := store.newPickServices(week2Clock(16, 9)).Picks
 
 	if err := picks.CorrectUserPicks(context.Background(), member, newSeason, 2, sending(
 		spreadPick(sunMIAatNYJ, "NYJ", ""))); err != nil {

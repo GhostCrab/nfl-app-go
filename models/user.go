@@ -19,6 +19,15 @@ type User struct {
 	UpdatedAt        time.Time  `json:"updatedAt" bson:"updatedAt"`
 }
 
+// AdminMemberID is the club member who looks after the club.
+const AdminMemberID = 4
+
+// IsAdmin reports whether the user is the club's admin, who alone can switch on
+// Admin Mode.
+func (u *User) IsAdmin() bool {
+	return u.ID == AdminMemberID
+}
+
 // LoginRequest represents login form data
 type LoginRequest struct {
 	Email    string `json:"email"`

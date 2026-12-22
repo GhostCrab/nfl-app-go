@@ -6,7 +6,6 @@ import (
 	"html/template"
 	"net/http"
 	"nfl-app-go/config"
-	"nfl-app-go/database"
 	"nfl-app-go/logging"
 	"nfl-app-go/middleware"
 	"nfl-app-go/models"
@@ -18,13 +17,10 @@ import (
 // GameDisplayHandler handles game listing and display functionality
 // This handler renders the full dashboard view with games, picks, and user data
 type GameDisplayHandler struct {
-	templates         *template.Template
-	gameService       services.GameService
-	pickService       *services.PickService
-	authService       *services.AuthService
-	visibilityService *services.PickVisibilityService
-	userRepo          *database.MongoUserRepository
-	config            *config.Config
+	templates   *template.Template
+	gameService services.GameService
+	clubPicks   *services.ClubPicks // nil in demo mode, which has no picks
+	config      *config.Config
 }
 
 // NewGameDisplayHandler creates a new game display handler
@@ -36,12 +32,10 @@ func NewGameDisplayHandler(templates *template.Template, gameService services.Ga
 	}
 }
 
-// SetServices sets the optional services for full dashboard functionality
-func (h *GameDisplayHandler) SetServices(pickService *services.PickService, authService *services.AuthService, visibilityService *services.PickVisibilityService, userRepo *database.MongoUserRepository) {
-	h.pickService = pickService
-	h.authService = authService
-	h.visibilityService = visibilityService
-	h.userRepo = userRepo
+// SetClubPicks gives the dashboard the club's picks. Without it, as in demo
+// mode, it shows games only.
+func (h *GameDisplayHandler) SetClubPicks(clubPicks *services.ClubPicks) {
+	h.clubPicks = clubPicks
 }
 
 // GetGames handles the main games display page
@@ -100,97 +94,24 @@ func (h *GameDisplayHandler) GetGames(w http.ResponseWriter, r *http.Request) {
 	// Get current user from context (if authenticated)
 	user := middleware.GetUserFromContext(r)
 
-	// Check if admin mode is enabled (only for user ID 4 - RYAN)
-	isAdminMode := false
-	if user != nil && user.ID == 4 && r.URL.Query().Get("admin") == "true" {
-		isAdminMode = true
-		logger.Infof("Admin mode enabled for user %s (ID: %d)", user.Name, user.ID)
-	}
-
 	// Generate week list (1-18 for regular season)
 	weeks := generateWeekList()
 
-	// Get all users
-	var users []*models.User
-	if h.userRepo != nil {
-		allUsers, err := h.userRepo.GetAllUsers()
-		if err != nil {
-			logger.Errorf("Error getting users: %v", err)
-		} else {
-			// Convert slice to pointer slice
-			users = make([]*models.User, len(allUsers))
-			for i := range allUsers {
-				users[i] = &allUsers[i]
-			}
-		}
-	}
-
-	// Get all user picks with proper visibility filtering (like original games.go)
+	// The picks this viewer may see. If they can't be judged, the page shows none.
+	viewer := viewerFromRequest(r)
 	var userPicks []*models.UserPicks
-	if h.pickService != nil {
-		var err error
-		userPicks, err = h.pickService.GetAllUserPicksForWeek(r.Context(), season, currentWeek)
-		if err != nil {
-			logger.Warnf("Failed to load picks for week %d, season %d: %v", currentWeek, season, err)
-			userPicks = []*models.UserPicks{} // Empty picks on error
-		}
-
-		// Apply pick visibility filtering for security (critical for proper pick display)
-		if h.visibilityService != nil {
-			viewingUserID := -1 // Default for anonymous users
-			if user != nil {
-				viewingUserID = user.ID
-			}
-
-			filteredUserPicks, err := h.visibilityService.FilterVisibleUserPicks(r.Context(), userPicks, season, currentWeek, viewingUserID)
-			if err != nil {
-				logger.Warnf("Failed to filter pick visibility: %v", err)
-			} else {
-				userPicks = filteredUserPicks
-				logger.Debugf("Applied pick visibility filtering for user ID %d", viewingUserID)
-			}
-		}
-
-		// Ensure all users have a pick entry, even if empty
-		userPicksMap := make(map[int]*models.UserPicks)
-		for _, up := range userPicks {
-			userPicksMap[up.UserID] = up
-		}
-
-		// Add empty pick entries for users who don't have picks this week
-		// and populate their cumulative parlay scores
-		for _, u := range users {
-			if _, exists := userPicksMap[u.ID]; !exists {
-				emptyPicks := &models.UserPicks{
-					UserID:             u.ID,
-					UserName:           u.Name,
-					Picks:              []models.Pick{},
-					BonusThursdayPicks: []models.Pick{},
-					BonusFridayPicks:   []models.Pick{},
-					Record:             models.UserRecord{},
-				}
-				userPicks = append(userPicks, emptyPicks)
-			}
-		}
-
-		// Populate parlay scores for ALL users (including those with no picks)
-		if err := h.pickService.PopulateParlayScores(r.Context(), userPicks, season, currentWeek); err != nil {
-			logger.Warnf("Failed to populate parlay scores: %v", err)
-		}
-
-		// Populate daily pick groups for modern seasons (after visibility filtering)
-		for _, up := range userPicks {
-			up.PopulateDailyPickGroups(games, season)
-		}
+	if h.clubPicks == nil {
+		logger.Warn("No club picks available")
+	} else if clubWeek, err := h.clubPicks.Week(r.Context(), viewer, season, currentWeek); err != nil {
+		logger.Errorf("Showing no picks for week %d, season %d: %v", currentWeek, season, err)
 	} else {
-		logger.Warn("No pick service available")
+		userPicks = clubWeek.Members
 	}
 
 	data := struct {
 		Games             []models.Game
 		Title             string
 		User              *models.User
-		Users             []*models.User
 		UserPicks         []*models.UserPicks
 		Weeks             []int
 		CurrentWeek       int
@@ -203,7 +124,6 @@ func (h *GameDisplayHandler) GetGames(w http.ResponseWriter, r *http.Request) {
 		Games:             games,
 		Title:             fmt.Sprintf("PC '%d - Dashboard", season%100),
 		User:              user,
-		Users:             users,
 		UserPicks:         userPicks,
 		Weeks:             weeks,
 		CurrentWeek:       currentWeek,
@@ -211,7 +131,7 @@ func (h *GameDisplayHandler) GetGames(w http.ResponseWriter, r *http.Request) {
 		FirstSeason:       models.FirstSeasonWithData,
 		LastSeason:        h.config.App.CurrentSeason,
 		DisplayIDTooltips: h.config != nil && h.config.App.DisplayIDTooltips,
-		IsAdminMode:       isAdminMode,
+		IsAdminMode:       viewer.InAdminMode(),
 	}
 
 	// Check if this is an HTMX request

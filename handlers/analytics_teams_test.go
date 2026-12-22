@@ -23,8 +23,8 @@ func TestAnalyticsTeamsTableSorts(t *testing.T) {
 		game(3, 2, "2026-09-20 10:00", "KC", 0, "BUF", 0),
 	}}}
 	models.RegisterSchedule(2026, data.games[2026])
-	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026)
-	h.SetClock(func() time.Time { return analyticsPacific(t, "2026-09-15 12:00") })
+	h := NewAnalyticsHandler(analyticsTemplates(t), data, data, data, passVisibility{}, 2026,
+		func() time.Time { return analyticsPacific(t, "2026-09-15 12:00") })
 
 	rec := httptest.NewRecorder()
 	h.ShowAnalytics(rec, httptest.NewRequest(http.MethodGet, "/analytics?season=2026&week=2&sort=avgcover", nil))

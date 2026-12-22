@@ -181,7 +181,7 @@ func week16WithAGameOffTheBoard() []models.Game {
 // connectAt connects with "now" fixed for the tools and the pick service alike.
 func (m mongoClub) connectAt(t *testing.T, now time.Time) *mcp.ClientSession {
 	t.Helper()
-	m.picks.SetClock(func() time.Time { return now })
+	m.setNow(now)
 	return connect(t, m.club, now)
 }
 

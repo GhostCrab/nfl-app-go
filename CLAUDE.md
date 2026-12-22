@@ -78,9 +78,17 @@ Don't compute an NFL week from the calendar. At boot, `main` calls `models.Regis
 
 ### Pick visibility
 
-Opponents' picks are hidden until a per-game deadline, so the view layer can never just render all picks. [models/pick_visibility.go](models/pick_visibility.go) defines the rules (`thursday_5pm_pt`, `weekend_10am_pt`, `thanksgiving_10am_pt`, `wednesday_midnight_pt`, plus in-progress/completed), all evaluated in `America/Los_Angeles`. `services.PickVisibilityService.FilterVisibleUserPicks` is the filter handlers call; `VisibilityTimerService` fires at each upcoming deadline and triggers an SSE pick-container refresh so the UI reveals picks without a reload. Both services support `SetDebugDateTime` for testing a fake "now".
+Other members' picks are hidden until each game's Reveal Time (GLOSSARY.md). `services.ClubPicks` ([services/club_picks.go](services/club_picks.go)) answers which of them a viewer may see. `NewPickServices` builds it, as `PickServices.ClubPicks`.
 
-**Two different types share the name `PickVisibilityService`** — `models.PickVisibilityService` (rule evaluation, `NewPickVisibilityService()` with no args) and `services.PickVisibilityService` (the handler-facing filter, `NewPickVisibilityService(gameService)`). Check the import before calling either.
+- **A `services.Viewer`** ([services/viewer.go](services/viewer.go)) is a member, a Visitor (the zero value) or the admin in Admin Mode. Handlers get one from `viewerFromRequest` ([handlers/viewer.go](handlers/viewer.go)); code that has only a member ID uses `services.MemberViewer`, which is never in Admin Mode.
+- **`Week`** returns an entry for every club member, picks or not: the visible picks ready to display, hidden counts by day (`models.HiddenPickDays`), Game Day groups and Club Score points. **`Season`** returns a season's visible picks as stored. **`RevealedBetween`** returns the weeks with a Reveal Time between two moments.
+- **An error comes with no picks**, and a caller that gets one shows none. A pick whose game is unknown is withheld from everyone.
+- **The rules** are plain functions of a game and a moment in [services/reveal_time.go](services/reveal_time.go), evaluated in `America/Los_Angeles`.
+- **The clock** is the `now` given to `NewPickServices`, fixed at construction. Nothing on the running app can move it.
+
+A member's own picks for the pick form, reminders and scoring come from `PickService` instead.
+
+The dashboard page reads through `ClubPicks`. The live updates, `VisibilityTimerService`, analytics and `/mcp` still use the older `services.PickVisibilityService.FilterVisibleUserPicks`, which judges by the same rules, until [club-picks](.scratch/club-picks/spec.md) tickets 03 and 04 move them. New code uses `ClubPicks`.
 
 ### Real-time: SSE + out-of-band swaps
 
