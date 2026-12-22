@@ -12,4 +12,4 @@ Fix [mcp-server 16](../../mcp-server/issues/16-daily-parlay-scoring-groups-by-we
 
 - [ ] Club scores for every season are unchanged on the dev copy of ops, apart from Tuesday Game Days
 - [ ] A week is re-scored by computing each member's score once
-- [ ] Construction needs no `SetMemoryScorer` or `SetSpecializedServices`
+- [ ] Construction needs no references back between services filled in afterwards (`services.NewPickServices` does this today)

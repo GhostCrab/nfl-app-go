@@ -44,19 +44,12 @@ func newDashboard(t *testing.T) http.Handler {
 	}
 
 	gameService := services.NewDatabaseGameService(games, season)
-	pickService := services.NewPickService(weeklyPicks, games, members)
-	parlayService := services.NewParlayService(weeklyPicks, games)
-	pickService.SetSpecializedServices(parlayService,
-		services.NewResultCalculationService(weeklyPicks, games, pickService),
-		services.NewAnalyticsService(weeklyPicks, games, members))
-	scorer := services.NewMemoryParlayScorer(parlayService, pickService)
-	parlayService.SetMemoryScorer(scorer)
-	pickService.SetMemoryScorer(scorer)
+	wired := services.NewPickServices(services.PickRepositories{WeeklyPicks: weeklyPicks, Games: games, Members: members})
 
 	cfg := &config.Config{}
 	cfg.App.CurrentSeason = season
 	dashboard := handlers.NewGameDisplayHandler(parseTemplates(t), gameService, cfg)
-	dashboard.SetServices(pickService, nil, services.NewPickVisibilityService(gameService), members)
+	dashboard.SetServices(wired.Picks, nil, services.NewPickVisibilityService(gameService), members)
 	return http.HandlerFunc(dashboard.GetGames)
 }
 

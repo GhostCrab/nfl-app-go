@@ -30,7 +30,7 @@ type mongoClub struct {
 }
 
 // newMongoClub wires the adapter over real services the way main does,
-// including the two-phase scorer wiring, but starts nothing in the background.
+// but starts nothing in the background.
 func newMongoClub(t *testing.T) mongoClub {
 	t.Helper()
 	db := mongotest.New(t)
@@ -38,14 +38,7 @@ func newMongoClub(t *testing.T) mongoClub {
 	weeklyPicks := database.NewMongoWeeklyPicksRepository(db)
 	members := database.NewMongoUserRepository(db)
 	gameService := services.NewDatabaseGameService(games, season)
-	pickService := services.NewPickService(weeklyPicks, games, members)
-	parlayService := services.NewParlayService(weeklyPicks, games)
-	pickService.SetSpecializedServices(parlayService,
-		services.NewResultCalculationService(weeklyPicks, games, pickService),
-		services.NewAnalyticsService(weeklyPicks, games, members))
-	scorer := services.NewMemoryParlayScorer(parlayService, pickService)
-	parlayService.SetMemoryScorer(scorer)
-	pickService.SetMemoryScorer(scorer)
+	wired := services.NewPickServices(services.PickRepositories{WeeklyPicks: weeklyPicks, Games: games, Members: members})
 	visibility := services.NewPickVisibilityService(gameService)
 	return mongoClub{
 		club: mcpserver.NewServiceClubData(mcpserver.ClubServices{
@@ -53,15 +46,15 @@ func newMongoClub(t *testing.T) mongoClub {
 			WeeklyPicks: weeklyPicks,
 			Members:     members,
 			Visibility:  visibility,
-			Scores:      scorer,
-			Picks:       pickService,
+			Scores:      wired.Scorer,
+			Picks:       wired.Picks,
 		}),
 		games:       games,
 		weeklyPicks: weeklyPicks,
 		members:     members,
-		scorer:      scorer,
+		scorer:      wired.Scorer,
 		visibility:  visibility,
-		picks:       pickService,
+		picks:       wired.Picks,
 	}
 }
 

@@ -164,25 +164,17 @@ func main() {
 	// Create services using centralized config
 	authService := services.NewAuthService(userRepo, cfg.Auth.JWTSecret)
 	gameService := services.NewDatabaseGameService(gameRepo, currentSeason)
-	pickService := services.NewPickService(weeklyPicksRepo, gameRepo, userRepo)
 	visibilityService := services.NewPickVisibilityService(gameService)
 
-	// All services are now updated to use WeeklyPicksRepository
-	parlayService := services.NewParlayService(weeklyPicksRepo, gameRepo)
-	analyticsService := services.NewAnalyticsService(weeklyPicksRepo, gameRepo, userRepo)
-
-	// Create ResultCalculationService after PickService since it needs PickService interface
-	resultCalcService := services.NewResultCalculationService(weeklyPicksRepo, gameRepo, pickService)
-
-	// Set up specialized services for delegation BEFORE creating memory scorer
-	pickService.SetSpecializedServices(parlayService, resultCalcService, analyticsService)
-
-	// Create in-memory parlay scorer for real-time score management
-	memoryScorer := services.NewMemoryParlayScorer(parlayService, pickService)
-
-	// Set memory scorer in both services so they can track club scores
-	parlayService.SetMemoryScorer(memoryScorer)
-	pickService.SetMemoryScorer(memoryScorer)
+	// The pick services refer to each other, so one constructor wires them
+	pickServices := services.NewPickServices(services.PickRepositories{
+		WeeklyPicks: weeklyPicksRepo,
+		Games:       gameRepo,
+		Members:     userRepo,
+	})
+	pickService := pickServices.Picks
+	parlayService := pickServices.Parlays
+	memoryScorer := pickServices.Scorer
 
 	ctx := context.Background()
 	if err := memoryScorer.InitializeClubScores(ctx, currentSeason); err != nil {
@@ -242,9 +234,9 @@ func main() {
 	// /register is open to anyone: drop agent hosts that never connected.
 	go agentStore.PruneUnusedClientsEvery(ctx, time.Hour)
 
-	// MCP server for club members' agents. Built after the two-phase wiring
-	// above; never served in demo mode. It shares the website's visibility
-	// service and in-memory scorer, so agents see what the site shows.
+	// MCP server for club members' agents; never served in demo mode. It
+	// shares the website's visibility service and in-memory scorer, so agents
+	// see what the site shows.
 	mcpHandler := mcpserver.NewHandler(mcpserver.HandlerOptions{
 		Club: mcpserver.NewServiceClubData(mcpserver.ClubServices{
 			Games:       gameService,
@@ -345,7 +337,7 @@ func main() {
 	analyticsHandler := handlers.NewAnalyticsHandler(templates, gameService, pickService, userService, visibilityService, currentSeason)
 
 	// Create odds details handler
-	oddsDetailHandler := handlers.NewOddsDetailHandler(templates, espnService, gameService, analyticsService, currentSeason)
+	oddsDetailHandler := handlers.NewOddsDetailHandler(templates, espnService, gameService, pickServices.Analytics, currentSeason)
 
 	// Auth routes (public)
 	r.HandleFunc("/login", authHandler.LoginPage).Methods("GET")

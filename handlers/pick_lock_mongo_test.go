@@ -55,18 +55,11 @@ func newPickSite(t *testing.T) pickSite {
 		t.Fatalf("seed member: %v", err)
 	}
 	gameService := services.NewDatabaseGameService(games, season)
-	pickService := services.NewPickService(weeklyPicks, games, members)
-	parlayService := services.NewParlayService(weeklyPicks, games)
-	pickService.SetSpecializedServices(parlayService,
-		services.NewResultCalculationService(weeklyPicks, games, pickService),
-		services.NewAnalyticsService(weeklyPicks, games, members))
-	scorer := services.NewMemoryParlayScorer(parlayService, pickService)
-	parlayService.SetMemoryScorer(scorer)
-	pickService.SetMemoryScorer(scorer)
+	wired := services.NewPickServices(services.PickRepositories{WeeklyPicks: weeklyPicks, Games: games, Members: members})
 
-	handler := handlers.NewPickManagementHandler(parseTemplates(t), gameService, pickService, nil,
+	handler := handlers.NewPickManagementHandler(parseTemplates(t), gameService, wired.Picks, nil,
 		services.NewPickVisibilityService(gameService), nil)
-	return pickSite{handler: handler, picks: pickService, games: games, weeklyPicks: weeklyPicks}
+	return pickSite{handler: handler, picks: wired.Picks, games: games, weeklyPicks: weeklyPicks}
 }
 
 // parseTemplates parses the site's templates the way main does.

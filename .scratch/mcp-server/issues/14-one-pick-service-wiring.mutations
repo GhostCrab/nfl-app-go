@@ -1,0 +1,6 @@
+# Ticket 14 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
+# Fields are tab-separated: label, file, old, new, packages.
+the pick service re-scores through the parlay service	services/pick_wiring.go	\tpicks.parlayService = parlays	\t_ = parlays	./services ./handlers ./mcpserver
+the pick service grades through the result service	services/pick_wiring.go	\tpicks.resultCalcService = New	\t_ = New	./services ./handlers ./mcpserver
+the pick service reads scores from the scorer	services/pick_wiring.go	\tpicks.memoryScorer = scorer	\t_ = scorer	./services ./handlers ./mcpserver
+the parlay service keeps scores in the same scorer	services/pick_wiring.go	\tparlays.memoryScorer = scorer	\t_ = scorer	./services ./handlers ./mcpserver

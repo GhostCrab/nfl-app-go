@@ -36,11 +36,6 @@ func NewParlayService(
 	return service
 }
 
-// SetMemoryScorer sets the memory scorer for club score tracking
-func (s *ParlayService) SetMemoryScorer(memoryScorer *MemoryParlayScorer) {
-	s.memoryScorer = memoryScorer
-}
-
 // SetBroadcaster sets the SSE broadcaster for real-time parlay score updates
 func (s *ParlayService) SetBroadcaster(broadcaster ParlayScoreBroadcaster) {
 	s.broadcaster = broadcaster

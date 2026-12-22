@@ -26,16 +26,16 @@ type PickService struct {
 	userRepo        *database.MongoUserRepository
 	broadcaster     SSEBroadcaster
 
-	// Specialized services for delegation
+	// Specialized services for delegation, filled in by NewPickServices
 	parlayService     *ParlayService
 	resultCalcService *ResultCalculationService
-	analyticsService  *AnalyticsService
 	memoryScorer      *MemoryParlayScorer
 
 	now func() time.Time // the clock that judges whether a week's Locked Line has taken effect
 }
 
-// NewPickService creates a new pick service
+// NewPickService creates a pick service on its own, without the services it
+// delegates to. NewPickServices builds it wired.
 func NewPickService(weeklyPicksRepo *database.MongoWeeklyPicksRepository, gameRepo *database.MongoGameRepository, userRepo *database.MongoUserRepository) *PickService {
 	return &PickService{
 		weeklyPicksRepo: weeklyPicksRepo,
@@ -54,18 +54,6 @@ func (s *PickService) SetClock(now func() time.Time) {
 // SetBroadcaster sets the SSE broadcaster for real-time updates
 func (s *PickService) SetBroadcaster(broadcaster SSEBroadcaster) {
 	s.broadcaster = broadcaster
-}
-
-// SetSpecializedServices sets the specialized services for delegation
-func (s *PickService) SetSpecializedServices(parlayService *ParlayService, resultCalcService *ResultCalculationService, analyticsService *AnalyticsService) {
-	s.parlayService = parlayService
-	s.resultCalcService = resultCalcService
-	s.analyticsService = analyticsService
-}
-
-// SetMemoryScorer sets the memory scorer for club score tracking
-func (s *PickService) SetMemoryScorer(memoryScorer *MemoryParlayScorer) {
-	s.memoryScorer = memoryScorer
 }
 
 // GetMemoryScorer returns the memory scorer instance
