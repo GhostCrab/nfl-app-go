@@ -26,6 +26,7 @@ func TestEverySSEEventTheServerSendsHasADashboardListener(t *testing.T) {
 	for _, re := range []*regexp.Regexp{
 		regexp.MustCompile(`BroadcastToAllClients\("([a-z-]+)"`),
 		regexp.MustCompile(`\.send\("([a-z-]+)"`),
+		regexp.MustCompile(`sendClubWeek\("([a-z-]+)"`),
 	} {
 		for _, m := range re.FindAllStringSubmatch(string(handlerSrc), -1) {
 			sent[m[1]] = true
@@ -39,6 +40,11 @@ func TestEverySSEEventTheServerSendsHasADashboardListener(t *testing.T) {
 	for name := range sent {
 		if !strings.Contains(string(dashboard), `sse-swap="`+name+`"`) {
 			missing = append(missing, name)
+		}
+	}
+	for _, m := range regexp.MustCompile(`sse-swap="([^"]+)"`).FindAllStringSubmatch(string(dashboard), -1) {
+		if !sent[m[1]] {
+			t.Errorf("templates/dashboard.html listens for %s, which the server never sends", m[1])
 		}
 	}
 	sort.Strings(missing)

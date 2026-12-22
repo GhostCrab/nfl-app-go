@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 // Hooks for the external tests in services_test, which can use the test
@@ -24,3 +25,6 @@ func RunScoreUpdate(bu *BackgroundUpdater) {
 func ChangeInfo(change bson.M, collection, operation string) ChangeEvent {
 	return (&ChangeStreamWatcher{}).extractChangeInfo(change, collection, operation)
 }
+
+// WatchedGameChanges is the filter the watcher puts on changes to games.
+func WatchedGameChanges() mongo.Pipeline { return watchedGameChanges() }

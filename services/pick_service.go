@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"fmt"
-	"runtime"
 	"sort"
 	"time"
 
@@ -175,157 +174,6 @@ func (s *PickService) GetUserPicksForWeek(ctx context.Context, userID, season, w
 	return userPicks, nil
 }
 
-// GetAllUserPicksForWeek retrieves all users' picks for a specific week
-func (s *PickService) GetAllUserPicksForWeek(ctx context.Context, season, week int) ([]*models.UserPicks, error) {
-	logger := logging.WithPrefix("PickService")
-
-	// Check for invalid data and print stack trace
-	if season == 0 || week == 0 {
-		logger.Errorf("Invalid GetAllUserPicksForWeek params - Season=%d, Week=%d", season, week)
-
-		// Print stack trace to identify caller
-		buf := make([]byte, 4096)
-		n := runtime.Stack(buf, false)
-		logger.Errorf("GetAllUserPicksForWeek stack trace:\n%s", buf[:n])
-	}
-
-	// Get all weekly picks for the week using new repository
-	allWeeklyPicks, err := s.weeklyPicksRepo.FindAllByWeek(ctx, season, week)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get weekly picks: %w", err)
-	}
-
-	logger.Infof("Found %d users with picks for season %d, week %d", len(allWeeklyPicks), season, week)
-
-	var userPicksList []*models.UserPicks
-	for _, weeklyPicks := range allWeeklyPicks {
-		// Get user info
-		user, err := s.userRepo.GetUserByID(weeklyPicks.UserID)
-		if err != nil {
-			logger.Errorf("Failed to get user info for user %d: %v", weeklyPicks.UserID, err)
-			continue
-		}
-		if user == nil {
-			logger.Warnf("User %d not found, skipping", weeklyPicks.UserID)
-			continue
-		}
-
-		// Convert to UserPicks
-		userPicks := weeklyPicks.ToUserPicks()
-		userPicks.UserName = user.Name
-
-		// TODO: Calculate user record for the season (will need to aggregate across all weeks)
-		userPicks.Record = models.UserRecord{}
-
-		userPicksList = append(userPicksList, userPicks)
-		logger.Debugf("User %s has %d picks", user.Name, len(userPicks.Picks))
-	}
-
-	// Get game information for categorizing picks by day
-	gameInfoMap, err := s.getGameInfoForWeek(ctx, season, week)
-	if err != nil {
-		logger.Warnf("Failed to get game info for pick categorization: %v", err)
-		gameInfoMap = make(map[int]models.GameDayInfo) // Empty map as fallback
-	}
-
-	// Categorize picks for each user
-	for _, userPicksData := range userPicksList {
-		// Get parlay points from MemoryParlayScorer
-		if s.memoryScorer != nil {
-			// Get season total up to current week for ParlayPoints
-			seasonTotal := s.memoryScorer.GetUserSeasonTotal(season, week, userPicksData.UserID)
-			userPicksData.Record.ParlayPoints = seasonTotal
-
-			// Get current week's points for WeeklyPoints display
-			if weekParlayScore, exists := s.memoryScorer.GetUserScore(season, week, userPicksData.UserID); exists {
-				userPicksData.Record.WeeklyPoints = weekParlayScore.TotalPoints
-			} else {
-				userPicksData.Record.WeeklyPoints = 0
-			}
-		}
-
-		// Enrich picks and categorize them by game day for bonus weeks
-		for i := range userPicksData.Picks {
-			pick := &userPicksData.Picks[i]
-
-			// IMPORTANT: Enrich pick with game data to populate TeamName and other display fields
-			// This fixes the issue where picks show help.svg on first load due to empty TeamName
-			if err := s.EnrichPickWithGameData(pick); err != nil {
-				logger.Warnf("Failed to enrich pick for game %d: %v", pick.GameID, err)
-				// Continue with unenriched pick rather than failing completely
-			}
-
-			if gameInfo, exists := gameInfoMap[pick.GameID]; exists {
-				switch gameInfo.Category {
-				case models.ParlayBonusThursday:
-					userPicksData.BonusThursdayPicks = append(userPicksData.BonusThursdayPicks, *pick)
-				case models.ParlayBonusFriday:
-					userPicksData.BonusFridayPicks = append(userPicksData.BonusFridayPicks, *pick)
-				}
-			}
-
-			// Also categorize by pick type
-			switch pick.PickType {
-			case models.PickTypeSpread:
-				userPicksData.SpreadPicks = append(userPicksData.SpreadPicks, *pick)
-			case models.PickTypeOverUnder:
-				userPicksData.OverUnderPicks = append(userPicksData.OverUnderPicks, *pick)
-			}
-		}
-	}
-
-	// Get games for this week to support daily grouping and sorting
-	games, err := s.gameRepo.GetGamesByWeekSeason(week, season)
-	if err != nil {
-		logger.Warnf("Failed to get games for sorting: %v", err)
-	} else {
-		// Convert to slice and create game lookup map for sorting
-		gameSlice := make([]models.Game, len(games))
-		gameMap := make(map[int]models.Game)
-		for i, game := range games {
-			gameSlice[i] = *game
-			gameMap[game.ID] = *game
-		}
-
-		// Sort all picks by game start time for each user
-		for _, userPicks := range userPicksList {
-			sortPicksByGameTime(userPicks.Picks, gameMap)
-			sortPicksByGameTime(userPicks.SpreadPicks, gameMap)
-			sortPicksByGameTime(userPicks.OverUnderPicks, gameMap)
-		}
-
-		// MODERN: Populate daily pick groups for 2025+ seasons
-		if models.IsModernSeason(season) {
-			// Populate daily groups for each user
-			for _, userPicks := range userPicksList {
-				logger.Debugf("BEFORE PopulateDailyPickGroups - User %s has %d picks, DailyPickGroups: %v", userPicks.UserName, len(userPicks.Picks), userPicks.DailyPickGroups != nil)
-				userPicks.PopulateDailyPickGroups(gameSlice, season)
-				logger.Debugf("AFTER PopulateDailyPickGroups - User %s DailyPickGroups has %d groups", userPicks.UserName, len(userPicks.DailyPickGroups))
-
-				// Sort picks within each daily group by game start time
-				for date, dayPicks := range userPicks.DailyPickGroups {
-					sortPicksByGameTime(dayPicks, gameMap)
-					userPicks.DailyPickGroups[date] = dayPicks
-					logger.Debugf("User %s - Date %s has %d picks (sorted)", userPicks.UserName, date, len(dayPicks))
-
-					// Log individual pick details for debugging
-					for _, pick := range dayPicks {
-						logger.Debugf("  Pick: Game %d, Type %s, Result: %s, Description: %s",
-							pick.GameID, pick.PickType, pick.Result, pick.PickDescription)
-					}
-				}
-			}
-		}
-	}
-
-	// Sort by user name
-	sort.Slice(userPicksList, func(i, j int) bool {
-		return userPicksList[i].UserName < userPicksList[j].UserName
-	})
-
-	return userPicksList, nil
-}
-
 // UpdatePickResult updates the result of a pick (called when games are completed)
 // NOTE: This method is legacy and may not work with new WeeklyPicks model
 func (s *PickService) UpdatePickResult(ctx context.Context, pickID primitive.ObjectID, result models.PickResult) error {
@@ -368,7 +216,7 @@ func (s *PickService) ProcessGameCompletion(ctx context.Context, game *models.Ga
 	}
 
 	// Get all picks for this game using new method
-	allPicks, err := s.GetAllPicksForWeek(ctx, game.Season, game.Week)
+	allPicks, err := s.allPicksForWeek(ctx, game.Season, game.Week)
 	if err != nil {
 		return fmt.Errorf("failed to get picks for week %d: %w", game.Week, err)
 	}
@@ -863,9 +711,9 @@ func (s *PickService) rescoreAfterFinalGameChange(ctx context.Context, userID, s
 	}
 }
 
-// GetAllPicksForWeek returns individual Pick objects for compatibility with existing code
-// This method maintains backward compatibility while using WeeklyPicks storage internally
-func (s *PickService) GetAllPicksForWeek(ctx context.Context, season, week int) ([]models.Pick, error) {
+// allPicksForWeek returns every member's picks for a week, hidden ones included,
+// for grading. It stays unexported: anything that shows picks reads ClubPicks.
+func (s *PickService) allPicksForWeek(ctx context.Context, season, week int) ([]models.Pick, error) {
 	// Get all weekly picks documents
 	allWeeklyPicks, err := s.weeklyPicksRepo.FindAllByWeek(ctx, season, week)
 	if err != nil {
@@ -1035,7 +883,7 @@ func (s *PickService) ResetPickResultsForGame(ctx context.Context, game *models.
 	logger.Infof("Resetting pick results to pending for game %d", game.ID)
 
 	// Get all picks for this week to find picks for this specific game
-	allPicks, err := s.GetAllPicksForWeek(ctx, game.Season, game.Week)
+	allPicks, err := s.allPicksForWeek(ctx, game.Season, game.Week)
 	if err != nil {
 		return fmt.Errorf("failed to get picks for week %d: %w", game.Week, err)
 	}

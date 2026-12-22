@@ -100,7 +100,8 @@ func (mps *MemoryParlayScorer) SeasonPoints(season int) map[int]map[int]int {
 	return points
 }
 
-// CalculateAndStoreWeekScores calculates and stores scores for all users in a specific week
+// CalculateAndStoreWeekScores calculates and stores scores for all users in a
+// specific week. A user whose score can't be calculated keeps the one they had.
 func (mps *MemoryParlayScorer) CalculateAndStoreWeekScores(ctx context.Context, season, week int) error {
 	// Get all users who made picks for this week
 	allUserScores, err := mps.pickService.CalculateAllUsersParlayScores(ctx, season, week)
@@ -120,6 +121,13 @@ func (mps *MemoryParlayScorer) CalculateAndStoreWeekScores(ctx context.Context, 
 	defer mps.mu.Unlock()
 
 	key := fmt.Sprintf("%d-%d", season, week)
+	if before, exists := mps.weeklyScores[key]; exists {
+		for userID, score := range before.UserScores {
+			if _, calculated := userScores[userID]; !calculated {
+				userScores[userID] = score
+			}
+		}
+	}
 	mps.weeklyScores[key] = &WeeklyUserScores{
 		Season:     season,
 		Week:       week,

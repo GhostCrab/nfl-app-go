@@ -47,6 +47,21 @@ func (w *ChangeStreamWatcher) StartWatching() {
 	go w.watchCollection("weekly_picks")
 }
 
+// watchedGameChanges matches the changes to games that open dashboards must
+// follow: new games, and updates to the fields that change what a page shows. A
+// new start time is one, since it moves the game's Reveal Time.
+func watchedGameChanges() mongo.Pipeline {
+	changed := func(field string) bson.M {
+		return bson.M{"updateDescription.updatedFields." + field: bson.M{"$exists": true}}
+	}
+	return mongo.Pipeline{{{Key: "$match", Value: bson.M{"$or": []bson.M{
+		{"operationType": "insert"},
+		{"operationType": "update", "$or": []bson.M{
+			changed("state"), changed("date"), changed("awayScore"), changed("homeScore"), changed("quarter"), changed("status"),
+		}},
+	}}}}}
+}
+
 // watchCollection watches a specific collection for changes
 func (w *ChangeStreamWatcher) watchCollection(collectionName string) {
 	logger := logging.WithPrefix("ChangeStream")
@@ -58,28 +73,7 @@ func (w *ChangeStreamWatcher) watchCollection(collectionName string) {
 	var pipeline mongo.Pipeline
 
 	if collectionName == "games" {
-		// Only trigger change events for meaningful game field changes
-		pipeline = mongo.Pipeline{
-			{
-				{"$match", bson.M{
-					"$or": []bson.M{
-						// New games
-						{"operationType": "insert"},
-						// Updates to meaningful fields only
-						{
-							"operationType": "update",
-							"$or": []bson.M{
-								{"updateDescription.updatedFields.state": bson.M{"$exists": true}},
-								{"updateDescription.updatedFields.awayScore": bson.M{"$exists": true}},
-								{"updateDescription.updatedFields.homeScore": bson.M{"$exists": true}},
-								{"updateDescription.updatedFields.quarter": bson.M{"$exists": true}},
-								{"updateDescription.updatedFields.status": bson.M{"$exists": true}},
-							},
-						},
-					},
-				}},
-			},
-		}
+		pipeline = watchedGameChanges()
 		logger.Debug("Using filtered pipeline for games collection (meaningful changes only)")
 	} else {
 		// For other collections, watch all changes

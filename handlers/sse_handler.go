@@ -6,7 +6,6 @@ import (
 	"html/template"
 	"net/http"
 	"nfl-app-go/config"
-	"nfl-app-go/database"
 	"nfl-app-go/logging"
 	"nfl-app-go/models"
 	"nfl-app-go/services"
@@ -45,18 +44,17 @@ func (c *SSEClient) send(eventType, data string) bool {
 
 // SSEHandler handles all Server-Sent Events functionality
 type SSEHandler struct {
-	templates         *template.Template
-	gameService       services.GameService
-	pickService       *services.PickService
-	authService       *services.AuthService
-	visibilityService *services.PickVisibilityService
-	memoryScorer      *services.MemoryParlayScorer
-	userRepo          *database.MongoUserRepository // Added for BroadcastPickUpdate fix
-	sseClients        map[*SSEClient]bool
-	clientsMutex      sync.RWMutex // Protects sseClients map
-	heartbeatTicker   *time.Ticker // Heartbeat timer
-	stopHeartbeat     chan bool    // Channel to stop heartbeat
-	config            *config.Config
+	templates       *template.Template
+	gameService     services.GameService
+	clubPicks       *services.ClubPicks          // every pick and Club Score sent is read here
+	pickService     *services.PickService        // grades a game's picks
+	memoryScorer    *services.MemoryParlayScorer // re-scores the week after grading
+	sendingPicks    sync.Mutex                   // held by sendClubWeek
+	sseClients      map[*SSEClient]bool
+	clientsMutex    sync.RWMutex // Protects sseClients map
+	heartbeatTicker *time.Ticker // Heartbeat timer
+	stopHeartbeat   chan bool    // Channel to stop heartbeat
+	config          *config.Config
 }
 
 // NewSSEHandler creates a new SSE handler
@@ -75,13 +73,12 @@ func NewSSEHandler(templates *template.Template, gameService services.GameServic
 	return handler
 }
 
-// SetServices sets the required services
-func (h *SSEHandler) SetServices(pickService *services.PickService, authService *services.AuthService, visibilityService *services.PickVisibilityService, memoryScorer *services.MemoryParlayScorer, userRepo *database.MongoUserRepository) {
+// SetServices gives the handler the club's picks to send, and the services that
+// grade and score them when a game changes state.
+func (h *SSEHandler) SetServices(clubPicks *services.ClubPicks, pickService *services.PickService, memoryScorer *services.MemoryParlayScorer) {
+	h.clubPicks = clubPicks
 	h.pickService = pickService
-	h.authService = authService
-	h.visibilityService = visibilityService
 	h.memoryScorer = memoryScorer
-	h.userRepo = userRepo
 }
 
 // getClientCount returns the number of connected SSE clients (thread-safe)
@@ -148,8 +145,8 @@ func (h *SSEHandler) Handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Send initial connection message using proper SSE format
-	fmt.Fprintf(w, "event: connection\ndata: SSE connection established\n\n")
+	// Open the stream with a comment, which the browser ignores
+	fmt.Fprint(w, ": connected\n\n")
 	flusher.Flush()
 
 	// Listen for messages
@@ -176,22 +173,7 @@ func (h *SSEHandler) HandleDatabaseChange(event services.ChangeEvent) {
 
 	// Handle game collection changes
 	if event.Collection == "games" && event.GameID != "" {
-		// Always broadcast game row updates
-		h.BroadcastGameUpdate(event.GameID, event.Season, event.Week)
-
-		// For state changes that affect picks, process pick results FIRST, then broadcast
-		if event.UpdatedFields != nil {
-			if _, hasState := event.UpdatedFields["state"]; hasState {
-				// FIRST: Handle pick result processing and parlay score updates
-				h.handleGameCompletion(event.Season, event.Week, event.GameID)
-
-				// THEN: Broadcast pick state changes (now with calculated results)
-				gameID, err := strconv.Atoi(event.GameID)
-				if err == nil {
-					h.BroadcastPickStateUpdate(gameID, event.Season, event.Week)
-				}
-			}
-		}
+		h.handleGameChange(event)
 	}
 
 	// Handle weekly_picks collection changes (actual pick submissions, not game-driven updates)
@@ -240,8 +222,7 @@ func (h *SSEHandler) isGameCompletionUpdate(event services.ChangeEvent) bool {
 }
 
 // BroadcastToAllClients sends every open connection the same message, whoever its
-// viewer is, so it is not for picks. Game changes still send picks through it
-// until club-picks 03.
+// viewer is, so it never carries picks: those go through sendClubWeek.
 func (h *SSEHandler) BroadcastToAllClients(eventType, data string) {
 	clientCount := h.getClientCount()
 	if clientCount == 0 {
@@ -299,261 +280,43 @@ func (h *SSEHandler) Stop() {
 	}
 }
 
-// BroadcastPickUpdate broadcasts pick updates for a SINGLE user's pick section
-// Used when a user adds/removes picks (structural changes), not for game state changes
-func (h *SSEHandler) BroadcastPickUpdate(userID, season, week int) {
-	if h.pickService == nil {
-		logger := logging.WithPrefix("SSE")
-		logger.Warn("Pick service not available for pick update broadcast")
-		return
-	}
+// handleGameChange sends what a changed game changes on open dashboards: its row,
+// and the picks on it. A new state also grades those picks and re-scores the week
+// first, so that what is sent carries the results.
+func (h *SSEHandler) handleGameChange(event services.ChangeEvent) {
+	logger := logging.WithPrefix("SSE:GameChange")
 
-	if h.visibilityService == nil {
-		logger := logging.WithPrefix("SSE")
-		logger.Warn("Visibility service not available for pick update broadcast")
-		return
-	}
-
-	logger := logging.WithPrefix("SSE:SingleUserUpdate")
-	logger.Debugf("Broadcasting single user pick update for user %d, season %d, week %d", userID, season, week)
-
-	ctx := context.Background()
-
-	// Get only the specific user's picks
-	userPicks, err := h.pickService.GetUserPicksForWeek(ctx, userID, season, week)
+	gameID, err := strconv.Atoi(event.GameID)
 	if err != nil {
-		logger.Errorf("Error fetching picks for user %d: %v", userID, err)
+		logger.Errorf("Invalid game ID: %s", event.GameID)
 		return
 	}
-
-	// Get games for template context
-	games, err := h.gameService.GetGamesBySeason(season)
-	if err != nil {
-		logger.Errorf("Error fetching games for user pick update: %v", err)
-		return
-	}
-
-	// Filter games by week
-	var weekGames []models.Game
-	for _, game := range games {
-		if game.Week == week {
-			weekGames = append(weekGames, game)
-		}
-	}
-
-	// Handle case where user has no picks
-	if userPicks == nil {
-		// Get user info to create empty picks structure
-		users, err := h.userRepo.GetAllUsers()
-		if err != nil {
-			logger.Errorf("Error fetching users: %v", err)
-			return
-		}
-
-		var userName string
-		for _, u := range users {
-			if u.ID == userID {
-				userName = u.Name
-				break
-			}
-		}
-
-		userPicks = &models.UserPicks{
-			UserID:   userID,
-			UserName: userName,
-			Picks:    []models.Pick{},
-			Record: models.UserRecord{
-				Wins:   0,
-				Losses: 0,
-				Pushes: 0,
-			},
-		}
-	}
-
-	// Enrich picks with game data
-	for i := range userPicks.Picks {
-		pick := &userPicks.Picks[i]
-		if err := h.pickService.EnrichPickWithGameData(pick); err != nil {
-			logger.Errorf("Failed to enrich pick for Game %d, User %d: %v", pick.GameID, pick.UserID, err)
-			continue
-		}
-	}
-
-	// Populate daily pick groups for modern seasons
-	userPicks.PopulateDailyPickGroups(weekGames, season)
-
-	// Check if there are any connected clients
-	clientCount := h.getClientCount()
-	if clientCount == 0 {
-		logger.Debug("No SSE clients connected, skipping broadcast")
-		return
-	}
-
-	// Send update to each client with visibility filtering
-	sentCount := 0
-	h.forEachClient(func(client *SSEClient) {
-		viewer := client.Viewer
-
-		// Apply visibility filtering - only show this user's picks if viewer can see them
-		visibleUserPicks := []*models.UserPicks{}
-		filteredPicks, err := h.visibilityService.FilterForViewer(
-			ctx,
-			[]*models.UserPicks{userPicks},
-			season,
-			week,
-			viewer,
-		)
-		if err != nil {
-			logger.Errorf("Error filtering picks for %s: %v", viewer, err)
-			return
-		}
-
-		// Only include this user's picks if they're visible to the viewer
-		if len(filteredPicks) > 0 {
-			visibleUserPicks = filteredPicks
-		}
-
-		// If no picks are visible to this viewer, skip
-		if len(visibleUserPicks) == 0 {
-			logger.Debugf("User %d's picks not visible to %s, skipping", userID, viewer)
-			return
-		}
-
-		// Render the single user's pick section
-		templateData := map[string]interface{}{
-			"UserPicks":     visibleUserPicks[0],
-			"Games":         weekGames,
-			"IsCurrentUser": viewer.Is(userID),
-			"Season":        season,
-			"Week":          week,
-			"UseOOBSwap":    true,
-		}
-
-		htmlBuffer := &strings.Builder{}
-		if err := h.templates.ExecuteTemplate(htmlBuffer, "user-picks-block", templateData); err != nil {
-			logger.Errorf("Error rendering user picks template for user %d: %v", userID, err)
-			return
-		}
-
-		// Send to specific client
-		if client.send("user-section-updated", compactHTMLForSSE(htmlBuffer.String())) {
-			sentCount++
-			logger.Debugf("Sent single user pick update for user %d to %s", userID, viewer)
-		}
-	})
-
-	logger.Infof("Broadcasted single user pick update for user %d to %d/%d clients", userID, sentCount, clientCount)
-}
-
-// BroadcastPickStateUpdate broadcasts targeted pick state changes for a specific game
-// Used when games change state and affect multiple users' picks (e.g., scheduled → in_play)
-func (h *SSEHandler) BroadcastPickStateUpdate(gameID, season, week int) {
-	if h.pickService == nil || h.gameService == nil {
-		logger := logging.WithPrefix("SSE")
-		logger.Warn("Required services not available for pick state update broadcast")
-		return
-	}
-
-	logger := logging.WithPrefix("SSE:PickStateUpdate")
-	logger.Debugf("Broadcasting pick state update for game %d, season %d, week %d", gameID, season, week)
-
-	ctx := context.Background()
-
-	// Get the specific game that changed
 	game, err := h.gameService.GetGameByID(gameID)
 	if err != nil {
 		logger.Errorf("Error fetching game %d: %v", gameID, err)
 		return
 	}
+	h.broadcastGameRow(game)
 
-	// Get all user picks for this week to find picks affected by this game
-	allUserPicks, err := h.pickService.GetAllUserPicksForWeek(ctx, season, week)
-	if err != nil {
-		logger.Errorf("Error fetching user picks for pick state update: %v", err)
+	_, newState := event.UpdatedFields["state"]
+	_, moved := event.UpdatedFields["date"]
+	added := len(event.UpdatedFields) == 0
+	if newState {
+		h.gradeGame(game)
+	}
+	if newState || moved || added {
+		// Each of these can reveal the game's picks, or hide them again, so a
+		// page may have rows to gain or lose: send whole sections.
+		_ = h.BroadcastPickSections(game.Season, game.Week)
 		return
 	}
-
-	// Get games for template context
-	games, err := h.gameService.GetGamesBySeason(season)
-	if err != nil {
-		logger.Errorf("Error fetching games for pick state update: %v", err)
-		return
-	}
-
-	// Collect all picks affected by this game change
-	var affectedPicks []models.Pick
-	for _, userPicks := range allUserPicks {
-		for _, pick := range userPicks.Picks {
-			if pick.GameID == gameID {
-				// Enrich pick with game data for template
-				if err := h.pickService.EnrichPickWithGameData(&pick); err != nil {
-					logger.Errorf("Failed to enrich pick for Game %d, User %d: %v", pick.GameID, pick.UserID, err)
-					continue
-				}
-				affectedPicks = append(affectedPicks, pick)
-			}
-		}
-	}
-
-	if len(affectedPicks) == 0 {
-		logger.Debugf("No picks affected by game %d state change", gameID)
-		return
-	}
-
-	// Generate consolidated OOB updates for all affected picks
-	htmlBuffer := &strings.Builder{}
-	for _, pick := range affectedPicks {
-		templateData := map[string]interface{}{
-			"Pick":          &pick,
-			"Games":         games,
-			"Game":          game,
-			"IsCurrentUser": false, // Will be filtered by client
-			"UseOOBSwap":    true,  // Enable OOB swapping
-		}
-
-		// Use existing pick-item-update template for consistency
-		if err := h.templates.ExecuteTemplate(htmlBuffer, "pick-item-update", templateData); err != nil {
-			logger.Errorf("Error rendering pick-item-update for pick %d-%d: %v", pick.UserID, pick.GameID, err)
-			continue
-		}
-	}
-
-	// Send consolidated pick state update
-	h.BroadcastToAllClients("pick-state-updated", htmlBuffer.String())
-	logger.Infof("Broadcasted pick state update for game %d affecting %d picks", gameID, len(affectedPicks))
+	h.broadcastPickItems(game)
 }
 
-// broadcastGameUpdate broadcasts game updates for a specific game
-func (h *SSEHandler) BroadcastGameUpdate(gameIDStr string, season, week int) {
-	gameID, err := strconv.Atoi(gameIDStr)
-	if err != nil {
-		logger := logging.WithPrefix("SSE")
-		logger.Errorf("Invalid game ID: %s", gameIDStr)
-		return
-	}
-
-	// Get the specific game
-	game, err := h.gameService.GetGameByID(gameID)
-	if err != nil {
-		logger := logging.WithPrefix("SSE")
-		logger.Errorf("Error fetching game %d: %v", gameID, err)
-		return
-	}
-
-	// Consolidate game updates to reduce rapid-fire SSE messages
-	h.broadcastConsolidatedGameUpdate(game)
-}
-
-// broadcastConsolidatedGameUpdate sends consolidated updates to reduce SSE message volume
-func (h *SSEHandler) broadcastConsolidatedGameUpdate(game *models.Game) {
-	if game == nil {
-		return
-	}
-
-	logger := logging.WithPrefix("SSE")
-
-	// Use the complete game-row-update template for state transitions
-	htmlBuffer := &strings.Builder{}
+// broadcastGameRow sends every open dashboard a game's row in the games column. It
+// carries no picks.
+func (h *SSEHandler) broadcastGameRow(game *models.Game) {
+	html := &strings.Builder{}
 	templateData := struct {
 		*models.Game
 		DisplayIDTooltips bool
@@ -561,195 +324,144 @@ func (h *SSEHandler) broadcastConsolidatedGameUpdate(game *models.Game) {
 		Game:              game,
 		DisplayIDTooltips: h.config != nil && h.config.App.DisplayIDTooltips,
 	}
-	if err := h.templates.ExecuteTemplate(htmlBuffer, "game-row-update", templateData); err != nil {
-		logger.Errorf("Error rendering game-row-update template for game %d: %v", game.ID, err)
+	if err := h.templates.ExecuteTemplate(html, "game-row-update", templateData); err != nil {
+		logging.WithPrefix("SSE").Errorf("Error rendering game-row-update template for game %d: %v", game.ID, err)
 		return
 	}
-
-	// Send the complete game row update
-	h.BroadcastToAllClients("game-state-update", htmlBuffer.String())
-	logger.Debugf("Broadcasted complete game state update for game %d (state: %s)", game.ID, game.State)
-
-	// Send pick item updates for all affected picks when game state changes
-	h.broadcastPickUpdatesForGame(game)
+	h.BroadcastToAllClients("game-state-update", html.String())
 }
 
-// broadcastPickUpdatesForGame broadcasts consolidated pick item updates for all picks associated with a game
-// CRITICAL: Now uses consolidated approach like game updates - single broadcast with all pick updates
-func (h *SSEHandler) broadcastPickUpdatesForGame(game *models.Game) {
-	if game == nil || h.pickService == nil {
-		return
+// sendClubWeek sends each open connection what render makes of a week's picks as
+// that connection's viewer may see them now. Every update carrying picks or Club
+// Scores goes out through it. Connections whose viewers are equal share one read
+// and one render, which reach nobody else. render returns "" when there is
+// nothing to send. If the picks can't be judged or rendered for a viewer, that
+// viewer is sent nothing, and sendClubWeek returns the error once it has served
+// the others.
+func (h *SSEHandler) sendClubWeek(eventType string, season, week int, render func(services.Viewer, *services.ClubWeek) (string, error)) error {
+	if h.clubPicks == nil {
+		return fmt.Errorf("no club picks to send %s from", eventType)
 	}
+	logger := logging.WithPrefix("SSE")
 
-	logger := logging.WithPrefix("SSE:PickGameUpdate")
+	// One at a time, so an update read earlier never arrives after, and undoes,
+	// one read later.
+	h.sendingPicks.Lock()
+	defer h.sendingPicks.Unlock()
 
-	// Get all user picks for this week to find picks for this game
-	ctx := context.Background()
-	allUserPicks, err := h.pickService.GetAllUserPicksForWeek(ctx, game.Season, game.Week)
-	if err != nil {
-		logger.Errorf("Failed to get picks for game %d: %v", game.ID, err)
-		return
+	connections := make(map[services.Viewer][]*SSEClient)
+	h.forEachClient(func(client *SSEClient) {
+		connections[client.Viewer] = append(connections[client.Viewer], client)
+	})
+
+	var failed error
+	for viewer, clients := range connections {
+		clubWeek, err := h.clubPicks.Week(context.Background(), viewer, season, week)
+		if err != nil {
+			logger.Errorf("Sending no %s for season %d week %d to %s: %v", eventType, season, week, viewer, err)
+			failed = err
+			continue
+		}
+		html, err := render(viewer, clubWeek)
+		if err != nil {
+			logger.Errorf("Rendering %s for season %d week %d for %s: %v", eventType, season, week, viewer, err)
+			failed = err
+			continue
+		}
+		if html == "" {
+			continue
+		}
+		html = compactHTMLForSSE(html)
+		for _, client := range clients {
+			client.send(eventType, html)
+		}
 	}
+	return failed
+}
 
-	// Get games array for template compatibility
-	games, err := h.gameService.GetGamesBySeason(game.Season)
-	if err != nil {
-		logger.Errorf("Error fetching games for pick updates: %v", err)
-		return
+// renderPickSections renders the picks sections of the members keep accepts, as
+// out-of-band swaps for a dashboard showing that week. A section's id carries its
+// season and week, so a page showing another week ignores it.
+func (h *SSEHandler) renderPickSections(viewer services.Viewer, club *services.ClubWeek, keep func(memberID int) bool) (string, error) {
+	html := &strings.Builder{}
+	for _, entry := range club.Members {
+		if !keep(entry.UserID) {
+			continue
+		}
+		if err := h.templates.ExecuteTemplate(html, "user-picks-block", map[string]interface{}{
+			"UserPicks":     entry,
+			"Games":         club.Games,
+			"IsCurrentUser": viewer.Is(entry.UserID),
+			"Season":        club.Season,
+			"Week":          club.Week,
+			"UseOOBSwap":    true,
+		}); err != nil {
+			return "", err
+		}
 	}
+	return html.String(), nil
+}
 
-	// Collect all picks for this game into a single consolidated update
-	htmlBuffer := &strings.Builder{}
-	pickCount := 0
+// BroadcastPickUpdate sends one member's picks section for a week, after they
+// saved picks.
+func (h *SSEHandler) BroadcastPickUpdate(userID, season, week int) {
+	_ = h.sendClubWeek("user-section-updated", season, week, func(viewer services.Viewer, club *services.ClubWeek) (string, error) {
+		return h.renderPickSections(viewer, club, func(memberID int) bool { return memberID == userID })
+	})
+}
 
-	for _, userPicks := range allUserPicks {
-		for _, pick := range userPicks.Picks {
-			if pick.GameID == game.ID {
-				// Create template data for each pick
-				templateData := map[string]interface{}{
-					"Pick":          &pick,
-					"Games":         games,
-					"IsCurrentUser": false, // Will be handled by client-side filtering
-				}
+// BroadcastPickSections sends every member's picks section for a week, after
+// something that can reveal picks or hide them: a Reveal Time, or a game's change
+// of state or start time. An error means some open dashboards were sent nothing.
+func (h *SSEHandler) BroadcastPickSections(season, week int) error {
+	return h.sendClubWeek("user-section-updated", season, week, func(viewer services.Viewer, club *services.ClubWeek) (string, error) {
+		return h.renderPickSections(viewer, club, func(int) bool { return true })
+	})
+}
 
-				// Render the pick-item-update template (includes both pick-item AND live-expansion with OOB)
-				if err := h.templates.ExecuteTemplate(htmlBuffer, "pick-item-update", templateData); err != nil {
-					logger.Errorf("Error rendering pick-item-update for pick %d-%d: %v", pick.UserID, pick.GameID, err)
+// broadcastPickItems sends the rows of the picks on one game, after a change to
+// its score or clock.
+func (h *SSEHandler) broadcastPickItems(game *models.Game) {
+	_ = h.sendClubWeek("pick-item-updated", game.Season, game.Week, func(_ services.Viewer, club *services.ClubWeek) (string, error) {
+		html := &strings.Builder{}
+		for _, entry := range club.Members {
+			for _, pick := range entry.Picks {
+				if pick.GameID != game.ID {
 					continue
 				}
-
-				pickCount++
+				if err := h.templates.ExecuteTemplate(html, "pick-item-update", map[string]interface{}{
+					"Pick":          pick,
+					"Games":         club.Games,
+					"IsCurrentUser": false, // the template shows everyone's rows alike
+				}); err != nil {
+					return "", err
+				}
 			}
 		}
-	}
-
-	if pickCount > 0 {
-		// Send single consolidated update with all pick updates for this game
-		h.BroadcastToAllClients("pick-item-updated", htmlBuffer.String())
-		logger.Debugf("Broadcasted consolidated pick updates for %d picks associated with game %d (state: %s)", pickCount, game.ID, game.State)
-	}
+		return html.String(), nil
+	})
 }
 
-// BroadcastParlayScoreUpdate broadcasts parlay score updates for a specific season/week
-// Rebuilt to match current cumulative scoring implementation using MemoryParlayScorer
+// BroadcastParlayScoreUpdate sends the Club Scores of a week, every member
+// included. Their id carries the season and week, so a page showing another week
+// ignores them.
 func (h *SSEHandler) BroadcastParlayScoreUpdate(season, week int) {
-	logger := logging.WithPrefix("SSE:ParlayScore")
-	logger.Debugf("Broadcasting parlay score update for season %d, week %d", season, week)
-
-	if h.pickService == nil {
-		logger.Warn("Pick service not available for parlay score broadcast")
-		return
-	}
-
-	if h.memoryScorer == nil {
-		logger.Warn("Memory scorer not available for parlay score broadcast")
-		return
-	}
-
-	ctx := context.Background()
-
-	// Get all user picks for this week to build club scores display
-	userPicks, err := h.pickService.GetAllUserPicksForWeek(ctx, season, week)
-	if err != nil {
-		logger.Errorf("Failed to get user picks for club score update: %v", err)
-		return
-	}
-
-	// Populate parlay scores using the same logic as PickService (CRITICAL for consistency)
-	for _, up := range userPicks {
-		// Get season total up to current week for ParlayPoints (cumulative)
-		seasonTotal := h.memoryScorer.GetUserSeasonTotal(season, week, up.UserID)
-		up.Record.ParlayPoints = seasonTotal
-
-		// Get current week's points for WeeklyPoints display
-		if weekParlayScore, exists := h.memoryScorer.GetUserScore(season, week, up.UserID); exists {
-			up.Record.WeeklyPoints = weekParlayScore.TotalPoints
-		} else {
-			up.Record.WeeklyPoints = 0
-		}
-
-		logger.Debugf("User %d scores - Season total: %d, Week %d: %d",
-			up.UserID, up.Record.ParlayPoints, week, up.Record.WeeklyPoints)
-	}
-
-	// Create template data
-	templateData := map[string]interface{}{
-		"UserPicks": userPicks,
-	}
-
-	// Render the club-scores-content template
-	htmlBuffer := &strings.Builder{}
-	if err := h.templates.ExecuteTemplate(htmlBuffer, "club-scores-content", templateData); err != nil {
-		logger.Errorf("Error rendering club-scores template: %v", err)
-		return
-	}
-
-	// Create hx-swap-oob update for club-scores div
-	oobHTML := fmt.Sprintf(`<div class="club-scores" id="club-scores" hx-swap-oob="true">%s</div>`, htmlBuffer.String())
-
-	// Send the HTML update via SSE
-	h.BroadcastToAllClients("parlay-scores-updated", oobHTML)
-
-	logger.Infof("Broadcasted club scores update to %d clients for season %d, week %d", h.getClientCount(), season, week)
+	_ = h.sendClubWeek("parlay-scores-updated", season, week, func(_ services.Viewer, club *services.ClubWeek) (string, error) {
+		html := &strings.Builder{}
+		err := h.templates.ExecuteTemplate(html, "club-scores-block", map[string]interface{}{
+			"UserPicks":  club.Members,
+			"Season":     club.Season,
+			"Week":       club.Week,
+			"UseOOBSwap": true,
+		})
+		return html.String(), err
+	})
 }
 
-// BroadcastPickContainerRefresh broadcasts complete pick-container updates for visibility changes
-// This is used by VisibilityTimerService when pick visibility cutoffs are reached
-func (h *SSEHandler) BroadcastPickContainerRefresh(season, week int) {
-	logger := logging.WithPrefix("SSE:PickVisibility")
-	logger.Infof("Broadcasting full pick container refresh for season %d, week %d", season, week)
-
-	if h.pickService == nil {
-		logger.Warn("Pick service not available for pick container refresh")
-		return
-	}
-
-	ctx := context.Background()
-
-	// Get all user picks for the specified week with updated visibility
-	userPicks, err := h.pickService.GetAllUserPicksForWeek(ctx, season, week)
-	if err != nil {
-		logger.Errorf("Failed to get user picks for visibility refresh: %v", err)
-		return
-	}
-
-	// Apply pick visibility filtering for current time (this will show newly visible picks)
-	if h.visibilityService != nil {
-		// Use anonymous user ID (-1) to get the base visibility (could be enhanced per-user if needed)
-		filteredUserPicks, err := h.visibilityService.FilterVisibleUserPicks(ctx, userPicks, season, week, -1)
-		if err != nil {
-			logger.Errorf("Failed to filter pick visibility for refresh, sending nothing: %v", err)
-			return
-		}
-		userPicks = filteredUserPicks
-		logger.Debugf("Applied pick visibility filtering for season %d, week %d", season, week)
-	}
-
-	// Create template data for pick container
-	templateData := map[string]interface{}{
-		"UserPicks": userPicks,
-		"Season":    season,
-		"Week":      week,
-	}
-
-	// Render the pick-container content with updated visibility
-	htmlBuffer := &strings.Builder{}
-	if err := h.templates.ExecuteTemplate(htmlBuffer, "picks-section", templateData); err != nil {
-		logger.Errorf("Error rendering picks-section template for visibility refresh: %v", err)
-		return
-	}
-
-	// Create hx-swap-oob update for pick-container div
-	oobHTML := fmt.Sprintf(`<div class="pick-container" id="pick-container" hx-swap-oob="true">%s</div>`, htmlBuffer.String())
-
-	// Send the HTML update via SSE
-	h.BroadcastToAllClients("pick-container-refresh", oobHTML)
-
-	logger.Infof("Broadcasted pick container refresh to %d clients for season %d, week %d", h.getClientCount(), season, week)
-}
-
-// handleGameCompletion handles game state change events to update pick results and recalculate parlay scores
-func (h *SSEHandler) handleGameCompletion(season, week int, gameID string) {
+// gradeGame gives the picks on a game that changed state their results: graded
+// when it has settled (void when it was called off), pending otherwise. Then it
+// re-scores the week and sends the Club Scores.
+func (h *SSEHandler) gradeGame(game *models.Game) {
 	logger := logging.WithPrefix("SSE:GameStateChange")
 	ctx := context.Background()
 
@@ -757,64 +469,21 @@ func (h *SSEHandler) handleGameCompletion(season, week int, gameID string) {
 		logger.Warn("Memory scorer or pick service not available")
 		return
 	}
+	logger.Infof("Game %d is now %s (season %d, week %d): updating its pick results", game.ID, game.State, game.Season, game.Week)
 
-	// Get the current game to check its state
-	gameIDInt, err := strconv.Atoi(gameID)
-	if err != nil {
-		logger.Errorf("Invalid game ID: %s", gameID)
-		return
-	}
-
-	game, err := h.gameService.GetGameByID(gameIDInt)
-	if err != nil {
-		logger.Errorf("Failed to get game %s: %v", gameID, err)
-		return
-	}
-
-	logger.Infof("Game %s state changed to %s for season %d, week %d - updating pick results", gameID, game.State, season, week)
-
-	// CRITICAL: Update pick results in database based on new game state
 	if game.IsSettled() {
-		// Game completed, postponed or cancelled - grade its picks (void when called off)
-		logger.Infof("Processing %s game %s", game.State, gameID)
 		if err := h.pickService.ProcessGameCompletion(ctx, game); err != nil {
-			logger.Errorf("Failed to process %s game %s: %v", game.State, gameID, err)
-		} else {
-			logger.Infof("Successfully updated pick results for %s game %s", game.State, gameID)
+			logger.Errorf("Failed to process %s game %d: %v", game.State, game.ID, err)
 		}
-	} else {
-		// Game transitioned to an unsettled state (in_play or scheduled) - reset pick results to pending
-		logger.Infof("Game %s transitioned to %s state - resetting pick results to pending", gameID, game.State)
-		if err := h.pickService.ResetPickResultsForGame(ctx, game); err != nil {
-			logger.Errorf("Failed to reset pick results for game %s: %v", gameID, err)
-		} else {
-			logger.Infof("Successfully reset pick results for game %s", gameID)
-		}
+	} else if err := h.pickService.ResetPickResultsForGame(ctx, game); err != nil {
+		logger.Errorf("Failed to reset pick results for game %d: %v", game.ID, err)
 	}
 
-	// Recalculate in-memory parlay scores for each user who made picks this week
-	allUserPicks, err := h.pickService.GetAllUserPicksForWeek(ctx, season, week)
-	if err != nil {
-		logger.Errorf("Failed to get user picks for week %d: %v", week, err)
+	if err := h.memoryScorer.CalculateAndStoreWeekScores(ctx, game.Season, game.Week); err != nil {
+		logger.Errorf("Failed to re-score season %d week %d: %v", game.Season, game.Week, err)
 		return
 	}
-
-	updatedCount := 0
-	for _, userPicks := range allUserPicks {
-		_, err := h.memoryScorer.RecalculateUserScore(ctx, season, week, userPicks.UserID)
-		if err != nil {
-			logger.Errorf("Failed to recalculate score for user %d: %v", userPicks.UserID, err)
-			continue
-		}
-		updatedCount++
-	}
-
-	logger.Infof("Recalculated in-memory parlay scores for %d users", updatedCount)
-
-	// Broadcast the updated scores via SSE (club scores - in-memory only)
-	if updatedCount > 0 {
-		h.BroadcastParlayScoreUpdate(season, week)
-	}
+	h.BroadcastParlayScoreUpdate(game.Season, game.Week)
 }
 
 func compactHTMLForSSE(data string) string {

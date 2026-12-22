@@ -143,7 +143,7 @@ func TestDashboardListsEveryClubMember(t *testing.T) {
 	dashboard := newClubWithASundayPick(t, at(beforeSundayReveal)).dashboard(t)
 	for _, id := range []int{visitor, otherMemberID} {
 		body := dashboardPage(t, dashboard, week2, id)
-		scores := body[strings.Index(body, `id="club-scores"`):]
+		scores := body[strings.Index(body, `id="club-scores-2027-2"`):]
 		for member, name := range map[int]string{memberID: "Member One", otherMemberID: "Member Two", adminID: "Admin"} {
 			if strings.Count(body, fmt.Sprintf(`id="user-picks-%d-2027-2"`, member)) != 1 {
 				t.Errorf("as %d: %s has no picks section, or several", id, name)

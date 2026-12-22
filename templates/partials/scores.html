@@ -1,3 +1,11 @@
+{{/* Club Scores of one week. The id carries the season and week, so a live update
+     (UseOOBSwap, set only by the SSE handler) leaves a page showing another week alone. */}}
+{{define "club-scores-block"}}
+<div class="club-scores" id="club-scores-{{.Season}}-{{.Week}}"{{if .UseOOBSwap}} hx-swap-oob="true"{{end}}>
+    {{template "club-scores-content" .}}
+</div>
+{{end}}
+
 {{/* Club Scores Content Template - Displays club parlay scores */}}
 {{define "club-scores-content"}}
 {{if .UserPicks}}

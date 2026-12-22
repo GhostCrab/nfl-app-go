@@ -62,7 +62,7 @@ func (c clubSite) dashboard(t *testing.T) http.Handler {
 func (c clubSite) sseHandler(t *testing.T) *handlers.SSEHandler {
 	t.Helper()
 	sse := handlers.NewSSEHandler(parseTemplates(t), c.gameService, nil)
-	sse.SetServices(c.wired.Picks, nil, services.NewPickVisibilityService(c.gameService, c.now), c.wired.Scorer, c.members)
+	sse.SetServices(c.wired.ClubPicks, c.wired.Picks, c.wired.Scorer)
 	t.Cleanup(sse.Stop)
 	return sse
 }

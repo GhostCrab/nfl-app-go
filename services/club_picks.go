@@ -30,6 +30,8 @@ type ClubPicks struct {
 type ClubWeek struct {
 	Season int
 	Week   int
+	// Games are the week's games, in kickoff order, as the picks were judged by.
+	Games []models.Game
 	// Members has an entry for every club member, by name, those with no picks
 	// included. An entry holds the picks the viewer may see, in game order and
 	// ready to display, their Game Day groups, the counts of hidden picks by
@@ -60,7 +62,7 @@ func (c *ClubPicks) Week(ctx context.Context, viewer Viewer, season, week int) (
 		picksOf[weekly.UserID] = weekly.ToIndividualPicks()
 	}
 
-	out := &ClubWeek{Season: season, Week: week, Members: make([]*models.UserPicks, 0, len(members))}
+	out := &ClubWeek{Season: season, Week: week, Games: games, Members: make([]*models.UserPicks, 0, len(members))}
 	for _, m := range members {
 		visible, hidden := judge(viewer, picksOf[m.ID], gameByID, now)
 		entry := &models.UserPicks{UserID: m.ID, UserName: m.Name, Picks: visible, HiddenPickCounts: countHidden(hidden)}

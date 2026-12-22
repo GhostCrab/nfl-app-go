@@ -6,9 +6,9 @@ import (
 	"time"
 )
 
-// PickVisibilityService is the filter the live updates, analytics and /mcp pass
-// other members' picks through until they read ClubPicks, which replaces it. It
-// judges by the same Reveal Time rules.
+// PickVisibilityService is the filter analytics and /mcp pass other members' picks
+// through until they read ClubPicks, which replaces it. It judges by the same
+// Reveal Time rules.
 type PickVisibilityService struct {
 	gameService GameService
 	now         func() time.Time
@@ -20,20 +20,11 @@ func NewPickVisibilityService(gameService GameService, now func() time.Time) *Pi
 	return &PickVisibilityService{gameService: gameService, now: now}
 }
 
-// GetCurrentTime returns the moment picks are judged at.
-func (s *PickVisibilityService) GetCurrentTime() time.Time {
-	return s.now()
-}
-
-// FilterVisibleUserPicks is FilterForViewer for a caller that has only a member
-// ID, so never for Admin Mode. viewingUserID is -1 for no particular member.
-func (s *PickVisibilityService) FilterVisibleUserPicks(ctx context.Context, userPicks []*models.UserPicks, season, week int, viewingUserID int) ([]*models.UserPicks, error) {
-	return s.FilterForViewer(ctx, userPicks, season, week, MemberViewer(viewingUserID))
-}
-
-// FilterForViewer keeps the picks the viewer may see and counts the rest by day.
+// FilterVisibleUserPicks keeps the picks a member may see and counts the rest by
+// day. viewingUserID is -1 for no particular member; it is never Admin Mode.
 // Picks on games outside the week are dropped.
-func (s *PickVisibilityService) FilterForViewer(ctx context.Context, userPicks []*models.UserPicks, season, week int, viewer Viewer) ([]*models.UserPicks, error) {
+func (s *PickVisibilityService) FilterVisibleUserPicks(ctx context.Context, userPicks []*models.UserPicks, season, week int, viewingUserID int) ([]*models.UserPicks, error) {
+	viewer := MemberViewer(viewingUserID)
 	games, err := s.weekGames(season, week)
 	if err != nil {
 		return nil, err
@@ -108,40 +99,4 @@ func (s *PickVisibilityService) weekGames(season, week int) ([]models.Game, erro
 		}
 	}
 	return games, nil
-}
-
-// GetNextVisibilityChange returns the week's next Reveal Time, or nil when it
-// has none to come.
-func (s *PickVisibilityService) GetNextVisibilityChange(ctx context.Context, season, week int) (*time.Time, error) {
-	games, err := s.weekGames(season, week)
-	if err != nil {
-		return nil, err
-	}
-	now := s.now()
-	var next *time.Time
-	for _, game := range games {
-		if isRevealed(game, now) || game.Date.IsZero() {
-			continue
-		}
-		if at := revealTime(game); next == nil || at.Before(*next) {
-			next = &at
-		}
-	}
-	return next, nil
-}
-
-// ShouldTriggerVisibilityUpdate reports whether any of the week's games reached
-// its Reveal Time since lastCheck.
-func (s *PickVisibilityService) ShouldTriggerVisibilityUpdate(ctx context.Context, season, week int, lastCheck time.Time) (bool, error) {
-	games, err := s.weekGames(season, week)
-	if err != nil {
-		return false, err
-	}
-	now := s.now()
-	for _, game := range games {
-		if revealsBetween(game, lastCheck, now) {
-			return true, nil
-		}
-	}
-	return false, nil
 }

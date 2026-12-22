@@ -88,6 +88,9 @@ func (c liveClub) open(t *testing.T, path string, id int) stream {
 		lines := bufio.NewScanner(response.Body)
 		lines.Buffer(nil, 1<<20)
 		for lines.Scan() {
+			if strings.HasPrefix(lines.Text(), ":") {
+				continue // a comment; the blank line after it comes through as an empty message
+			}
 			field, value, _ := strings.Cut(lines.Text(), ": ")
 			switch field {
 			case "id":
@@ -102,8 +105,8 @@ func (c liveClub) open(t *testing.T, path string, id int) stream {
 			}
 		}
 	}()
-	if first := s.next(t); first.event != "connection" {
-		t.Fatalf("%s: first message is %q; want the connection message", s.who, first.event)
+	if first := s.next(t); first != (message{}) {
+		t.Fatalf("%s: first message is %+v; want the opening comment", s.who, first)
 	}
 	return s
 }

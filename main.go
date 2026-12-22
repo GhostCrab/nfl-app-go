@@ -204,12 +204,12 @@ func main() {
 
 	// Create new specialized handlers
 	sseHandler := handlers.NewSSEHandler(templates, gameService, cfg)
-	sseHandler.SetServices(pickService, authService, visibilityService, memoryScorer, userRepo)
+	sseHandler.SetServices(pickServices.ClubPicks, pickService, memoryScorer)
 
 	gameDisplayHandler := handlers.NewGameDisplayHandler(templates, gameService, cfg)
 	gameDisplayHandler.SetClubPicks(pickServices.ClubPicks)
 	pickManagementHandler := handlers.NewPickManagementHandler(templates, gameService, pickService, authService, sseHandler, time.Now)
-	dashboardHandler := handlers.NewDashboardHandler(templates, gameService, pickService, authService, visibilityService, nil, dataLoader)
+	dashboardHandler := handlers.NewDashboardHandler(templates, gameService, pickService, authService, nil, dataLoader)
 
 	// Create auth handler
 	authHandler := handlers.NewAuthHandler(templates, authService, emailService)
@@ -283,27 +283,10 @@ func main() {
 	changeWatcher := services.NewChangeStreamWatcher(db, sseHandler.HandleDatabaseChange)
 	changeWatcher.StartWatching()
 
-	// Start visibility timer service for automatic pick visibility updates
-	visibilityTimer := services.NewVisibilityTimerService(
-		visibilityService,
-		func(eventType, data string) {
-			// Broadcast visibility changes via SSE
-			sseHandler.BroadcastToAllClients(eventType, data)
-		},
-		currentSeason,
-	)
-
-	// Set up heavy-handed pick container refresh for visibility changes
-	visibilityTimer.SetPickRefreshHandler(func(season, week int) {
-		// Generate and broadcast complete pick-container OOB updates
-		sseHandler.BroadcastPickContainerRefresh(season, week)
-	})
-
+	// Show picks on open dashboards when their Reveal Time comes
+	visibilityTimer := services.NewVisibilityTimerService(pickServices.ClubPicks, currentSeason, sseHandler.BroadcastPickSections, time.Now)
 	visibilityTimer.Start()
 	defer visibilityTimer.Stop()
-
-	// Log upcoming visibility changes for debugging
-	visibilityTimer.LogUpcomingChanges(context.Background())
 
 	// Setup routes
 	r := mux.NewRouter()
