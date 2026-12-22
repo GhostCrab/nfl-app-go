@@ -27,4 +27,9 @@ When a spec's tickets are built side by side (`/implement-spec`), each ticket ge
 
 `/clear`, then `/implement <plain description>`. It builds the change, runs `scripts/check.sh`, runs `mattpocock-skills:code-review`, and commits on `main`. There is no ticket, so there are no Comments, Deploy notes or grilling step: say any judgement call in the final message instead. The owner runs `/retro` afterwards if they want it.
 
+Two records go in the same commit as the change:
+
+- The rules shown `guarded`, in `.scratch/<feature>/<short-slug>.mutations` beside the feature's spec, or `.scratch/<short-slug>/` when there is none. `scripts/check.sh` then keeps them matching the code.
+- When the change alters what a resolved spec describes, a dated "Added after the spec" section in that spec, saying what a member now sees.
+
 A bug fix with no ticket: `/diagnosing-bugs <the specific symptom>`. It ends at its own cleanup checklist and runs no review, so once the fix is committed the owner runs `/mattpocock-skills:code-review HEAD~1`, then `/retro`.

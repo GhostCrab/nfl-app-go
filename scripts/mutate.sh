@@ -15,7 +15,8 @@
 # doesn't reach) is mutated in place and restored when its run ends, even on
 # Ctrl-C. Such a file must have no unstaged changes, so `git checkout -- <file>`
 # restores it if a run is killed outright. In -f mode these run one at a time,
-# after the .go mutations, so no other run sees the edit.
+# after the .go mutations, so no other run sees the edit; -f checks them all
+# first and exits 64, naming the files to stage, before it runs any test.
 #
 # To switch off a branch, write `if cond && false {`. A plain `if false {` can
 # leave cond's variables unused, which does not build.
@@ -80,6 +81,11 @@ def go_test(pkgs, *flags):
 def in_place(file):
     return not file.endswith(".go")
 
+def needs_staging(file):
+    """Whether a file mutated in place is untracked or has unstaged changes."""
+    return subprocess.run(["git", "diff", "--quiet", "--", file]).returncode != 0 or \
+        subprocess.run(["git", "ls-files", "--error-unmatch", file], capture_output=True).returncode != 0
+
 def mutate(file, old, new, pkgs):
     """Run the tests against the mutated file. Returns (verdict, detail lines)."""
     original, problem = source(file, old)
@@ -87,8 +93,7 @@ def mutate(file, old, new, pkgs):
         return "not applied", [problem]
     pkgs = pkgs or ["./" + os.path.dirname(file) + "/"]
     if in_place(file):
-        if subprocess.run(["git", "diff", "--quiet", "--", file]).returncode != 0 or \
-                subprocess.run(["git", "ls-files", "--error-unmatch", file], capture_output=True).returncode != 0:
+        if needs_staging(file):
             return "not applied", [f"{file} is mutated in place, so it must be tracked with no unstaged changes: stage it first"]
         try:
             write(file, original.replace(old, new, 1))
@@ -147,6 +152,10 @@ if args[0] != "-f":
     sys.exit({"guarded": 0, "unguarded": 1, "did not build": 2}.get(verdict, 64))
 
 listed, failed = mutations(args[1]), 0
+unstaged = [f for f in dict.fromkeys(m[1] for m in listed) if in_place(f) and os.path.exists(f) and needs_staging(f)]
+if unstaged:
+    print("no tests run: these files are mutated in place, so stage them first: " + " ".join(unstaged))
+    sys.exit(64)
 width = max((len(label) for label, *_ in listed), default=0)
 # .go mutations run in parallel through -overlay. In-place ones run afterwards,
 # one at a time, since every concurrent test run would read the edited file.

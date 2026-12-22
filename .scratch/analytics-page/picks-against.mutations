@@ -1,0 +1,10 @@
+# Picks against a team (no ticket), each rule shown guarded. Run: scripts/mutate.sh -f <this file>
+# Fields are tab-separated: label, file, old, new, packages.
+a home pick counts against the road team	analytics/members.go	\t\tteamRecord(m.againstTeams, g.Away).Add(margin)\n	\n
+a road pick counts against the home team	analytics/members.go	\t\tteamRecord(m.againstTeams, g.Home).Add(margin)\n	\n
+against is the opponent, not the picked team	analytics/members.go	teamRecord(m.againstTeams, g.Away)	teamRecord(m.againstTeams, g.Home)
+against stays out of All	analytics/members.go	GridCell{Record{sr.W + tr.W, sr.L + tr.L, sr.P + tr.P}}	GridCell{Record{sr.W + tr.W + recordOf(m.againstTeams[team]).W, sr.L + tr.L, sr.P + tr.P}}
+the against grid shows its pane	templates/partials/analytics_members.html	#anm-k-against:checked ~ #anm-p-against	#anm-k-against:checked ~ #anm-p-nothing	./handlers/
+most picked against is set	analytics/members.go	m.row.MostAgainst = mostPicked(byTeamPicks(m.againstTeams))	m.row.MostAgainst = mostPicked(byTeamPicks(m.spreadTeams))
+the table shows most picked against	templates/partials/analytics_members.html	{{template "analytics-member-most" .MostAgainst}}	{{template "analytics-member-most" .MostPicked}}	./handlers/
+one pick reads singular	templates/partials/analytics_members.html	pick{{if ne .Picks 1}}s{{end}}	picks	./handlers/
