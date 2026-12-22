@@ -21,7 +21,7 @@
             <span class="user-score">{{.Record.ParlayPoints}}</span>
         </div>
     {{end}}
-{{else}}
+{{else if .Unavailable}}
     <div class="no-picks">Scores can't be shown right now</div>
 {{end}}
 {{end}}

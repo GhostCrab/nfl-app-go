@@ -1,7 +1,6 @@
 package handlers_test
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -9,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"nfl-app-go/config"
+	"nfl-app-go/handlers"
 	"nfl-app-go/models"
 	"nfl-app-go/services"
 )
@@ -85,6 +86,9 @@ func TestDashboardShowsAPickFromItsRevealTime(t *testing.T) {
 		if strings.Contains(body, "Admin Edit Picks") != tc.adminMode {
 			t.Errorf("%s gets the Admin Mode controls: %t; want %t", tc.who, !tc.adminMode, tc.adminMode)
 		}
+		if admin := tc.id == adminID; strings.Contains(body, `href="/odds-details"`) != admin {
+			t.Errorf("%s gets the Odds Details link: %t; want %t", tc.who, !admin, admin)
+		}
 		now = afterSundayReveal
 		if !strings.Contains(dashboardPage(t, dashboard, tc.url, tc.id), anyPickRow) {
 			t.Errorf("after its Reveal Time %s does not see the pick", tc.who)
@@ -119,10 +123,7 @@ func TestDashboardShowsNoPicksWhenTheyCannotBeJudged(t *testing.T) {
 	if !strings.Contains(dashboardPage(t, dashboard, week2, visitor), anyPickRow) {
 		t.Fatal("the pick is missing while games can be read")
 	}
-	// A game document that can't be decoded fails the week's game read.
-	if _, err := club.db.GetCollection("games").InsertOne(context.Background(), map[string]any{"id": 999, "season": season, "week": week, "date": "not a date"}); err != nil {
-		t.Fatalf("store a broken game: %v", err)
-	}
+	club.breakGames(t)
 
 	for _, url := range []string{week2, week2 + "&admin=true"} {
 		for _, id := range []int{visitor, memberID, adminID} {
@@ -130,10 +131,22 @@ func TestDashboardShowsNoPicksWhenTheyCannotBeJudged(t *testing.T) {
 			if strings.Contains(body, anyPickRow) {
 				t.Errorf("GET %s as %d shows a pick with no games to judge it by", url, id)
 			}
-			if !strings.Contains(body, "Picks can't be shown right now") {
-				t.Errorf("GET %s as %d doesn't say picks can't be shown", url, id)
+			if !strings.Contains(body, "Picks can't be shown right now") || !strings.Contains(body, "Scores can't be shown right now") {
+				t.Errorf("GET %s as %d doesn't say picks and scores can't be shown", url, id)
 			}
 		}
+	}
+}
+
+// Demo mode runs without a database, so it has no club picks to read. That is
+// not a failure to judge them.
+func TestDemoModeDoesNotSayItsPicksCannotBeShown(t *testing.T) {
+	cfg := &config.Config{}
+	cfg.App.CurrentSeason = season
+	demo := handlers.NewGameDisplayHandler(parseTemplates(t), pageGames{}, cfg)
+	body := dashboardPage(t, http.HandlerFunc(demo.GetGames), week2, visitor)
+	if strings.Contains(body, "can't be shown right now") || !strings.Contains(body, "Please log in to see picks") {
+		t.Error("the demo page says picks or scores can't be shown; want its login prompt")
 	}
 }
 

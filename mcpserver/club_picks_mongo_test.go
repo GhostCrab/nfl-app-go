@@ -31,13 +31,13 @@ type shownPicks struct {
 // dashboardPicks is what the dashboard shows a signed-in member of everyone
 // else's week 16 picks, by name. Members with nothing to show are left out, as
 // the tool leaves them out.
-func (m mongoClub) dashboardPicks(t *testing.T, viewer int, query string) map[string]shownPicks {
+func (m mongoClub) dashboardPicks(t *testing.T, viewer int) map[string]shownPicks {
 	t.Helper()
 	cfg := &config.Config{}
 	cfg.App.CurrentSeason = season
 	page := handlers.NewGameDisplayHandler(parseTemplates(t), m.gameService, cfg)
 	page.SetClubPicks(m.clubPicks)
-	r := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/?season=%d&week=16%s", season, query), nil)
+	r := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/?season=%d&week=16", season), nil)
 	r = r.WithContext(context.WithValue(r.Context(), middleware.UserKey, &models.User{ID: viewer, Name: fmt.Sprintf("Member %d", viewer)}))
 	w := httptest.NewRecorder()
 	page.GetGames(w, r)
@@ -123,13 +123,12 @@ func TestGetClubPicksMatchesTheMembersDashboard(t *testing.T) {
 		alice shownPicks
 	}{
 		{"Friday", pt(18, 9, 0), shownPicks{"501 LAR", 3}},
-		{"Saturday", pt(19, 10, 0), shownPicks{"501 LAR, 502 DET, 502 over", 1}},
 		{"Monday night", pt(21, 18, 0), shownPicks{"501 LAR, 502 DET, 502 over, 505 under", 0}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m.setNow(tc.now)
 			for _, viewer := range []int{0, 3, admin, memberID} {
-				tool, dashboard := m.toolPicks(t, viewer), m.dashboardPicks(t, viewer, "")
+				tool, dashboard := m.toolPicks(t, viewer), m.dashboardPicks(t, viewer)
 				if fmt.Sprint(tool) != fmt.Sprint(dashboard) {
 					t.Errorf("member %d's agent is told %v; their dashboard shows %v", viewer, tool, dashboard)
 				}
@@ -138,12 +137,6 @@ func TestGetClubPicksMatchesTheMembersDashboard(t *testing.T) {
 				}
 			}
 		})
-	}
-
-	// The admin's dashboard in Admin Mode shows more than their agent is told.
-	m.setNow(pt(18, 9, 0))
-	if got := m.dashboardPicks(t, admin, "&admin=true")["ALICE"]; got.hidden != 0 || strings.Count(got.picks, ",") != 3 {
-		t.Errorf("the admin in Admin Mode sees %+v of Alice's picks; want all 4", got)
 	}
 }
 

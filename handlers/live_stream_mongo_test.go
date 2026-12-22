@@ -198,9 +198,7 @@ func TestMemberZerosSavedPickReachesThoseWhoMaySeeIt(t *testing.T) {
 		seesBefore bool
 	}{
 		{"a visitor", visitor, week2, false},
-		{"a visitor asking for Admin Mode", visitor, week2 + "&admin=true", false},
 		{"another member", otherMemberID, week2, false},
-		{"another member asking for Admin Mode", otherMemberID, week2 + "&admin=true", false},
 		{"member 0", memberZero, week2, true},
 		{"the admin", adminID, week2, false},
 		{"the admin in Admin Mode", adminID, week2 + "&admin=true", true},

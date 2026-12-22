@@ -30,7 +30,7 @@ type ClubPicks struct {
 type ClubWeek struct {
 	Season int
 	Week   int
-	// Games are the week's games, in kickoff order, as the picks were judged by.
+	// Games are the week's games, by posted start, as the picks were judged by.
 	Games []models.Game
 	// Members has an entry for every club member, by name, those with no picks
 	// included. An entry holds the picks the viewer may see, in game order and
@@ -103,7 +103,7 @@ func (c *ClubPicks) Season(ctx context.Context, viewer Viewer, season int) ([]mo
 // RevealedBetween returns the weeks of a season, in order, with a game whose
 // Reveal Time falls after from and no later than to. Checks that each start
 // where the last one ended miss nothing and repeat nothing.
-func (c *ClubPicks) RevealedBetween(_ context.Context, season int, from, to time.Time) ([]int, error) {
+func (c *ClubPicks) RevealedBetween(season int, from, to time.Time) ([]int, error) {
 	games, err := c.games.GetGamesBySeason(season)
 	if err != nil {
 		return nil, fmt.Errorf("club picks: read season's games: %w", err)

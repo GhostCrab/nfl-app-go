@@ -1,6 +1,6 @@
 # club-picks 02 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
 # Fields are tab-separated: label, file, old, new, packages.
-member 0's saves reach open dashboards	handlers/sse_handler.go	event.UserID >= 0 && 	event.UserID > 0 && 	./handlers
+member 0's saves reach open dashboards	handlers/sse_handler.go	event.UserID >= 0 {	event.UserID > 0 {	./handlers
 a pick change naming no member is not member 0	services/change_stream.go	UserID:     -1,	UserID:     0,	./services
 a Visitor's stream is not member 0	handlers/sse_handler.go	viewer := viewerFromRequest(r)	viewer := viewerFromRequest(r)\n\tif viewer == (services.Viewer{}) {\n\t\tviewer = services.MemberViewer(0)\n\t}	./handlers
 a saved pick is filtered	handlers/sse_handler.go	h.clubPicks.Week(context.Background(), viewer, season, week)	h.clubPicks.Week(context.Background(), services.ViewerFor(&models.User{ID: models.AdminMemberID}, true), season, week)	./handlers

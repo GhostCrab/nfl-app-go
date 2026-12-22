@@ -1,7 +1,6 @@
 package handlers_test
 
 import (
-	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -68,9 +67,7 @@ func TestAnalyticsShowsNothingWhenPicksCannotBeJudged(t *testing.T) {
 	// The page can read its games, and the club picks module can't.
 	club.gameService = pageGames{games: games}
 	page := club.analytics(t)
-	if _, err := club.db.GetCollection("games").InsertOne(context.Background(), map[string]any{"id": 999, "season": season, "week": week, "date": "not a date"}); err != nil {
-		t.Fatalf("store a broken game: %v", err)
-	}
+	club.breakGames(t)
 
 	code, body := get(page, finalURL, visitor)
 	if code != http.StatusInternalServerError || strings.Contains(body, "Member One") {

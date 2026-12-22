@@ -59,3 +59,5 @@ The shared queue and its processor are gone. `SSEClient.send` numbers a message 
 - A browser that disconnects during a broadcast can no longer crash the app: the server used to close a channel the broadcast could still be writing to.
 
 **Open club-rule questions.** None.
+
+**Review fixes (2026-12-21).** The live stream tests no longer include a Visitor or a member asking for Admin Mode in every scenario. `TestOnlyTheAdminsStreamOpensInAdminMode` still covers the acceptance line, on `/events` directly.

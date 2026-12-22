@@ -100,10 +100,12 @@ func (h *GameDisplayHandler) GetGames(w http.ResponseWriter, r *http.Request) {
 	// The picks this viewer may see. If they can't be judged, the page shows none.
 	viewer := viewerFromRequest(r)
 	var userPicks []*models.UserPicks
+	picksUnavailable := false // stays false in demo mode, which has no picks to show
 	if h.clubPicks == nil {
 		logger.Warn("No club picks available")
 	} else if clubWeek, err := h.clubPicks.Week(r.Context(), viewer, season, currentWeek); err != nil {
 		logger.Errorf("Showing no picks for week %d, season %d: %v", currentWeek, season, err)
+		picksUnavailable = true
 	} else {
 		userPicks = clubWeek.Members
 	}
@@ -113,6 +115,7 @@ func (h *GameDisplayHandler) GetGames(w http.ResponseWriter, r *http.Request) {
 		Title             string
 		User              *models.User
 		UserPicks         []*models.UserPicks
+		PicksUnavailable  bool
 		Weeks             []int
 		CurrentWeek       int
 		CurrentSeason     int
@@ -125,6 +128,7 @@ func (h *GameDisplayHandler) GetGames(w http.ResponseWriter, r *http.Request) {
 		Title:             fmt.Sprintf("PC '%d - Dashboard", season%100),
 		User:              user,
 		UserPicks:         userPicks,
+		PicksUnavailable:  picksUnavailable,
 		Weeks:             weeks,
 		CurrentWeek:       currentWeek,
 		CurrentSeason:     season,

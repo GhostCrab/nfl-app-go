@@ -176,30 +176,14 @@ func (h *SSEHandler) HandleDatabaseChange(event services.ChangeEvent) {
 		h.handleGameChange(event)
 	}
 
-	if event.Collection == "weekly_picks" && event.UserID >= 0 && !leavesPicksAlone(event) {
+	if event.Collection == "weekly_picks" && event.UserID >= 0 {
+		// A save writes the whole list of picks. An update without it is grading,
+		// which the game's own change already sends, or a save that changed nothing.
+		if _, saved := event.UpdatedFields["picks"]; event.Operation == "update" && !saved {
+			return
+		}
 		h.BroadcastPickUpdate(event.UserID, event.Season, event.Week)
 	}
-}
-
-// pickResult names the result of one stored pick, the only field of a pick that
-// grading and un-grading write. A save writes the whole list, as "picks".
-var pickResult = regexp.MustCompile(`^picks\.\d+\.result$`)
-
-// leavesPicksAlone reports whether a change to a member's stored picks changed
-// none of them: it graded or un-graded picks, or wrote back what was there. Such
-// a change is not sent. The game's own change already sends everyone's sections,
-// results included, and a message for each graded pick would tell the club who
-// picked a game whose picks are still hidden.
-func leavesPicksAlone(event services.ChangeEvent) bool {
-	if event.Operation != "update" || len(event.UpdatedFields) == 0 {
-		return false
-	}
-	for field := range event.UpdatedFields {
-		if field != "updated_at" && !pickResult.MatchString(field) {
-			return false
-		}
-	}
-	return true
 }
 
 // BroadcastToAllClients sends every open connection the same message, whoever its

@@ -44,8 +44,7 @@ Gone: `connection` (now the comment), `pick-state-updated`, `pick-container-refr
 
 **For 04.** Only analytics and `/mcp` still use `services.PickVisibilityService`, and only `FilterVisibleUserPicks` is left on it. `NewDashboardHandler` no longer takes it.
 
-**Mutations.** [03-live-updates-read-club-picks.mutations](03-live-updates-read-club-picks.mutations): all 30 guarded. A fallback to unfiltered picks is guarded separately for a saved pick, a section refresh, a score change and Club Scores. Four of 02's mutations were rewritten for the new code, and one now runs the `/mcp` tests; all 11 are guarded. Two rules have none:
-- `sendClubWeek` sends one update at a time, so an older read can't arrive after a newer one and undo it. No test can force that timing.
+**Mutations.** [03-live-updates-read-club-picks.mutations](03-live-updates-read-club-picks.mutations): all 30 guarded. A fallback to unfiltered picks is guarded separately for a saved pick, a section refresh, a score change and Club Scores. Four of 02's mutations were rewritten for the new code, and one now runs the `/mcp` tests; all 11 are guarded. One rule has none (a second, `sendClubWeek` sending one update at a time, got its test in the review fixes below):
 - The page's refetch when its stream reopens, since the repo can't test page scripts. Checked in Chrome.
 
 **Checked in headless Chrome**, on the smoke app and the dev database, with four dashboards open: a Visitor and the member who had picks on week 16, the admin in Admin Mode on week 16, and a Visitor on week 15.
@@ -77,7 +76,7 @@ Gone: `connection` (now the comment), `pick-state-updated`, `pick-container-refr
 
 **Fixed after the leak review (2026-12-21).** Calling off a hidden game, or putting it back to scheduled, sent every connection one extra `user-section-updated` per pick on it, naming the member. The picks in it were filtered, but the messages showed who had picked the game.
 - **Cause**: grading writes each pick's result, which comes back as a change to that member's picks. The handler meant to skip those, but the watcher passed on which fields changed only for games, so the skip never fired. That was so before this ticket too.
-- **Fix**: the watcher says what changed for picks as well, and `leavesPicksAlone` skips a change that touched only results. It also skips one that touched only `updated_at`: re-grading a pick that is already Void writes nothing else, so postponed to cancelled still leaked with the first half alone.
+- **Fix**: the watcher says what changed for picks as well, and the handler skips an update that doesn't write the whole `picks` list. That covers one that touched only results, and one that touched only `updated_at`: re-grading a pick that is already Void writes nothing else, so postponed to cancelled still leaked with the first half alone.
 - **Every write of results**: grading (`ProcessGameCompletion`) and un-grading (`ResetPickResultsForGame`) both use `UpdateIndividualPickResults`, which writes results alone. A save or an Admin Correction writes the whole list, results included, so it still goes out. `UpdatePickResults`, which graded by writing the whole list, had no callers and is deleted.
 - **Owners** still see Void, and pending again, from the sections the game's own change sends.
 - **Tests**: [watched_changes_mongo_test.go](../../../handlers/watched_changes_mongo_test.go) goes through the real watcher, which hand-made events had bypassed. `StartWatching` now takes a context, so a test can stop it.
@@ -85,3 +84,18 @@ Gone: `connection` (now the comment), `pick-state-updated`, `pick-container-refr
 
 **Club-rule questions, settled.**
 - A Void pick on a game still hidden counts toward the two-pick minimum at once. A member with one win that day can go from 0 to 1 point in Club Scores before the game's Reveal Time, which shows they picked the called-off game. Decided by the owner (2026-12-21): the point shows immediately. The case is very unlikely, and members learning each other's picks matters little.
+
+**Review fixes (2026-12-21).**
+- **One update at a time is now tested.** The clock given to the services can hold an update after it has judged its picks: the test sends the reveal meanwhile, then lets the first go. Without the lock in `sendClubWeek` the late update hides the revealed pick again. It has a mutation.
+- **Telling a save from grading is simpler.** A save or an Admin Correction always writes `picks` whole, and grading never does, so an update without that field is skipped. These are the only two writes to a stored week. The function and pattern that matched result fields are gone.
+- `RevealedBetween` and the timer's `Check` no longer take a context they ignored.
+
+**Covered by less after trimming.**
+- First acceptance line: before a Reveal Time, tests now cover a score, a postponement, back to scheduled, and a move to a later day. Cancelled, a quarter or status change, and deleted and reinserted are tested no longer while hidden. They go through the same filtered read.
+- "If picks can't be judged, on every path": tests now cover a saved pick and the refresh at Reveal Time, with a mutation each. The mutations for a score change and for Club Scores are removed. Every path still shares `sendClubWeek`, which sends nothing when the read fails.
+- Who picked a called-off game: one set of picks and one change, postponing. The mutation for re-grading that changes no result is removed, since both cases are now one rule.
+- Keeping a score when a re-score fails is tested in `services` instead.
+
+**Known gaps.**
+- The page's refetch when its stream reopens has no automated test, since the repo can't test page scripts.
+- A reveal can miss a page rendered just before it whose stream opens just after. The window is about a second, and older than this branch. The picks show on the next update of that week or a reload.

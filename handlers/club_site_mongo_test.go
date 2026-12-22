@@ -91,6 +91,22 @@ func (c clubSite) seedPicks(t *testing.T, id int, picks ...models.Pick) {
 	}
 }
 
+// breakGames stores a game document that can't be decoded, which fails every
+// read of the test week's games until mend removes it.
+func (c clubSite) breakGames(t *testing.T) (mend func()) {
+	t.Helper()
+	games := c.db.GetCollection("games")
+	if _, err := games.InsertOne(context.Background(), map[string]any{"id": 999, "season": season, "week": week, "date": "not a date"}); err != nil {
+		t.Fatalf("store a broken game: %v", err)
+	}
+	return func() {
+		t.Helper()
+		if _, err := games.DeleteOne(context.Background(), map[string]any{"id": 999}); err != nil {
+			t.Fatalf("remove the broken game: %v", err)
+		}
+	}
+}
+
 // signedInAs is the request as the auth middleware hands it on for a signed-in
 // member.
 func signedInAs(r *http.Request, id int) *http.Request {

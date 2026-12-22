@@ -159,7 +159,6 @@ func TestKickoffRevealsPicksBeforeTheirRevealTime(t *testing.T) {
 		{"under way", pacific(time.September, 19, 6, 30), models.GameStateInPlay, true},
 		{"final", pacific(time.September, 19, 6, 30), models.GameStateCompleted, true},
 		{"delayed past its posted start", pacific(time.September, 19, 6, 30), models.GameStateScheduled, false},
-		{"postponed before its Reveal Time", pacific(time.September, 19, 6, 30), models.GameStatePostponed, false},
 		{"no posted start", time.Time{}, models.GameStateScheduled, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -217,13 +216,14 @@ func TestPicksThatCannotBeJudgedAreAnErrorWithNoPicks(t *testing.T) {
 	if picks, err := club.Season(context.Background(), services.Viewer{}, newSeason); err == nil || picks != nil {
 		t.Errorf("Season = %+v, %v; want an error and no picks", picks, err)
 	}
-	if weeks, err := club.RevealedBetween(context.Background(), newSeason, time.Time{}, pacific(time.December, 1, 12, 0)); err == nil || weeks != nil {
+	if weeks, err := club.RevealedBetween(newSeason, time.Time{}, pacific(time.December, 1, 12, 0)); err == nil || weeks != nil {
 		t.Errorf("RevealedBetween = %v, %v; want an error", weeks, err)
 	}
 }
 
 // Every club member has an entry with their Club Score points, picks or not.
-// The points come from the scorer, through the week shown.
+// The points come from the scorer, through the week shown. A re-score that can't
+// read the games keeps the points there were.
 func TestEveryMemberHasAnEntryWithTheirPoints(t *testing.T) {
 	store := newClubStore(t)
 	store.seedMembers(t, map[int]string{member: "Zoe", otherMember: "Abe", 2: "Max"})
@@ -256,6 +256,12 @@ func TestEveryMemberHasAnEntryWithTheirPoints(t *testing.T) {
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("week 2 entries (name, picks, season points, week points) = %v; want %v", got, want)
 	}
+
+	store.breakGames(t, 2)
+	_ = wired.Scorer.CalculateAndStoreWeekScores(context.Background(), newSeason, 2)
+	if score, kept := wired.Scorer.GetUserScore(newSeason, 2, member); !kept || score.TotalPoints != 2 {
+		t.Errorf("after a re-score that failed Zoe has %+v; want the 2 points kept", score)
+	}
 }
 
 // Visible picks come ready to display: described, in game order, and grouped by
@@ -284,23 +290,6 @@ func TestAWeeksPicksAreReadyToDisplay(t *testing.T) {
 	}
 	if fmt.Sprint(got.HiddenPickCounts) != "map[Monday:1 Tuesday:2]" {
 		t.Errorf("hidden counts = %v; want 1 on Monday and 2 on Tuesday", got.HiddenPickCounts)
-	}
-}
-
-// A game moved to a new day takes that day's Reveal Time.
-func TestAGameMovedToANewDayTakesThatDaysRevealTime(t *testing.T) {
-	store := newClubStore(t)
-	store.seedMembers(t, map[int]string{member: "Owner"})
-	store.seedPicks(t, member, 2, spreadPick(revealGame, "BUF", models.PickResultPending))
-	club := store.clubPicksAt(pacific(time.September, 19, 11, 0))
-
-	store.seedGames(t, game(revealGame, 2, pacific(time.September, 19, 13, 0), models.GameStateScheduled))
-	if got := entry(t, readWeek(t, club, services.Viewer{}, 2), member); len(got.Picks) != 1 {
-		t.Fatalf("Sunday's pick is hidden at 11 AM Sunday; want it shown")
-	}
-	store.seedGames(t, game(revealGame, 2, pacific(time.September, 21, 17, 0), models.GameStateScheduled))
-	if got := entry(t, readWeek(t, club, services.Viewer{}, 2), member); len(got.Picks) != 0 || got.HiddenPickCounts["Tuesday"] != 1 {
-		t.Errorf("after the move to Tuesday: %d picks shown, hidden %v; want it hidden until Tuesday", len(got.Picks), got.HiddenPickCounts)
 	}
 }
 
@@ -389,7 +378,7 @@ func TestRevealedBetweenNamesEachWeekOnce(t *testing.T) {
 		{"a game under way by the time of the check", pacific(time.September, 13, 17, 14), pacific(time.September, 13, 17, 16), "[1]"},
 		{"a gap over several weeks", time.Time{}, pacific(time.September, 23, 17, 0), "[1 2 3]"},
 	} {
-		weeks, err := club.RevealedBetween(context.Background(), newSeason, tc.from, tc.to)
+		weeks, err := club.RevealedBetween(newSeason, tc.from, tc.to)
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}

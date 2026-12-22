@@ -41,7 +41,7 @@ Replaces codebase-cleanup [06](../../codebase-cleanup/issues/06-disambiguate-pic
 - An Admin Mode page's live stream is still an ordinary viewer's until 02, so a live update can put a section back to its hidden form until the next load. It shows less, never more.
 - The Reveal Time refresh now sends nothing if its filter fails. It used to carry on with every pick, though it has never rendered.
 
-**Deploy notes.** No new collections, endpoints, `.env` settings or startup steps. New failure: if picks can't be judged, the dashboard says "Picks can't be shown right now" and the same for scores. It fails closed.
+**Deploy notes.** No new collections, endpoints, `.env` settings or startup steps. New failure: if picks can't be judged, the dashboard says "Picks can't be shown right now" and the same for scores. It fails closed. Demo mode, which has no picks, keeps the text it had before.
 
 **Decided without asking.**
 - A pick on a game its week doesn't have is shown to nobody, its owner and Admin Mode included, as before; it isn't counted as hidden either.
@@ -53,3 +53,9 @@ Replaces codebase-cleanup [06](../../codebase-cleanup/issues/06-disambiguate-pic
 - Every clock is set at construction, the pick form's and the analytics page's included, so no `SetClock` is left. Demo mode and `MOCK_UPDATER_ENABLED` still invent games: both are switched on deliberately, and demo mode has no picks.
 
 **Open club-rule questions.** None.
+
+**Review fixes (2026-12-21).**
+- Demo mode says "Please log in to see picks" again and shows no Club Scores. "Can't be shown right now" is only for picks that can't be judged.
+- The Odds Details link asks `User.IsAdmin` instead of comparing the member ID. The same members see it.
+- Mutations added for both, and for the Club Scores message.
+- Tests trimmed: a game moved to a new day is now tested only through live updates (03), and a postponed game's Reveal Time only in the Reveal Time table.

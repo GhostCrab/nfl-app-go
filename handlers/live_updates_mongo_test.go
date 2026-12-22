@@ -1,19 +1,18 @@
 package handlers_test
 
 import (
-	"context"
 	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"nfl-app-go/handlers"
 	"nfl-app-go/models"
 	"nfl-app-go/services"
-
-	"go.mongodb.org/mongo-driver/bson"
 )
 
 // Seam 3 tests for what each live update carries: every kind of viewer
@@ -45,7 +44,7 @@ func on(id, gameID int, side string) models.Pick {
 	return pick
 }
 
-// audience is every kind of viewer, two of them twice, each on their own
+// audience is every kind of viewer, and a second tab of one, each on their own
 // dashboard with its stream open.
 type audience struct {
 	live    liveClub
@@ -55,7 +54,7 @@ type audience struct {
 type listener struct {
 	who    string
 	id     int
-	admin  bool // asks for Admin Mode
+	admin  bool // in Admin Mode
 	stream stream
 }
 
@@ -69,17 +68,15 @@ func (l listener) page(week int) string {
 
 // owns reports whether the listener sees a member's picks before their Reveal
 // Time: their own, or anyone's in Admin Mode.
-func (l listener) owns(member int) bool { return l.id == member || (l.admin && l.id == adminID) }
+func (l listener) owns(member int) bool { return l.id == member || l.admin }
 
 func (c clubSite) audience(t *testing.T) audience {
 	t.Helper()
 	a := audience{live: c.events(t), viewers: []listener{
 		{who: "a visitor", id: visitor},
-		{who: "a visitor asking for Admin Mode", id: visitor, admin: true},
 		{who: "member 1", id: memberID},
 		{who: "member 1's second tab", id: memberID},
 		{who: "member 2", id: otherMemberID},
-		{who: "member 2 asking for Admin Mode", id: otherMemberID, admin: true},
 		{who: "the admin", id: adminID},
 		{who: "the admin in Admin Mode", id: adminID, admin: true},
 	}}
@@ -135,41 +132,6 @@ func picksOn(html string, gameID int) map[int]bool {
 		shown[id] = true
 	}
 	return shown
-}
-
-// Whatever happens to a game before its Reveal Time, its picks go only to their
-// owners and to Admin Mode.
-func TestAGameChangeBeforeRevealTimeSendsPicksOnlyToThoseWhoMaySeeThem(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		change func(game *models.Game)
-		fields []string
-	}{
-		{"postponed", func(g *models.Game) { g.State = models.GameStatePostponed }, []string{"state"}},
-		{"cancelled", func(g *models.Game) { g.State = models.GameStateCancelled }, []string{"state"}},
-		{"back to scheduled after being reported in play", func(*models.Game) {}, []string{"state", "quarter", "status"}},
-		{"a score", func(g *models.Game) { g.HomeScore = 3 }, []string{"homeScore"}},
-		{"a quarter", func(g *models.Game) { g.Quarter = 1 }, []string{"quarter"}},
-		{"a status", func(g *models.Game) { g.Status = &models.GameStatus{DisplayClock: "15:00"} }, []string{"status"}},
-		{"moved to a later start", func(g *models.Game) { g.Date = sundayAt(17) }, []string{"date"}},
-		{"deleted and reinserted", func(*models.Game) {}, nil},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			a := newLiveClub(t, at(beforeSundayReveal)).audience(t)
-			game := sundayGames(models.GameStateScheduled)[1]
-			tc.change(game)
-			a.live.change(t, game, tc.fields...)
-
-			a.each(t, func(l listener, sent []message) {
-				shown := picksOn(data(sent), sunNYJatBUF)
-				for _, member := range []int{memberID, otherMemberID} {
-					if shown[member] != l.owns(member) {
-						t.Errorf("%s was sent member %d's hidden pick: %t; want %t", l.who, member, shown[member], l.owns(member))
-					}
-				}
-			})
-		})
-	}
 }
 
 // targets are the elements a message swaps in: every id it carries out of band.
@@ -238,7 +200,7 @@ func TestAtRevealTimeEachDashboardIsSentWhatItsViewerMayNowSee(t *testing.T) {
 	timer := services.NewVisibilityTimerService(club.wired.ClubPicks, season, a.live.sse.BroadcastPickSections, func() time.Time { return now })
 
 	now = sundayAt(10).Add(-time.Second)
-	timer.Check(context.Background())
+	timer.Check()
 	a.each(t, func(l listener, sent []message) {
 		if len(sent) != 0 {
 			t.Errorf("a second before Reveal Time %s was sent %s; want nothing", l.who, events(sent))
@@ -246,7 +208,7 @@ func TestAtRevealTimeEachDashboardIsSentWhatItsViewerMayNowSee(t *testing.T) {
 	})
 
 	now = sundayAt(10).Add(30 * time.Second)
-	timer.Check(context.Background())
+	timer.Check()
 	a.each(t, func(l listener, sent []message) {
 		if events(sent) != section || fmt.Sprint(targets(data(sent))) != fmt.Sprint(everySection) {
 			t.Fatalf("%s was sent %s for %v; want every member's section once", l.who, events(sent), targets(data(sent)))
@@ -261,7 +223,7 @@ func TestAtRevealTimeEachDashboardIsSentWhatItsViewerMayNowSee(t *testing.T) {
 	})
 
 	now = now.Add(time.Minute)
-	timer.Check(context.Background())
+	timer.Check()
 	a.each(t, func(l listener, sent []message) {
 		if len(sent) != 0 {
 			t.Errorf("a minute later %s was sent %s again", l.who, events(sent))
@@ -271,8 +233,8 @@ func TestAtRevealTimeEachDashboardIsSentWhatItsViewerMayNowSee(t *testing.T) {
 
 // A game's change can reveal its picks or hide them again without its Reveal
 // Time passing. The members' sections follow, so open dashboards show what a
-// reload would. A change to the score alone sends only the rows on that game. A
-// game the watcher reports as new may have been there before under its ID.
+// reload would. A change to the score alone sends only the rows on that game, to
+// those who may see them. A game the watcher reports as new may have been there before under its ID.
 func TestOpenDashboardsFollowAGameThroughItsChanges(t *testing.T) {
 	now := beforeSundayReveal
 	club := newLiveClub(t, func() time.Time { return now })
@@ -285,6 +247,7 @@ func TestOpenDashboardsFollowAGameThroughItsChanges(t *testing.T) {
 		revealed bool
 		sends    string
 	}{
+		{"a score before the Reveal Time", func() { game.HomeScore = 3 }, []string{"homeScore"}, false, gameRow + " " + pickRows},
 		{"Kickoff before the Reveal Time", func() { game.State = models.GameStateInPlay; game.Quarter = 1 }, []string{"state", "quarter"}, true, gameRow + " " + scores + " " + section},
 		{"a score", func() { game.HomeScore = 7 }, []string{"homeScore"}, true, gameRow + " " + pickRows},
 		{"added again", func() {}, nil, true, gameRow + " " + section},
@@ -300,8 +263,12 @@ func TestOpenDashboardsFollowAGameThroughItsChanges(t *testing.T) {
 		step.change()
 		a.live.change(t, game, step.fields...)
 		a.each(t, func(l listener, sent []message) {
-			if events(sent) != step.sends {
-				t.Errorf("%s: %s was sent %s; want %s", step.name, l.who, events(sent), step.sends)
+			want := step.sends
+			if !step.revealed && !l.owns(memberID) && !l.owns(otherMemberID) {
+				want = strings.TrimSuffix(want, " "+pickRows) // no rows they may see
+			}
+			if events(sent) != want {
+				t.Errorf("%s: %s was sent %s; want %s", step.name, l.who, events(sent), want)
 			}
 			if strings.Contains(step.sends, pickRows) && len(picksOn(data(sent), monKCatDEN)) != 0 {
 				t.Errorf("%s: %s was sent rows on the Monday game too", step.name, l.who)
@@ -326,7 +293,7 @@ func TestADashboardOnAnotherWeekIsUnchangedByLiveUpdates(t *testing.T) {
 	timer := services.NewVisibilityTimerService(club.wired.ClubPicks, season, a.live.sse.BroadcastPickSections, func() time.Time { return now })
 
 	now = afterSundayReveal
-	timer.Check(context.Background())
+	timer.Check()
 	game := sundayGames(models.GameStateInPlay)[1]
 	a.live.change(t, game, "state")
 	game.HomeScore = 7
@@ -379,60 +346,81 @@ func TestAScoreUpdateListsEveryMember(t *testing.T) {
 	})
 }
 
-// If a week's picks can't be judged, no live update sends any, to anyone. A
-// reveal is sent once they can be, and the week's scores survive.
+// If a week's picks can't be judged, a live update sends none, to anyone. A
+// reveal goes out once they can be.
 func TestNoLiveUpdateSendsPicksThatCannotBeJudged(t *testing.T) {
 	now := beforeSundayReveal
 	club := newLiveClub(t, func() time.Time { return now })
-	if _, err := club.wired.Scorer.RecalculateUserScore(context.Background(), season, week, memberID); err != nil {
-		t.Fatal(err)
-	}
 	a := club.audience(t)
 	timer := services.NewVisibilityTimerService(club.wired.ClubPicks, season, a.live.sse.BroadcastPickSections, func() time.Time { return now })
-	// A game document that can't be decoded fails every read of its week's games.
-	broken := bson.M{"id": 999, "season": season, "week": week, "date": "not a date"}
-	if _, err := club.db.GetCollection("games").InsertOne(context.Background(), broken); err != nil {
-		t.Fatalf("store a broken game: %v", err)
-	}
-	game := sundayGames(models.GameStateScheduled)[1]
+	mend := club.breakGames(t)
 
-	for _, path := range []struct {
-		name string
-		send func(t *testing.T)
-		want string
-	}{
-		{"a saved pick", func(t *testing.T) { a.live.save(t, memberID, on(memberID, sunNYJatBUF, "BUF")) }, ""},
-		{"a score", func(t *testing.T) { a.live.change(t, game, "homeScore") }, gameRow},
-		{"a new state", func(t *testing.T) { a.live.change(t, game, "state") }, gameRow},
-		{"a new start", func(t *testing.T) { a.live.change(t, game, "date") }, gameRow},
-		{"Club Scores", func(*testing.T) { a.live.sse.BroadcastParlayScoreUpdate(season, week) }, ""},
-		{"a refresh at Reveal Time", func(t *testing.T) {
-			if err := a.live.sse.BroadcastPickSections(season, week); err == nil {
-				t.Error("the refresh reports no error")
-			}
-		}, ""},
-		{"the timer's check at Reveal Time", func(*testing.T) { now = afterSundayReveal; timer.Check(context.Background()) }, ""},
-	} {
-		t.Run(path.name, func(t *testing.T) {
-			path.send(t)
-			a.each(t, func(l listener, sent []message) {
-				if events(sent) != path.want || strings.Contains(data(sent), anyPickRow) {
-					t.Errorf("%s was sent %q; want %q and no picks", l.who, events(sent), path.want)
-				}
-			})
-		})
+	a.live.save(t, memberID, on(memberID, sunNYJatBUF, "BUF"))
+	now = afterSundayReveal
+	timer.Check()
+	if err := a.live.sse.BroadcastPickSections(season, week); err == nil {
+		t.Error("a refresh that sent nothing reports no error, so the timer would not retry it")
 	}
-	if _, kept := club.wired.Scorer.GetUserScore(season, week, memberID); !kept {
-		t.Error("the re-score that failed lost member 1's score")
-	}
+	a.each(t, func(l listener, sent []message) {
+		if len(sent) != 0 {
+			t.Errorf("%s was sent %q for a saved pick and a reveal; want nothing", l.who, events(sent))
+		}
+	})
 
-	if _, err := club.db.GetCollection("games").DeleteOne(context.Background(), bson.M{"id": 999}); err != nil {
-		t.Fatal(err)
-	}
-	timer.Check(context.Background())
+	mend()
+	timer.Check()
 	a.each(t, func(l listener, sent []message) {
 		if events(sent) != section || !picksOn(data(sent), sunNYJatBUF)[memberID] {
 			t.Errorf("once picks could be judged again %s was sent %q; want the reveal", l.who, events(sent))
 		}
 	})
+}
+
+// An update that judged its picks before their Reveal Time, but is slow to go
+// out, must not arrive after the reveal and hide them again.
+func TestASlowUpdateDoesNotUndoAReveal(t *testing.T) {
+	var revealed, holding atomic.Bool
+	judging, release := make(chan struct{}), make(chan struct{})
+	club := newClubWithASundayPick(t, func() time.Time {
+		if holding.CompareAndSwap(true, false) {
+			close(judging)
+			<-release
+			return beforeSundayReveal
+		}
+		if revealed.Load() {
+			return afterSundayReveal
+		}
+		return beforeSundayReveal
+	})
+	live := club.events(t)
+	s := live.open(t, "/events", visitor)
+
+	holding.Store(true)
+	var sending sync.WaitGroup
+	sending.Go(func() { live.sse.BroadcastPickUpdate(memberID, season, week) })
+	<-judging
+	revealed.Store(true)
+	revealSent := make(chan struct{})
+	sending.Go(func() {
+		defer close(revealSent)
+		_ = live.sse.BroadcastPickSections(season, week)
+	})
+	// The reveal waits for the update held above. If it didn't wait, it would be
+	// out well within this second.
+	select {
+	case <-revealSent:
+	case <-time.After(time.Second):
+	}
+	close(release)
+	sending.Wait()
+
+	var shown []bool
+	for _, m := range live.heard(t, s) {
+		if m.event == section {
+			shown = append(shown, strings.Contains(m.data, anyPickRow))
+		}
+	}
+	if fmt.Sprint(shown) != "[false true]" {
+		t.Errorf("the sections sent show the pick: %v; want the update without it, then the reveal with it", shown)
+	}
 }

@@ -1,7 +1,6 @@
 package services
 
 import (
-	"context"
 	"time"
 
 	"nfl-app-go/logging"
@@ -48,7 +47,7 @@ func (s *VisibilityTimerService) Start() {
 		for {
 			select {
 			case <-ticker.C:
-				s.Check(context.Background())
+				s.Check()
 			case <-s.stop:
 				return
 			}
@@ -67,9 +66,9 @@ func (s *VisibilityTimerService) Stop() {
 // games can't be read or a refresh fails, the next check covers the same time
 // again, so a reveal is late rather than lost. Start calls it; calls must not
 // overlap.
-func (s *VisibilityTimerService) Check(ctx context.Context) {
+func (s *VisibilityTimerService) Check() {
 	now := s.now()
-	weeks, err := s.clubPicks.RevealedBetween(ctx, s.season, s.checked, now)
+	weeks, err := s.clubPicks.RevealedBetween(s.season, s.checked, now)
 	if err != nil {
 		logging.Errorf("VisibilityTimerService: checking again next time: %v", err)
 		return

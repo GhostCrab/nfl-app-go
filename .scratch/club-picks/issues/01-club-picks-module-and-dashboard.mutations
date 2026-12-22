@@ -45,3 +45,6 @@ hidden picks list Tuesday	models/hidden_picks.go	"Sunday", "Monday", "Tuesday"}	
 seasons before 2025 count Sunday and Monday as one	models/hidden_picks.go	!IsModernSeason(game.Season) && (day	false && (day	./handlers
 the page lists hidden days by season	templates/dashboard.html	{{range hiddenPickDays $season -}}	{{range hiddenPickDays 2023 -}}	./handlers
 the page says when picks can't be shown	templates/dashboard.html	Picks can't be shown right now		./handlers
+the page says when scores can't be shown	templates/dashboard.html	"Unavailable" .PicksUnavailable	"Unavailable" false	./handlers
+demo mode doesn't say picks can't be shown	handlers/game_display_handler.go	picksUnavailable := false	picksUnavailable := h.clubPicks == nil	./handlers
+only the admin gets the Odds Details link	templates/dashboard.html	{{if and .User .User.IsAdmin}}	{{if .User}}	./handlers

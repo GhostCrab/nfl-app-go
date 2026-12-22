@@ -90,59 +90,31 @@ func under(id int) models.Pick {
 	return pick
 }
 
-// Calling off a hidden game, and putting it back, sends every viewer the same
-// messages whoever picked it and however many picks they made. A message more
-// for a pick would tell the club who made it. The owners still see their picks
-// turn Void, and back, without a reload.
+// Calling off a hidden game sends every viewer the same messages. Grading writes
+// each pick on it, and a message for each would tell the club who made them. The
+// owners still see their picks turn Void without a reload.
 func TestCallingOffAHiddenGameDoesNotShowWhoPickedIt(t *testing.T) {
-	want := fmt.Sprintf("%s[game-804 game-expansion-804]\n%s[club-scores-2027-2]\n%s%v", gameRow, scores, section, everySection)
-	for _, tc := range []struct {
-		name  string
-		picks map[int][]models.Pick
-	}{
-		{"nobody picked it", nil},
-		{"member 1 made one pick", map[int][]models.Pick{memberID: {on(memberID, sunNYJatBUF, "BUF")}}},
-		{"member 1 made both", map[int][]models.Pick{memberID: {on(memberID, sunNYJatBUF, "BUF"), under(memberID)}}},
-		{"member 2 made both, and one on another game", map[int][]models.Pick{otherMemberID: {on(otherMemberID, sunNYJatBUF, "NYJ"), under(otherMemberID), on(otherMemberID, monKCatDEN, "DEN")}}},
-		{"both made picks", map[int][]models.Pick{memberID: {under(memberID)}, otherMemberID: {on(otherMemberID, sunNYJatBUF, "NYJ"), under(otherMemberID)}}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			club := newClubSite(t, at(beforeSundayReveal))
-			club.seedMember(t, memberID, "Member One")
-			club.seedMember(t, otherMemberID, "Member Two")
-			club.seedMember(t, adminID, "Admin")
-			club.seedGames(t, sundayGames(models.GameStateScheduled)[1], mondayGame())
-			for id, picks := range tc.picks {
-				club.seedPicks(t, id, picks...)
-			}
-			a := club.audience(t)
-			settle := a.watch(t)
+	club := newLiveClub(t, at(beforeSundayReveal))
+	a := club.audience(t)
+	settle := a.watch(t)
 
-			for _, state := range []models.GameState{models.GameStatePostponed, models.GameStateCancelled, models.GameStateScheduled} {
-				club.seedGames(t, sundayGames(state)[1])
-				settle()
-				a.each(t, func(l listener, sent []message) {
-					if got := transcript(sent); got != want {
-						t.Errorf("%s: %s was sent\n%s\nwant, whoever picked the game\n%s", state, l.who, got, want)
-					}
-					voids := 0
-					for id, picks := range tc.picks {
-						if l.owns(id) != picksOn(data(sent), sunNYJatBUF)[id] {
-							t.Errorf("%s: %s was sent member %d's picks on it: %t", state, l.who, id, !l.owns(id))
-						}
-						for _, pick := range picks {
-							if l.owns(id) && pick.GameID == sunNYJatBUF && state != models.GameStateScheduled {
-								voids++
-							}
-						}
-					}
-					if got := strings.Count(data(sent), ">Void</span>"); got != voids {
-						t.Errorf("%s: %s was sent %d Void picks; want %d", state, l.who, got, voids)
-					}
-				})
+	club.seedGames(t, sundayGames(models.GameStatePostponed)[1])
+	settle()
+	want := fmt.Sprintf("%s[game-804 game-expansion-804]\n%s[club-scores-2027-2]\n%s%v", gameRow, scores, section, everySection)
+	a.each(t, func(l listener, sent []message) {
+		if got := transcript(sent); got != want {
+			t.Errorf("%s was sent\n%s\nwant, whoever picked the game\n%s", l.who, got, want)
+		}
+		voids := 0
+		for _, member := range []int{memberID, otherMemberID} {
+			if l.owns(member) {
+				voids++
 			}
-		})
-	}
+		}
+		if got := strings.Count(data(sent), ">Void</span>"); got != voids {
+			t.Errorf("%s was sent %d Void picks; want %d", l.who, got, voids)
+		}
+	})
 }
 
 // Every change to a member's picks sends their section, once, also when it

@@ -28,7 +28,7 @@
         <div class="nav-links">
             <a href="/" class="nav-link active">Dashboard</a>
             <a href="/analytics" class="nav-link">Statistics</a>
-            {{if and .User (eq .User.ID 4)}}
+            {{if and .User .User.IsAdmin}}
             <a href="/odds-details" class="nav-link">Odds Details</a>
             {{end}}
         </div>
@@ -156,7 +156,7 @@
         <!-- Right Column: Club Scores - Material Design Structure -->
         <div class="score-flex-item">
             <div class="section-header">CLUB SCORE</div>
-            {{template "club-scores-block" dict "UserPicks" .UserPicks "Season" .CurrentSeason "Week" .CurrentWeek "UseOOBSwap" false}}
+            {{template "club-scores-block" dict "UserPicks" .UserPicks "Unavailable" .PicksUnavailable "Season" .CurrentSeason "Week" .CurrentWeek "UseOOBSwap" false}}
         </div>
     {{end}}
 
@@ -180,9 +180,9 @@
     {{end}}
 {{else}}
     <div class="user-picks-section mt-4">
-        <div class="user-picks-header">Picks</div>
+        <div class="user-picks-header">{{if .PicksUnavailable}}Picks{{else}}My Picks{{end}}</div>
         <div class="user-picks-content">
-            <div class="no-picks">Picks can't be shown right now</div>
+            <div class="no-picks">{{if .PicksUnavailable}}Picks can't be shown right now{{else}}Please log in to see picks{{end}}</div>
         </div>
     </div>
 {{end}}

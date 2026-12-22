@@ -42,3 +42,5 @@
 - An agent and the dashboard now count hidden picks the same way in every case. The old filter counted a pick stored twice as one; the site doesn't store one twice.
 
 **Open club-rule questions.** None.
+
+**Review fixes (2026-12-21).** The test comparing `get_club_picks` with the dashboard now uses two moments, Friday with picks hidden and Monday night with all shown, and no longer also loads the admin's page in Admin Mode. The mutation that puts the admin's agent in Admin Mode still covers that.

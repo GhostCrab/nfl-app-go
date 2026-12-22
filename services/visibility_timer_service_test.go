@@ -54,7 +54,7 @@ func TestTheTimerRefreshesEachRevealUntilItGoesOut(t *testing.T) {
 		if check.unreadable {
 			store.breakGames(t, 5)
 		}
-		timer.Check(context.Background())
+		timer.Check()
 		if fmt.Sprint(refreshed) != check.want {
 			t.Errorf("%s: refreshed %v; want %s", check.name, refreshed, check.want)
 		}

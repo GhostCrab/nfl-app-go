@@ -422,7 +422,7 @@
         <div class="nav-links">
             <a href="/" class="nav-link">Dashboard</a>
             <a href="/analytics" class="nav-link">Statistics</a>
-            {{if and .User (eq .User.ID 4)}}
+            {{if and .User .User.IsAdmin}}
             <a href="/odds-details" class="nav-link active">Odds Details</a>
             {{end}}
         </div>
