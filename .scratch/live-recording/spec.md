@@ -47,3 +47,15 @@ Questions to answer from it:
 - Which feed is good enough to tell a member what just happened, and is the per-game feed worth its extra requests?
 
 Recommend dashboard changes with real examples from the recording, and bring them to the owner before building.
+
+## Aggregating it (design, not built)
+
+The raw recording is far too big to read: a game is about 3,000 polls, and one copy of the game feed holds about 19,000 values, nearly all unchanged from the poll before. Build this script against the real recordings, once they exist. The owner chose not to rehearse on other games: the raw data is kept, so any analysis can be run later.
+
+1. **Changes only.** Reduce the polls to the fields that changed, with the time and the feed.
+2. **Buckets by distance from a play, not clock time.** Set each play's start to zero: before, 0–10 s, 10–30 s, 30–60 s, 1–2 min, 2–3 min. Stack plays of one kind (touchdowns, field goals, turnovers, quarter breaks) and give the typical and worst delay per feed.
+3. **Field census.** For every field ESPN sends: how often it is filled in, how often it changes, a few example values, and whether that differs just after a score. This finds useful fields nobody thought to look for.
+4. **Oddities.** Scores that went backwards, plays reworded or removed, a missing clock, feeds that disagree, times our page lagged.
+5. **Close-ups on request.** One command for everything around one moment, down to the raw response. `summary` in `record_live.py` is the start of this, and is probably too long to read whole for four games.
+
+An agent starts from one short page over all four games, then opens only the moments that matter. The script counts; the agent judges.
