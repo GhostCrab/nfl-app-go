@@ -4,7 +4,7 @@
 
 **Blocked by:** 01, 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] `get_club_picks` returns the same picks and hidden counts as the dashboard shows that member, tested at the same moment over the same data
 - [x] An agent acting for the admin sees what an ordinary member sees

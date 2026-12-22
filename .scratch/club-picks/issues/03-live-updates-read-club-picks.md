@@ -6,7 +6,7 @@ Covers a saved pick, a game's score or state change, a graded game, Club Scores,
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Any change to a game before its Reveal Time sends its picks only to their owners and to Admin Mode: postponed, cancelled, a score, quarter or status change, back to scheduled after being reported in play, or deleted and reinserted (widened by 02's leak review, which reproduced it on a game that was never postponed)
 - [x] At Reveal Time, an open dashboard on that week shows the revealed picks without a reload, still shows the viewer's own hidden picks, and stays on its week

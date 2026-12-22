@@ -8,7 +8,7 @@ Replaces codebase-cleanup [06](../../codebase-cleanup/issues/06-disambiguate-pic
 
 **Blocked by:** mcp-server 14
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] A Visitor and another member see a pick only from its Reveal Time; its owner always sees it. Tested for each weekday (Tuesday at the posted start time), Thanksgiving, a game under way, and a postponed game before and after its Reveal Time
 - [x] `/?admin=true` shows every pick to the admin. It does nothing for any other member or a Visitor, and the admin's plain dashboard hides picks as for any member

@@ -8,7 +8,7 @@ Found in ticket 10's retro.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] `main.go` and the five test harnesses build the pick service, parlay service and scorer through one `services` constructor
 - [x] No test file calls `SetSpecializedServices` or `SetMemoryScorer` directly

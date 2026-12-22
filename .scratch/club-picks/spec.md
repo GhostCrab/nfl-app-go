@@ -1,6 +1,6 @@
 # Club picks: one module for picks as a viewer may see them
 
-Status: ready-for-agent
+Status: resolved
 
 Vocabulary: [GLOSSARY.md](../../GLOSSARY.md) (**Reveal Time**, **Visitor**, **Admin Mode**, **Admin Correction**, **Kickoff**, **Void**).
 

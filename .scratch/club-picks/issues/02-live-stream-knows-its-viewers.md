@@ -6,7 +6,7 @@ Do both halves of the member 0 fix here, in one commit: `HandleDatabaseChange` s
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] A Visitor's connection is a Visitor, and never receives member 0's hidden picks when member 0 saves
 - [x] Member 0's saved picks reach member 0's open dashboard and, once revealed, everyone's
