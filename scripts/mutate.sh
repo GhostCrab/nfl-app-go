@@ -5,6 +5,7 @@
 #   scripts/mutate.sh <file> <old> <new> [package ...]
 #   MUTATE_RUN='TestSetPick' scripts/mutate.sh mcpserver/set_pick.go 'if false {' 'if true {'
 #   scripts/mutate.sh -f <mutations file>              every mutation a ticket listed
+#   scripts/mutate.sh -f <mutations file> <text> ...   only those whose label contains a text
 #   scripts/mutate.sh --applies <mutations file> ...   only check each one still applies
 #
 # <old> must occur exactly once in <file>. Packages default to the file's own
@@ -22,7 +23,7 @@
 # leave cond's variables unused, which does not build.
 #
 # Prints one verdict for the rule the mutation breaks:
-#   guarded        a test failed with the rule broken (failing tests listed). Exit 0.
+#   guarded        a test failed with the rule broken (the first to fail is listed). Exit 0.
 #   unguarded      every test passed with the rule broken: add a test, or record
 #                  why no test can catch it. Exit 1.
 #   did not build  the mutation broke compilation, which is inconclusive: reword
@@ -43,7 +44,7 @@ cd "$(git rev-parse --show-toplevel)"
 
 usage() { awk 'NR > 1 && /^set /{exit} NR > 1' "$0"; exit 64; }
 case "${1:-}" in
-  -f) [[ $# -eq 2 ]] || usage ;;
+  -f) [[ $# -ge 2 ]] || usage ;;
   --applies) [[ $# -ge 2 ]] || usage ;;
   *) [[ $# -ge 3 ]] || usage ;;
 esac
@@ -75,7 +76,8 @@ def write(path, text):
         f.write(text)
 
 def go_test(pkgs, *flags):
-    return subprocess.run(["go", "test", *flags, "-count=1", "-run", os.environ.get("MUTATE_RUN", "."), *pkgs],
+    # One failing test is enough to call the rule guarded.
+    return subprocess.run(["go", "test", *flags, "-count=1", "-failfast", "-run", os.environ.get("MUTATE_RUN", "."), *pkgs],
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 def in_place(file):
@@ -152,6 +154,10 @@ if args[0] != "-f":
     sys.exit({"guarded": 0, "unguarded": 1, "did not build": 2}.get(verdict, 64))
 
 listed, failed = mutations(args[1]), 0
+if args[2:]:
+    listed = [m for m in listed if any(text in m[0] for text in args[2:])]
+    if not listed:
+        sys.exit(f"no label in {args[1]} contains: " + ", ".join(args[2:]))
 unstaged = [f for f in dict.fromkeys(m[1] for m in listed) if in_place(f) and os.path.exists(f) and needs_staging(f)]
 if unstaged:
     print("no tests run: these files are mutated in place, so stage them first: " + " ".join(unstaged))

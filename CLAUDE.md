@@ -23,6 +23,7 @@ go build -o nfl-app .          # build the server (the root package only)
 go run .                       # run; requires MongoDB + .env
 air                            # hot reload (builds to ./tmp/main, watches go/html/tmpl)
 scripts/check.sh               # THE check: build, all tests, gofmt on changed files, guards
+scripts/race.sh                # race detector, in Docker; run after changing SSE, timers or other concurrent code
 go test ./models/ -run TestCurrentWeekRollsForwardWhenAWeekFinishes -v   # single test
 ```
 
@@ -38,7 +39,7 @@ Always scope builds and vets to `.` plus the packages you touched. `go vet` also
 
 ### Startup and wiring
 
-[main.go](main.go) is the single composition root: ~390 lines that load config, connect Mongo, construct every repository/service/handler, register routes, and start background goroutines. There is no DI container, and handlers receive concrete `*services.X` types.
+[main.go](main.go) is the single composition root: it loads config, connects Mongo, constructs every repository/service/handler, registers routes, and starts background goroutines. There is no DI container, and handlers receive concrete `*services.X` types.
 
 Two things about this wiring are easy to break:
 
@@ -70,7 +71,7 @@ Consequences worth knowing before you touch pick code:
 
 `MemoryParlayScorer` ([services/memory_parlay_scorer.go](services/memory_parlay_scorer.go)) keeps every season's club scores in memory, so showing them never recalculates them (a live update with picks or scores still reads the week's picks from Mongo, once per distinct viewer: `sendClubWeek`); `InitializeClubScores` warms it at boot. Score mutations should go through the scorer so in-memory and broadcast state stay aligned.
 
-`PickService` is the god object (~880 lines) and delegates to `ParlayService` and `ResultCalculationService` through the fields `NewPickServices` fills in. New scoring logic belongs in the specialized service, not in `PickService`.
+`PickService` is the god object and delegates to `ParlayService` and `ResultCalculationService` through the fields `NewPickServices` fills in. New scoring logic belongs in the specialized service, not in `PickService`.
 
 ### Week resolution: schedule index, not arithmetic
 

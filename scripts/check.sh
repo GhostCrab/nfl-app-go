@@ -40,6 +40,20 @@ else
   echo "no test packages"
 fi
 
+step "the live recorder's Python tests (only when scripts/live_recorder changed)"
+if [[ "${1:-}" == "--staged" ]]; then
+  recorder=$(git diff --cached --name-only -- scripts/live_recorder)
+else
+  recorder=$(git status --porcelain -- scripts/live_recorder)
+fi
+if [[ -z "$recorder" ]]; then
+  echo "unchanged"
+elif python -B -W ignore scripts/live_recorder/record_live_test.py; then
+  echo "ok"
+else
+  fail=1
+fi
+
 step "gofmt (changed .go files only; many legacy files predate gofmt)"
 if [[ -n "$changed" ]]; then
   # shellcheck disable=SC2086

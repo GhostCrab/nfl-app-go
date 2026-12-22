@@ -10,7 +10,7 @@ Tickets under `.scratch/<feature>/issues/` are worked one per session in a fixed
    - every **open decision** (judgement calls the ticket or spec left unsettled, deviations, follow-ups)
 
    Then set `Status: resolved` and commit.
-3. **Grill open decisions.** Start this step yourself the moment step 2 commits: run the `grilling` and `domain-modeling` skills on the open decisions that are club rules (CLAUDE.md, "The owner decides club rules"), updating `GLOSSARY.md`, ADRs, the spec and later tickets as answers land. Before turning a decision into a ticket item, check whether the code already behaves that way; if it does, record it as confirmed, not as work. Settle the rest yourself under "Decided without asking". Commit when the frontier is empty. With no club-rule decisions open, say so and move on.
+3. **Grill open decisions.** Start this step yourself the moment step 2 commits: run the `grilling` and `domain-modeling` skills on the open decisions that are club rules (CLAUDE.md, "The owner decides club rules"), updating `GLOSSARY.md`, ADRs, the spec and later tickets as answers land. Before turning a decision into a ticket item, check whether the code already behaves that way; if it does, record it as confirmed, not as work. Settle the rest yourself under "Decided without asking". When a doc you write ranks a risk or priority for the club ("the most damaging bug", "never acceptable"), ask the owner here too, and record their answer with its date: agents size their work by that sentence. Commit when the frontier is empty. With no club-rule decisions open, say so and move on.
 4. **Retro.** Prompt the owner to run `/retro`. Apply the changes they accept, then commit.
 5. **Next.** When the ticket just resolved was the last open one under its spec, set the spec's `Status:` to `resolved`. State whether the work is ready to deploy, from the Deploy notes and any manual checks still open. Then name the next frontier ticket (its blockers all `resolved`) and give the owner the exact commands: `/clear`, then `/implement <path>`.
 
@@ -20,6 +20,8 @@ Commit directly on `main`, one commit per step, unless the owner names another b
 
 When a spec's tickets are built side by side (`/implement-spec`), each ticket gets its own worktree from `scripts/worktree.sh <branch> <integration branch>`. The built-in worktree isolation refuses this repo (a `c:` vs `C:` path mismatch). Each worktree smokes on its own port.
 
+- The integration branch gets a worktree of its own (`scripts/worktree.sh <integration branch> main`), so the owner's checkout stays on `main`.
+- Each implementer subagent's prompt points at [implementer-brief.md](implementer-brief.md) and names its ticket, worktree and integration branch.
 - The foundation ticket's notes list the shared helpers it provides (team list, record totals, grading, formatting), so the parallel tickets reuse them rather than each writing its own.
 - Run `scripts/check.sh` after every merge into the integration branch, clean merges included: two branches can each add the same function and merge without a conflict into code that no longer builds.
 

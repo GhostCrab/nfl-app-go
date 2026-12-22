@@ -18,7 +18,7 @@ When a team scores, the dashboard shows a new number and little else. Before des
 
 - [record_live.py](../../scripts/live_recorder/record_live.py): the recorder, its source check and the summary. Its header describes the file format.
 - [install.sh](../../scripts/live_recorder/install.sh): installs it as the `nfl-live-recorder` service, or removes it with `--remove`.
-- [record_live_test.py](../../scripts/live_recorder/record_live_test.py): plays a made-up game to it. `scripts/check.sh` runs only Go tests, so run this one by hand after a change.
+- [record_live_test.py](../../scripts/live_recorder/record_live_test.py): plays a made-up game to it. `scripts/check.sh` runs it when the recorder changes.
 - Recordings: `/var/lib/nfl-live-recorder` on the Pi, readable only by the owner's account.
 
 After **Reveal Time** the `dashboard` files hold club members' names and picks. Keep them on the Pi and out of git, and use only hand-built data in fixtures.
