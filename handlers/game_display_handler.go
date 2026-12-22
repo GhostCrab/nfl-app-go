@@ -54,21 +54,6 @@ func (h *GameDisplayHandler) GetGames(w http.ResponseWriter, r *http.Request) {
 	seasonStr := r.URL.Query().Get("season")
 	weekStr := r.URL.Query().Get("week")
 
-	// Handle debug datetime parameter for testing visibility (from original games.go)
-	debugDateTimeStr := r.URL.Query().Get("datetime")
-	if debugDateTimeStr != "" && h.visibilityService != nil {
-		// Parse the datetime as Pacific time (not UTC)
-		pacific, err := time.LoadLocation("America/Los_Angeles")
-		if err != nil {
-			logger.Debugf("Could not load Pacific timezone: %v", err)
-		} else {
-			if debugTime, err := time.ParseInLocation("2006-01-02T15:04", debugDateTimeStr, pacific); err == nil {
-				h.visibilityService.SetDebugDateTime(debugTime)
-				logger.Debugf("Set debug datetime to %v (parsed as Pacific time)", debugTime.Format("2006-01-02 15:04:05 MST"))
-			}
-		}
-	}
-
 	var season int
 	var err error
 
