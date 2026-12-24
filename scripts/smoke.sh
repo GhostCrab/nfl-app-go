@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Start the app the way the owner would, check it boots cleanly, render the
-# dashboard and analytics pages, call /mcp, stop it.
+# dashboard and analytics pages, call /mcp, stop it. Also starts it with no
+# database: production must exit, development must fall back to demo mode.
 #
 #   scripts/smoke.sh               member 4, this checkout's port (below)
 #   SMOKE_MEMBER=0 SMOKE_PORT=8098 scripts/smoke.sh
@@ -78,8 +79,24 @@ ENVIRONMENT=development DB_PORT=27018 DEVEL_DB_PORT=27018 SERVER_HOST=127.0.0.1 
   "$bin" >"$log" 2>&1 &
 pid=$!
 echo "posix $pid" >"$pidfile"
-cleanup() { kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$work" "$pidfile"; }
+cleanup() { kill "$pid" 2>/dev/null || true; wait 2>/dev/null || true; rm -rf "$work" "$pidfile"; }
 trap cleanup EXIT
+
+# With no database (nothing listens on port 1), production must exit so systemd
+# retries, and development falls back to demo mode. Each takes the app's 10 s
+# database timeout, so they run beside the other checks; results are read below.
+without_database() { # environment
+  local status=0
+  ENVIRONMENT="$1" DB_HOST=127.0.0.1 DB_PORT=1 DEVEL_DB_PORT=1 SERVER_HOST=127.0.0.1 \
+    SERVER_PORT=0 DEVEL_SERVER_PORT=0 BEHIND_PROXY=false USE_TLS=false MCP_DEV_ACCESS=false \
+    DEV_SAME_ORIGIN_FRAMES=false JWT_SECRET=smoke SMTP_HOST= LOG_FILE=false LOG_COLOR=false \
+    timeout 15 "$bin" >"$work/no-db-$1.log" 2>&1 || status=$?
+  echo "$status" >"$work/no-db-$1.status"
+}
+without_database production &
+no_db_production=$!
+without_database development &
+no_db_development=$!
 
 for _ in $(seq 1 90); do
   grep -q "Server starting on" "$log" && break
@@ -211,6 +228,22 @@ account=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "http://localho
 echo "signed-out account page: $account"
 [[ "$account" == "303 http://localhost:$port/login?next=/account" ]] \
   || unanswered+="a signed-out /account did not redirect to the login page"$'\n'
+
+# The two starts without a database, begun above.
+wait "$no_db_production" "$no_db_development"
+status=$(cat "$work/no-db-production.status")
+if [[ "$status" == 1 ]] && grep -q "exiting to be restarted" "$work/no-db-production.log"; then
+  echo "no database, production: exits for a restart"
+else
+  echo "no database, production: status $status"
+  unanswered+="production without a database did not exit for a restart (status $status)"$'\n'
+fi
+if grep -q "Demo server starting on" "$work/no-db-development.log"; then
+  echo "no database, development: demo mode"
+else
+  echo "no database, development: no demo mode"
+  unanswered+="development without a database did not start demo mode"$'\n'
+fi
 
 # Agent sign-in's own log: approvals, revokes, and agent hosts the hourly
 # prune deleted at boot, which previews what a deploy does to ops.

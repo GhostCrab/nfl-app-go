@@ -54,6 +54,12 @@ func main() {
 
 	db, err := database.NewMongoConnection(dbConfig)
 	if err != nil {
+		// After a reboot the app can start before Mongo does. In production,
+		// exit so systemd starts it again until the database answers; demo mode
+		// would stay up, without picks or sign-in, until someone restarted it.
+		if !cfg.App.IsDevelopment {
+			logging.Fatalf("Database connection failed, exiting to be restarted: %v", err)
+		}
 		logging.Errorf("Database connection failed: %v", err)
 		logging.Warn("Continuing without database connection...")
 

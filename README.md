@@ -253,7 +253,7 @@ When deployed as a systemd service:
 | `TLS_KEY_FILE` | `server.key` | TLS key, with `USE_TLS=true` |
 | `BEHIND_PROXY` | `true` | Running behind reverse proxy. Set `false` for local runs |
 | `DEV_SAME_ORIGIN_FRAMES` | `false` | Dev only: pages may be framed by the site itself, so an agent can view one at phone width. `SMOKE_SERVE=1` turns it on. Refused with `BEHIND_PROXY=true` or `USE_TLS=true` |
-| `ENVIRONMENT` | `development` | Environment mode |
+| `ENVIRONMENT` | `development` | Environment mode. Without a database, `production` exits so systemd restarts it; `development` serves demo mode |
 | `JWT_SECRET` | *(required)* | JWT signing secret |
 | `CURRENT_SEASON` | `2026` | NFL season year |
 | `BACKGROUND_UPDATER_ENABLED` | `true` | Poll ESPN for scores and odds |

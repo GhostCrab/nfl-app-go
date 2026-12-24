@@ -44,7 +44,7 @@ Always scope builds and vets to `.` plus the packages you touched. `go vet` also
 Two things about this wiring are easy to break:
 
 1. **Order-dependent two-phase construction.** `services.NewPickServices` ([services/pick_wiring.go](services/pick_wiring.go)) builds the pick service, parlay service, `MemoryParlayScorer` and `ClubPicks`, most of which refer to each other. `main` and every test harness call it, so wire a new pick-related service there. `main` then warms the scorer (`InitializeClubScores`), builds the handlers (`sseHandler.SetServices(...)`), and only then calls `SetBroadcaster` on the pick and parlay services, since the broadcaster is the SSE handler.
-2. **Graceful degradation to demo mode.** If the Mongo connection fails, `main` doesn't exit — it parses templates, spins up `services.NewDemoGameService()`, serves only `/` and `/games`, and returns. Demo mode has no picks, auth, or parlay scoring. Changes to the normal path often need a matching look at this early-return block.
+2. **Graceful degradation to demo mode.** If the Mongo connection fails in production, `main` exits so systemd retries it (after a reboot the app can start before Mongo). In development it parses templates, spins up `services.NewDemoGameService()`, serves only `/` and `/games`, and returns. Demo mode has no picks, auth, or parlay scoring. Changes to the normal path often need a matching look at this early-return block.
 
 Templates are parsed once at startup from `templates/*.html` plus `templates/partials/*.html`, with helpers from [templates/template_funcs.go](templates/template_funcs.go). Because they're parsed at boot, template edits need a restart (`air` handles this — it watches `.html`).
 
