@@ -487,7 +487,9 @@ def check(args):
     ok &= raw is not None
     try:
         with urllib.request.urlopen(args.app + "/events", timeout=10) as stream:
-            say(f"dashboard live updates: ok ({next(messages(stream)).get('event')})")
+            # The app opens the stream with a comment; its first message can be 30 seconds away.
+            ok &= bool(stream.readline())
+            say("dashboard live updates: ok")
     except Exception as e:
         say(f"dashboard live updates: {type(e).__name__}: {e}")
         ok = False

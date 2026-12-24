@@ -26,6 +26,7 @@ class Club:
         self.state, self.name, self.score = "pre", "STATUS_SCHEDULED", (0, 0)
         self.situation, self.plays = None, []
         self.fail = 0
+        self.quiet = 0  # seconds before a live connection's first message
         self.asked = []
         self.pushed = []
 
@@ -56,7 +57,9 @@ def serve(club):
                 self.send_response(200)
                 self.end_headers()
                 sent = 0
-                self.wfile.write(b"event: connection\ndata: hello\n\n")
+                self.wfile.write(b": connected\n\n")
+                self.wfile.flush()
+                time.sleep(club.quiet)
                 while club.state != "gone":
                     for event, data in club.pushed[sent:]:
                         self.wfile.write(f"id: {sent}\nevent: {event}\ndata: {data}\n\n".encode())
@@ -142,6 +145,13 @@ class RecorderTest(unittest.TestCase):
         self.assertIn("**no situation block**", text)
         self.assertIn("dashboard `game-state-update`: 6 0 Q1", text)
         self.assertIn("STATUS_FINAL", text)
+
+    def test_the_check_does_not_wait_for_a_first_message(self):
+        self.club.quiet = 3
+        args = mock.Mock(espn=self.url, app=self.url, season=2026, week=16, games=[GAME])
+        began = time.monotonic()
+        self.assertEqual(rl.check(args), 0)
+        self.assertLess(time.monotonic() - began, 2)
 
     def test_nothing_is_saved_before_the_game(self):
         self.club.start = rl.now() + timedelta(hours=1)
