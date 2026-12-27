@@ -48,6 +48,13 @@ A pick's strip has the same parts in its own order (clock before quarter, red zo
 - [ ] A label appearing or going reaches open pages by itself, without waiting for the score or clock to change
 - [ ] At 390px wide, the game list is no taller than today for any label, and no strip goes past two lines
 
+**One template per row** (closes [architecture-review 03](../../architecture-review/issues/03-one-template-per-row.md))
+
+- [ ] A pick row and a game row each have one template, strip included, used by both the page and live updates
+- [ ] Only live updates set `UseOOBSwap`
+- [ ] Void rendering is still tested on the page and in live updates
+- [ ] architecture-review 03 is marked resolved, pointing here
+
 **Tests**
 
 - [ ] The recorded sequences below are replayed through the app's normal update path, and what the page shows is checked at each step
@@ -55,7 +62,7 @@ A pick's strip has the same parts in its own order (clock before quarter, red zo
 
 ## Notes for the implementer
 
-**Do first:** the strip's markup exists four times, for the game list and the pick panels, each on page load and on a live update. Bring each pair together before adding to it.
+**Do first, as its own commit:** the row templates. The pick row and the game row each exist twice, once for page load and once for live updates, strip included. Merge each pair with nothing visible changing, and only then add the labels.
 
 **Remember across updates:** ESPN replaces its last play within about 20 seconds, while a score's label lasts for minutes. So the label depends on what was stored before as well as on the new response. An update rewrites a game's live details whole, which would wipe a label kept there.
 

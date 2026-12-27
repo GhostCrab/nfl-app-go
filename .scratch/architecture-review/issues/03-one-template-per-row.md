@@ -4,9 +4,9 @@
 
 **What to build:** Page and live updates render the same template, using the `UseOOBSwap` flag `user-picks-block` already takes.
 
-**Blocked by:** club-picks 03
+**Blocked by:** [live-recording 02](../../live-recording/issues/02-play-labels-in-the-live-strip.md), which builds this and closes it. Don't pick it up on its own
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 - [ ] Each row has one template
 - [ ] Void rendering is still tested on the page and in live updates
