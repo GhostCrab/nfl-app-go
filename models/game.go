@@ -37,6 +37,12 @@ type GameStatus struct {
 	IsRedZone             bool   `json:"isRedZone" bson:"isRedZone"`                                             // Whether team is in red zone
 	HomeTimeouts          int    `json:"homeTimeouts" bson:"homeTimeouts"`                                       // Home team timeouts remaining
 	AwayTimeouts          int    `json:"awayTimeouts" bson:"awayTimeouts"`                                       // Away team timeouts remaining
+
+	DriveResult  DriveResult `json:"-" bson:"driveResult,omitempty"`  // How the last play's drive ended, once it has
+	EndedQuarter int         `json:"-" bson:"endedQuarter,omitempty"` // The quarter that just ended, during the break after it; 0 otherwise
+	Label        *PlayLabel  `json:"-" bson:"label,omitempty"`        // Read it through Game.PlayLabel
+	PlayStart    *PlayStart  `json:"-" bson:"playStart,omitempty"`    // What the next update needs to work out the label
+	ESPNPlay     *ESPNPlay   `json:"-" bson:"-"`                      // Only on a game just read from ESPN
 }
 
 // Game represents an NFL game with scores and metadata
@@ -271,29 +277,6 @@ func (g *Game) GetGameClock() string {
 
 	// Return regular clock display
 	return g.Status.DisplayClock
-}
-
-// GetPossessionString returns formatted possession information like "NYG 1st & 10 at NYG 25"
-func (g *Game) GetPossessionString() string {
-	if !g.HasStatus() || g.Status.Possession == "" {
-		return ""
-	}
-
-	parts := []string{}
-	if g.Status.Possession != "" {
-		parts = append(parts, g.Status.Possession)
-	}
-	if g.Status.ShortDownDistanceText != "" {
-		parts = append(parts, g.Status.ShortDownDistanceText)
-	}
-	if g.Status.PossessionText != "" {
-		parts = append(parts, fmt.Sprintf("at %s", g.Status.PossessionText))
-	}
-
-	if len(parts) > 0 {
-		return strings.Join(parts, " ")
-	}
-	return ""
 }
 
 // IsModernSeason returns true for seasons that use daily scoring (2025+)

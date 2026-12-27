@@ -10,7 +10,7 @@
 {{/* A game's row and the strip under it, for the page and for live updates.
      UseOOBSwap, set only by the SSE handler, swaps both in out of band. */}}
 {{define "game-row"}}
-{{with .Game}}
+{{with $game := .Game}}
 <div class="game-row inline-game {{if eq .State "in_play"}}in-progress{{else}}{{.State}}{{end}}" id="game-{{.ID}}"{{if $.UseOOBSwap}} hx-swap-oob="true"{{end}}{{if $.DisplayIDTooltips}} title="Game ID: {{.ID}}"{{end}}>
     <div class="game-matchup">
         <div class="matchup-team">
@@ -67,17 +67,22 @@
 <div class="live-game-expansion {{if ne .State "in_play"}}hidden{{end}}" id="game-expansion-{{.ID}}"{{if $.UseOOBSwap}} hx-swap-oob="true"{{end}}>
     <!-- Game Clock and Quarter -->
     <span class="status-item game-clock" id="game-time-{{.ID}}">
+        {{if .QuarterBreak}}{{.QuarterBreak}}{{else}}
         {{if eq .Quarter 5}}OT{{else if eq .Quarter 6}}2OT{{else}}Q{{.Quarter}}{{end}}
         {{if .HasStatus}}{{if ne .GetGameClock ""}} {{.GetGameClock}}{{end}}{{end}}
+        {{end}}
     </span>
 
-    <!-- Game Status and Possession -->
-    {{if .HasStatus}}
-        {{$possessionStr := .GetPossessionString}}
-        {{if ne $possessionStr ""}}
-            <span class="status-divider"> || </span>
-            <span class="status-item" id="possession-{{.ID}}">{{$possessionStr}}</span>
-        {{end}}
+    <!-- Play Label -->
+    {{with .PlayLabel}}
+        <span class="status-divider"> || </span>
+        <span class="status-item play-label">{{.Text}}</span>
+    {{end}}
+
+    <!-- Down and distance -->
+    {{with .DownAndDistance}}
+        <span class="status-divider"> || </span>
+        <span class="status-item" id="possession-{{$game.ID}}">{{.}}</span>
     {{end}}
 
     {{if or (.HasOdds) (.HasStatus)}}
@@ -88,11 +93,9 @@
     {{template "ou-projection-status" .}}
 
     <!-- Red Zone Indicator -->
-    {{if .HasStatus}}
-        {{if .Status.IsRedZone}}
-            <span class="status-divider"> || </span>
-            <span class="status-item" style="color: #e74c3c; font-weight: bold;">RED ZONE</span>
-        {{end}}
+    {{if .InRedZone}}
+        <span class="status-divider"> || </span>
+        <span class="status-item" style="color: #e74c3c; font-weight: bold;">Red zone</span>
     {{end}}
 </div>
 {{end}}
@@ -186,19 +189,19 @@
     {{$currentTotalFloat := float64 $currentTotal}}
     {{$overUnder := .Odds.OU}}
     {{if ge $currentTotalFloat $overUnder}}
-        <span class="status-item ou-current" style="color: #e74c3c; font-weight: bold;">OVER</span>
+        <span class="status-item ou-current" style="color: #e74c3c; font-weight: bold;">Over</span>
     {{else}}
         {{/* Check if game is trending over or under based on projection */}}
         {{if .HasStatus}}
             {{$projectedTotal := projectFinalScore .HomeScore .AwayScore .Quarter .GetGameClock}}
             {{if ge $projectedTotal $overUnder}}
-                <span class="status-item ou-current" style="color: #ff9800; font-weight: bold;">trending OVER ({{printf "%.0f" $projectedTotal}})</span>
+                <span class="status-item ou-current" style="color: #ff9800; font-weight: bold;">trending over ({{printf "%.0f" $projectedTotal}})</span>
             {{else}}
-                <span class="status-item ou-current">trending UNDER ({{printf "%.0f" $projectedTotal}})</span>
+                <span class="status-item ou-current">trending under ({{printf "%.0f" $projectedTotal}})</span>
             {{end}}
         {{else}}
             {{/* Without game status, assume trending under if below total */}}
-            <span class="status-item ou-current">trending UNDER ({{$overUnder}})</span>
+            <span class="status-item ou-current">trending under ({{$overUnder}})</span>
         {{end}}
     {{end}}
 {{end}}

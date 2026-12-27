@@ -176,3 +176,61 @@ func pointers(picks []models.Pick) []*models.Pick {
 	}
 	return out
 }
+
+// A Play Label that appears or goes reaches every open dashboard by itself, with
+// the score and the clock unchanged: in the game's strip, and in the strip of
+// each pick on it. Everyone is sent what their page would show, and nobody is
+// sent a row on the hidden Monday game.
+func TestALabelReachesOpenDashboardsByItself(t *testing.T) {
+	club := newLiveClub(t, at(afterSundayReveal))
+	club.seedPicks(t, memberID, on(memberID, sunNYJatBUF, "BUF"), under(memberID))
+	game := sundayGames(models.GameStateInPlay)[1]
+	game.Quarter = 2
+	game.Status = &models.GameStatus{DisplayClock: "8:08", Possession: "BUF", ShortDownDistanceText: "1st & 10", PossessionText: "NYJ 12", Down: 1, IsRedZone: true}
+	club.seedGames(t, game)
+	a := club.audience(t)
+	settle := a.watch(t)
+
+	const pickStrips = 3 // member 1's Spread and Over/Under Picks, and member 2's Spread Pick
+	for _, step := range []struct {
+		name   string
+		change func(*models.GameStatus)
+		label  string // in every strip sent
+		down   string // beside it
+		red    bool
+	}{
+		{"a turnover", func(s *models.GameStatus) { s.Label = &models.PlayLabel{Kind: models.PlayInterception, Team: "BUF"} }, "Interception BUF", ">1st &amp; 10 at NYJ 12<", true},
+		{"the next play", func(s *models.GameStatus) { s.Label = nil }, "", ">BUF 1st &amp; 10 at NYJ 12<", true},
+		{"a score", func(s *models.GameStatus) { s.Label = &models.PlayLabel{Kind: models.PlayTouchdown, Team: "BUF"} }, "Touchdown BUF", "", false},
+		{"the score taken back", func(s *models.GameStatus) {
+			s.Label = &models.PlayLabel{Kind: models.PlayTouchdown, WipedOut: true}
+		}, "Touchdown wiped out", "", false},
+	} {
+		step.change(game.Status)
+		club.seedGames(t, game)
+		settle()
+		a.each(t, func(l listener, sent []message) {
+			if want := gameRow + " " + pickRows; events(sent) != want {
+				t.Fatalf("%s: %s was sent %q; want %q", step.name, l.who, events(sent), want)
+			}
+			// A row and its strip are swapped in separately.
+			if game, picks := len(targets(sent[0].data)), len(targets(sent[1].data)); game != 2 || picks != 2*pickStrips {
+				t.Errorf("%s: %s was sent %d elements of the game and %d of its picks; want 2 and %d", step.name, l.who, game, picks, 2*pickStrips)
+			}
+			all, strips := data(sent), 1+pickStrips
+			if got := strings.Count(all, `play-label">`+step.label+`<`); step.label != "" && got != strips || step.label == "" && strings.Contains(all, "play-label") {
+				t.Errorf("%s: %s was sent %q %d times; want it in %d strips", step.name, l.who, step.label, got, strips)
+			}
+			if step.down != "" && strings.Count(all, step.down) != strips || step.down == "" && strings.Contains(all, "1st &amp; 10") {
+				t.Errorf("%s: %s was sent the down wrong; want %q in %d strips", step.name, l.who, step.down, strips)
+			}
+			if got := strings.Contains(all, "Red zone"); got != step.red {
+				t.Errorf("%s: %s was sent a red zone: %t; want %t", step.name, l.who, got, step.red)
+			}
+			if len(picksOn(all, monKCatDEN)) != 0 {
+				t.Errorf("%s: %s was sent rows on the Monday game", step.name, l.who)
+			}
+			checkMatchesPage(t, l, sent, dashboardPage(t, club.dashboard(t), l.page(week), l.id))
+		})
+	}
+}

@@ -470,18 +470,19 @@ This prevents the picks-container from becoming empty during week switching.
         </div>
         <!-- Always present pick expansion, visibility controlled by state -->
         <div class="live-pick-expansion {{if ne $game.State "in_play"}}hidden{{end}}" id="live-expansion-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}"{{if .UseOOBSwap}} hx-swap-oob="true"{{end}}>
-            <span class="game-clock" id="game-time-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}">{{$game.GetGameClock}} {{if eq $game.Quarter 5}}OT{{else if eq $game.Quarter 6}}2OT{{else}}Q{{$game.Quarter}}{{end}}</span>
+            <span class="game-clock" id="game-time-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}">{{if $game.QuarterBreak}}{{$game.QuarterBreak}}{{else}}{{$game.GetGameClock}} {{if eq $game.Quarter 5}}OT{{else if eq $game.Quarter 6}}2OT{{else}}Q{{$game.Quarter}}{{end}}{{end}}</span>
 
-            {{if $game.HasStatus}}
-                {{$possessionStr := $game.GetPossessionString}}
-                {{if ne $possessionStr ""}}
-                    <span class="status-divider"> || </span>
-                    <span class="game-possession" id="possession-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}">{{$possessionStr}}</span>
-                {{end}}
-                {{if and $game.HasStatus $game.Status.IsRedZone}}
-                    <span class="status-divider"> || </span>
-                    <span class="red-zone-indicator">RED ZONE</span>
-                {{end}}
+            {{with $game.PlayLabel}}
+                <span class="status-divider"> || </span>
+                <span class="play-label">{{.Text}}</span>
+            {{end}}
+            {{with $game.DownAndDistance}}
+                <span class="status-divider"> || </span>
+                <span class="game-possession" id="possession-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}">{{.}}</span>
+            {{end}}
+            {{if $game.InRedZone}}
+                <span class="status-divider"> || </span>
+                <span class="red-zone-indicator">Red zone</span>
             {{end}}
 
             {{/* Show O/U projection for O/U picks only */}}

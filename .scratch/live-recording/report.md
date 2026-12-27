@@ -64,6 +64,7 @@ A phone has no room for a line of play text: it made a list of five live games a
 - **Where it goes:** straight after the clock. After a score or a wiped-out score it takes the place of the down. After a turnover or a miss the new down follows it. The down drops its team name when the label already gives it.
 - **Through the ad break:** a timeout doesn't replace the label. An extra point or two-point try doesn't change it.
 - **Missing descriptions:** when ESPN never describes a score, its result for the drive and the score itself supply the label.
+- **Nothing is deduced (owner, 2026-12-27):** when ESPN doesn't report a play, the strip doesn't work out what happened. A label comes from ESPN's last play or its result for the drive, and holds until ESPN reports something else.
 - **Score taken back:** labelled only when ESPN's text says why. A score that dips and returns, like the halftime glitch, gets no label.
 - **Look:** bold, in the strip's normal text colour. Colour stays reserved for red zone, trending over and pick results.
 - **No all caps in the strip:** "Red zone", "trending over", "trending under", "Over". The rest of the page stays as it is.

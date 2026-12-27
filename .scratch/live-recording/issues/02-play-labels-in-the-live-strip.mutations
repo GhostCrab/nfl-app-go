@@ -1,0 +1,84 @@
+# Rules of ticket 02. Run: scripts/mutate.sh -f <this file>
+updates label the plays	services/background_updater.go	\tlabelPlays(games, existingGameMap)\n		./services
+a label outlives a response with no last play	services/play_labels.go	now.Status.Label = before.PlayLabel()\n\t\t\tcontinue	continue	./services
+a timeout is a break	services/play_labels.go	"timeout"	"nothing like this"	./services
+a two-minute warning is a break	services/play_labels.go	"two-minute warning"	"nothing like this"	./services
+a coin toss is a break	services/play_labels.go	"coin toss"	"nothing like this"	./services
+an extra point is a break	services/play_labels.go	"extra point"	"nothing like this"	./services
+a two-point try is a break	services/play_labels.go	"two point"	"nothing like this"	./services
+a defensive two-point return is a break	services/play_labels.go	"2pt"	"nothing like this"	./services
+a blocked extra point is a break	services/play_labels.go	" pat"	"nothing like this"	./services
+the end of a quarter is a break	services/play_labels.go	strings.HasPrefix(name, "end ")	false	./services
+a miss names the team that kicked	services/play_labels.go	label(models.PlayMissedFieldGoal, play.StartTeam)	label(models.PlayMissedFieldGoal, play.Team)	./services
+a blocked field goal is a miss	services/play_labels.go	(strings.Contains(name, "missed") || strings.Contains(name, "blocked"))	strings.Contains(name, "missed")	./services
+an interception names who caught it	services/play_labels.go	return label(models.PlayInterception, play.Team)	return label(models.PlayInterception, play.StartTeam)	./services
+a sack-fumble is a fumble recovery	services/play_labels.go	, strings.Contains(name, "opp fumble")		./services
+a muffed punt is a fumble recovery	services/play_labels.go	strings.Contains(name, "(opponent)"), 		./services
+a score names the side whose points rose	services/play_labels.go	\tcase away:\n\t\treturn &models.PlayLabel{Kind: kind, Team: now.Away}	\tcase away:\n\t\treturn &models.PlayLabel{Kind: kind, Team: now.Home}	./services
+the break before the next quarter names the one that ended	services/espn.go	\t\tquarter--\n		./services
+a quarter break shows before the clock reaches 0:00	services/espn.go	last.Type.Text != "End Period" && last	last	./services
+halftime is not a quarter break	services/espn.go	if quarter == 1 || quarter == 3	if quarter == 1 || quarter == 2 || quarter == 3	./services
+only a live game has a label	models/play_label.go	!g.IsInProgress() || !g.HasStatus()	!g.HasStatus()	./models
+a lone team name is not a down	models/play_label.go	 || g.Status.ShortDownDistanceText == ""		./models
+a score takes the place of the down	models/play_label.go	label.IsScore() || label.WipedOut	label.WipedOut	./models
+a wiped-out score takes the place of the down	models/play_label.go	label.IsScore() || label.WipedOut	label.IsScore()	./models
+the down leaves out the team the label names	models/play_label.go	label.Team == g.Status.Possession	false	./models
+the red zone needs a down to play	models/play_label.go	g.DownAndDistance() != "" && 	g.HasStatus() && 	./models
+the game strip shows the label	templates/partials/games.html	{{with .PlayLabel}}	{{with false}}	./handlers ./services
+the pick strip shows the label	templates/dashboard.html	{{with $game.PlayLabel}}	{{with false}}	./handlers ./services
+the game strip names a quarter break	templates/partials/games.html	{{if .QuarterBreak}}{{.QuarterBreak}}	{{if false}}{{.QuarterBreak}}	./handlers ./services
+the pick strip names a quarter break	templates/dashboard.html	{{if $game.QuarterBreak}}	{{if false}}	./handlers ./services
+the game strip shows a real red zone only	templates/partials/games.html	{{if .InRedZone}}	{{if and .HasStatus .Status.IsRedZone}}	./handlers ./services
+the pick strip shows a real red zone only	templates/dashboard.html	{{if $game.InRedZone}}	{{if and $game.HasStatus $game.Status.IsRedZone}}	./handlers ./services
+the projection at a quarter break reads the real clock	templates/partials/games.html	.Quarter .GetGameClock}}\n            {{if ge	.Quarter .QuarterBreak}}\n            {{if ge	./handlers ./services
+a live update swaps in the game row	templates/partials/games.html	id="game-{{.ID}}"{{if $.UseOOBSwap}}	id="game-{{.ID}}"{{if false}}	./handlers
+a live update swaps in the game strip	templates/partials/games.html	id="game-expansion-{{.ID}}"{{if $.UseOOBSwap}}	id="game-expansion-{{.ID}}"{{if false}}	./handlers
+a live update swaps in the pick row	templates/dashboard.html	id="pick-item-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}"{{if .UseOOBSwap}}	id="pick-item-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}"{{if false}}	./handlers
+a live update swaps in the pick strip	templates/dashboard.html	id="live-expansion-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}"{{if .UseOOBSwap}}	id="live-expansion-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}"{{if false}}	./handlers
+the page swaps in no game row	templates/partials/games.html	"UseOOBSwap" false	"UseOOBSwap" true	./handlers
+the page swaps in no pick row	templates/dashboard.html	{{template "unified-pick-item" dict "Pick" . "Games" $games "UseOOBSwap" false}}\n{{end}}\n</div>\n</div>\n{{end}}\n{{end}}\n{{end}}	{{template "unified-pick-item" dict "Pick" . "Games" $games "UseOOBSwap" true}}\n{{end}}\n</div>\n</div>\n{{end}}\n{{end}}\n{{end}}	./handlers
+a changed label reaches open pages	services/change_stream.go	, changed("status"),	,	./handlers
+a label is remembered from the stored game	services/play_labels.go	play, old := now.Status.ESPNPlay, before.PlayLabel()\n\tif !isBreak	play, old := now.Status.ESPNPlay, (*models.PlayLabel)(nil)\n\tif !isBreak	./services
+the latest play is remembered	services/play_labels.go	now.Status.PlayStart = before.Status.PlayStart		./services
+points count from when the latest play appeared	services/play_labels.go	(start == nil || start.PlayID != play.ID)	start == nil	./services
+points count from the update before the latest play	services/play_labels.go	AwayPoints: before.AwayScore, HomePoints: before.HomeScore	AwayPoints: now.AwayScore, HomePoints: now.HomeScore	./services
+a break does not start a play	services/play_labels.go	!isBreak(play) && (start == nil	(start == nil	./services
+a score label stays through its drive	services/play_labels.go	if old.IsScore() && now.Status.DriveResult.Scored() {	if false {	./services
+a penalty between downs is not a play	services/play_labels.go	case play.Type == "Penalty" && (old.IsScore() || now.Status.ShortDownDistanceText == ""):	case false:	./services
+a penalty before the kickoff is not a play, whatever down ESPN shows	services/play_labels.go	(old.IsScore() || now.Status.ShortDownDistanceText == "")	now.Status.ShortDownDistanceText == ""	./services
+a penalty with a down to play ends a turnover label	services/play_labels.go	play.Type == "Penalty" && (old.IsScore() || now.Status.ShortDownDistanceText == "")	play.Type == "Penalty"	./services
+the next play ends a label	services/play_labels.go	return nil // the next play	return old	./services
+a score that leaves without a reason loses its label	services/play_labels.go	case old.IsScore() && pointsLost(before, now) >= old.Kind.Points():	case false:	./services
+two points are a safety	services/play_labels.go	play.Points == 2:	false:	./services
+three points are a field goal	services/play_labels.go	play.Points == 3:	false:	./services
+six points are a touchdown whatever the play	services/play_labels.go	play.Points >= 6:	false:	./services
+a touchdown names the team that scored	services/play_labels.go	label(models.PlayTouchdown, play.Team)	label(models.PlayTouchdown, play.StartTeam)	./services
+a safety names the team that scored	services/play_labels.go	label(models.PlaySafety, play.Team)	label(models.PlaySafety, play.StartTeam)	./services
+a fumbled kickoff is a fumble recovery	services/play_labels.go	if name == "kickoff" {	if false {	./services
+an earlier play is not credited with the turnover	services/play_labels.go	if changedHands && play.Team	if play.Team	./services
+a turnover needs a team	services/play_labels.go	play.Team != "" && (kind	(kind	./services
+a drive result needs its points	services/play_labels.go	case home:	case true:	./services
+after an outage the team in the last play scored	services/play_labels.go	case away && home:	case false:	./services
+a turnover never described names who has the ball	services/play_labels.go	return &models.PlayLabel{Kind: kind, Team: hasBall}	return &models.PlayLabel{Kind: kind, Team: now.Away}	./services
+a miss never described names the other side	services/play_labels.go	if hasBall == now.Home {	if hasBall != now.Home {	./services
+a turnover never described needs someone on the ball	services/play_labels.go	if hasBall == "" {	if false {	./services
+a score that stands again is not wiped out	services/play_labels.go	if play.Points > 0 {	if false {	./services
+a wiped-out score keeps its label when reworded	services/play_labels.go	if old != nil && old.WipedOut && old.PlayID == play.ID {	if false {	./services
+a penalty text says why	services/play_labels.go	!strings.Contains(play.Text, "NULLIFIED") && 		./services
+a review text says why	services/play_labels.go	 && !strings.Contains(play.Text, "REVERSED")		./services
+only a text that says why wipes out a score	services/play_labels.go	if !strings.Contains(play.Text, "NULLIFIED") && !strings.Contains(play.Text, "REVERSED") {	if false {	./services
+how a drive ended is stored	services/espn.go	game.Status.DriveResult = models.DriveResult(situation.LastPlay.Drive.Result)		./services
+a quarter under way is not a break	services/espn.go	\t\treturn 0 // the next quarter is under way		./services
+the clock can lag behind the end of a quarter	services/espn.go	strings.HasPrefix(status.DisplayClock, "0:")	false	./services
+a scored drive has no down to play	models/play_label.go	 || g.Status.DriveResult.Scored() {	 {	./models
+a safety on a fumble is a safety	models/play_label.go	strings.HasSuffix(result, "SF")	result == "SF"	./models
+a return touchdown is a touchdown	models/play_label.go	strings.HasSuffix(result, "TD")	result == "TD"	./models
+a blocked field goal ends the drive in a miss	models/play_label.go	, strings.HasPrefix(result, "BLOCKED FG")		./models
+another result for the drive replaces a label	services/play_labels.go	(otherDrive || old.IsScore()	(old.IsScore()	./services
+a turnover reported after a score replaces it	services/play_labels.go	(otherDrive || old.IsScore() || 	(otherDrive || 	./services
+a turnover reported for the other team replaces a label	services/play_labels.go	 || old.Team != reported.Team)	)	./services
+a described turnover keeps its name	services/play_labels.go	reported != nil && (otherDrive || old.IsScore() || old.Team != reported.Team)	reported != nil	./services
+a new drive ends a label	services/play_labels.go	case otherDrive && !old.WipedOut:	case false:	./services
+a wiped-out score's drive goes on	services/play_labels.go	case otherDrive && !old.WipedOut:	case otherDrive:	./services
+only the labelled score is wiped out	services/play_labels.go	if old.IsScore() && (old.PlayID == play.ID || pointsLost(before, now) >= old.Kind.Points()) {	if old.IsScore() {	./services
+a score ESPN never described can be wiped out	services/play_labels.go	(old.PlayID == play.ID || pointsLost(before, now) >= old.Kind.Points())	old.PlayID == play.ID	./services

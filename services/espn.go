@@ -103,10 +103,31 @@ type ESPNSituation struct {
 
 // ESPNLastPlay represents the last play in a game
 type ESPNLastPlay struct {
-	ID          string `json:"id,omitempty"`
-	Text        string `json:"text,omitempty"`
-	ScoreValue  int    `json:"scoreValue,omitempty"`
-	StatYardage int    `json:"statYardage,omitempty"`
+	ID          string        `json:"id,omitempty"`
+	Type        ESPNPlayType  `json:"type"`
+	Text        string        `json:"text,omitempty"`
+	ScoreValue  int           `json:"scoreValue,omitempty"`
+	StatYardage int           `json:"statYardage,omitempty"`
+	Team        ESPNPlayTeam  `json:"team"` // has the ball when the play ends
+	Start       ESPNPlayStart `json:"start"`
+	Drive       ESPNPlayDrive `json:"drive"`
+}
+
+type ESPNPlayType struct {
+	Text string `json:"text,omitempty"` // such as "Passing Touchdown" or "Official Timeout"
+}
+
+type ESPNPlayTeam struct {
+	ID string `json:"id,omitempty"`
+}
+
+type ESPNPlayStart struct {
+	Team ESPNPlayTeam `json:"team"`
+}
+
+// ESPNPlayDrive is the drive a play belongs to. Result is empty until it ends.
+type ESPNPlayDrive struct {
+	Result string `json:"result,omitempty"`
 }
 
 // ESPN Odds API response structures
@@ -326,6 +347,10 @@ func (e *ESPNService) convertEvent(event ESPNEvent) models.Game {
 			situation.IsRedZone,             // isRedZone
 		)
 
+		game.Status.ESPNPlay = espnPlay(situation.LastPlay)
+		game.Status.DriveResult = models.DriveResult(situation.LastPlay.Drive.Result)
+		game.Status.EndedQuarter = endedQuarter(event.Status, situation.LastPlay)
+
 		// Debug logging for halftime detection
 		if event.ID == "401772510" {
 			e.logger.Debugf("Game %s DEBUG - Period=%d, DisplayClock=%s, StatusName=%s, StatusDesc=%s",
@@ -348,6 +373,48 @@ func (e *ESPNService) convertEvent(event ESPNEvent) models.Game {
 	}
 
 	return game
+}
+
+// espnPlay is ESPN's last play, or nil when the response has none.
+func espnPlay(play ESPNLastPlay) *models.ESPNPlay {
+	if play.ID == "" {
+		return nil
+	}
+	team := func(id string) string {
+		number, _ := strconv.Atoi(id)
+		abbr, _ := models.TeamAbbreviation(number)
+		return abbr
+	}
+	return &models.ESPNPlay{
+		ID:        play.ID,
+		Type:      play.Type.Text,
+		Text:      play.Text,
+		Points:    play.ScoreValue,
+		Team:      team(play.Team.ID),
+		StartTeam: team(play.Start.Team.ID),
+	}
+}
+
+// endedQuarter is the quarter whose end is the latest thing to have happened, or
+// 0. ESPN shows the ended quarter at 0:00 for up to 40 seconds, or not at all,
+// then the next one at 15:00 (10:00 in overtime) until its first play. The second
+// quarter is left out: that break is halftime.
+func endedQuarter(status ESPNStatus, last ESPNLastPlay) int {
+	quarter := status.Period
+	switch {
+	case status.DisplayClock == "0:00":
+	case last.Type.Text != "End Period" && last.Type.Text != "End of Regulation":
+		return 0
+	case strings.HasPrefix(status.DisplayClock, "0:"): // the clock lags behind the play
+	case status.DisplayClock == "15:00", quarter > 4 && status.DisplayClock == "10:00":
+		quarter--
+	default:
+		return 0 // the next quarter is under way
+	}
+	if quarter == 1 || quarter == 3 || quarter == 4 {
+		return quarter
+	}
+	return 0
 }
 
 // getTeamAbbrFromID converts ESPN team ID to team abbreviation

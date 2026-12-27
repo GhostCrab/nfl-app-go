@@ -149,6 +149,7 @@ func (bu *BackgroundUpdater) updateGames() {
 		existingGameMap[game.ID] = *game
 	}
 	keepStoredStateWhereUnknown(games, existingGameMap)
+	labelPlays(games, existingGameMap)
 
 	// Always write all games to database - let MongoDB change streams detect actual changes
 	var gamesToUpdate []*models.Game

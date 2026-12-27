@@ -969,6 +969,12 @@ a.user-info[aria-current="page"] {
     white-space: nowrap;
 }
 
+/* What just happened in a live game: bold, in the strip's own colour */
+.play-label {
+    font-weight: bold;
+    white-space: nowrap;
+}
+
 .red-zone-indicator {
     color: #f44336;
     font-weight: bold;
