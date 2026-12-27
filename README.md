@@ -489,7 +489,7 @@ When transitioning to a new NFL season (e.g., 2026 → 2027), follow these steps
 The following components will automatically use the new season from `CURRENT_SEASON`:
 - Analytics season dropdown, and the arrow-key and swipe season navigation on the dashboard and analytics pages
 - Club score initialization at startup (every season with data, through the new one)
-- Legacy imports (`cmd/full_database_refresh`, `cmd/import_legacy`), which skip any season without a legacy-dbs file
+- The legacy import (`cmd/import_legacy`), which skips any season without a legacy-dbs file
 - Game display and odds details pages
 - Background game updates and odds enrichment
 - Pick reminder emails

@@ -31,7 +31,7 @@ go test ./models/ -run TestCurrentWeekRollsForwardWhenAWeekFinishes -v   # singl
 
 `scripts/check.sh` is the source of truth for what "passing" means. The pre-commit hook runs it on staged files once a clone has `git config core.hooksPath .githooks`. Review standards live in [CODING_STANDARDS.md](CODING_STANDARDS.md).
 
-**Each CLI tool is its own package under `cmd/`**, built and run by path: `go run ./cmd/manual_backup`, `go build -o scripts/restore_backup ./cmd/restore_backup`. Build them to check them, and leave running them to the owner: `.env` points them at the ops database, and most write to it without asking (`clear_database` and `full_database_refresh` delete every game and pick). `scripts/` holds only shell and Python.
+**Each CLI tool is its own package under `cmd/`**, built and run by path: `go run ./cmd/manual_backup`, `go build -o scripts/restore_backup ./cmd/restore_backup`. Build them to check them, and leave running them to the owner: `.env` points them at the ops database, and `import_legacy` writes to it without asking. `scripts/` holds only shell and Python.
 
 `go build ./...` succeeds, so a failure is yours. `scripts/check.sh` doesn't compile `cmd/` yet (codebase-cleanup ticket 05), so run `go build ./...` yourself after changing a tool or anything a tool calls. `go vet ./...` emits pre-existing warnings (unkeyed `primitive.E` literals, IPv6 address formats in `email_service.go`); don't read those as regressions.
 

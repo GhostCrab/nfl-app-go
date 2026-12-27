@@ -63,3 +63,9 @@ Keep `manual_backup` and `restore_backup` (deployed) and `import_legacy` (skips 
 - `scripts/check.sh` still doesn't compile `cmd/`: ticket 05.
 
 **Open decisions.** Which of the five candidates to delete. None is a club rule, and nothing here changes what a member sees.
+
+**Open decisions settled 2026-12-27** (the owner said yes):
+
+1. Deleted `color_demo`, `fix_indexes`, `clear_database` and `full_database_refresh`. `force_update_odds` stays, since a week's odds could need repairing again. `cmd/` now holds it, `import_legacy`, `manual_backup` and `restore_backup`.
+2. No tool now re-imports a season whose picks are already stored: `import_legacy` skips it.
+3. No GLOSSARY.md or ADR changes. No club rule was open.
