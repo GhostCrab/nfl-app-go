@@ -49,22 +49,30 @@ Descriptions get corrected too. One interception was first returned 14 yards fro
 
 Not seen in these games: overtime, a delay, a postponement, a safety, or a defensive or kick-return touchdown.
 
-## What I recommend
+## What we'll build (owner, 2026-12-26)
 
-I'd build the first two now.
+A phone has no room for a line of play text: it made a list of five live games a third taller. Instead a short **Play Label** (GLOSSARY.md) goes in the strip that already sits under each live game and each live pick.
 
-1. **Show what just happened.** Add a line to each live game with ESPN's last play, and make scores and turnovers stand out:
-   > **Touchdown GB** · J.Love pass deep right to M.Golden for 22 yards · extra point next
+| Moment | Label | Stays until |
+|---|---|---|
+| Touchdown, field goal, safety | **Touchdown GB**, **Field goal PHI**, **Safety DEN** | the kickoff has been played |
+| Interception, lost fumble | **Interception SEA**, **Fumble recovery DEN** | the next play |
+| Missed or blocked field goal | **Missed field goal HOU** | the next play |
+| Score taken back | **Field goal wiped out**, **Touchdown wiped out** | the next play |
 
-   - With no description, it falls back on the drive's result: "Field goal PHI".
-   - A score taken back says so: "Field goal wiped out by a penalty".
-   - Corrected text replaces the old text without announcing the play again.
-   - Labels are bold, never all caps (owner, 2026-12-26).
-2. **Fix RED ZONE.** Show it only when there is a down to play and the drive hasn't already ended in a score. On these games that removes all 73 wrong minutes and another 3½ where ESPN sent a made-up down.
-3. **Label quarter breaks.** "End of Q1" in place of "Q1 0:00".
-4. **Extras, already in the same response:** the drive so far ("8 plays, 47 yards, 4:43"), each team's chance of winning, and timeouts left. I'd wait and see whether the last-play line is enough.
+- **Which team:** a turnover names the team that ends up with the ball, a score the team that scored, and a miss the team that kicked.
+- **Where it goes:** straight after the clock. After a score or a wiped-out score it takes the place of the down. After a turnover or a miss the new down follows it. The down drops its team name when the label already gives it.
+- **Through the ad break:** a timeout doesn't replace the label. An extra point or two-point try doesn't change it.
+- **Missing descriptions:** when ESPN never describes a score, its result for the drive and the score itself supply the label.
+- **Score taken back:** labelled only when ESPN's text says why. A score that dips and returns, like the halftime glitch, gets no label.
+- **Look:** bold, in the strip's normal text colour. Colour stays reserved for red zone, trending over and pick results.
+- **No all caps in the strip:** "Red zone", "trending over", "trending under", "Over". The rest of the page stays as it is.
+- **Red zone:** shown only when there is a down to play and the drive hasn't already ended in a score. On these games that removes all 73 wrong minutes, and another 3½ where ESPN sent a made-up down.
+- **Quarter breaks:** "End of Q1" in place of "Q1 0:00", with the next down still shown. Halftime stays as it is.
 
-**Leave alone:** the polling rate, and the per-game feed.
+Checked with mocked-up pages at phone width, using the site's own styles: the game list stays the same height for every label. On a pick panel, a fumble recovery or missed field goal takes a second line on a spread pick until the next play. Nothing takes a third.
+
+An ordinary play shows no text. Not building for now: play descriptions, drive summaries, chance of winning, timeouts left, or labels for agents. The polling rate and the per-game feed stay as they are.
 
 ## Looking closer
 

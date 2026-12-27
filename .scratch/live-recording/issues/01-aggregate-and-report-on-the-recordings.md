@@ -13,12 +13,12 @@ The recordings are on the Pi in `/var/lib/nfl-live-recorder`. Run the script the
 - [x] Its overview of all four games is short enough for an agent to read whole
 - [x] Its tests use hand-built data, like `record_live_test.py`
 - [x] The report answers each question under "For the agent who reads it" in the spec, with real examples
-- [ ] The report recommends dashboard changes, and the owner chooses which become tickets. No dashboard code changes in this ticket
+- [x] The report recommends dashboard changes, and the owner chooses which become tickets. No dashboard code changes in this ticket
 - [ ] Once the owner is done with it, the recorder is removed with `sudo scripts/live_recorder/install.sh --remove`, which the owner runs. The recordings stay
 
 ## Comments
 
-**2026-12-26.** Built and reported. What is left is the owner's: choose which recommendations in [the report](../report.md) become tickets, then remove the recorder.
+**2026-12-26.** Built and reported. The owner has since chosen what to build: see "What we'll build" in [the report](../report.md). What is left is theirs: removing the recorder.
 
 **Built:** `scripts/live_recorder/analyze_live.py` (`overview`, `plays`, `fields`, `moment`) and its tests, which `scripts/check.sh` now runs beside the recorder's. It was run on the Pi from a temporary folder, since removed. All four games were recorded whole; the longest gap on either feed was 14 seconds.
 
