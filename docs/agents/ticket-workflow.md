@@ -14,7 +14,9 @@ Tickets under `.scratch/<feature>/issues/` are worked one per session in a fixed
 4. **Retro.** Prompt the owner to run `/retro`. Apply the changes they accept, then commit.
 5. **Next.** When the ticket just resolved was the last open one under its spec, set the spec's `Status:` to `resolved`. State whether the work is ready to deploy, from the Deploy notes and any manual checks still open. Then name the next frontier ticket (its blockers all `resolved`) and give the owner the exact commands: `/clear`, then `/implement <path>`.
 
-Commit directly on `main`, one commit per step, unless the owner names another branch. The pre-commit hook runs `scripts/check.sh --staged`; fix what it reports rather than bypassing it. Pushing belongs to the owner.
+Commit directly on `main`, one commit per step, unless the owner names another branch. The pre-commit hook runs `scripts/check.sh --staged`; fix what it reports rather than bypassing it. 
+
+**Push `main` once a task is complete**: a ticket when its step 3 has no open decisions left, the retro after its commit, and a change with no ticket after its commit. Push before saying anything is ready to deploy, since the Pi deploys what is on GitHub. If the push is refused because `main` moved, stop and tell the owner what is there, and leave the remote's history as it is. Deploying belongs to the owner.
 
 ## Several tickets at once
 
