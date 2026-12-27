@@ -103,6 +103,18 @@ Visit `http://localhost:8080` to access the application.
 
 ## 🏗️ Production Deployment
 
+### Deploying to the Pi
+
+From the checkout on the Pi, with the site still running:
+
+```bash
+git pull && ./deploy.sh
+```
+
+[deploy.sh](deploy.sh) builds the app and its tools, installs them in `/opt/nfl-app`, restarts the service and waits up to a minute for the site to answer. The old version keeps serving until the restart, and a failed build changes nothing. If the new version doesn't answer, the script prints its last log lines and exits 1.
+
+`/opt/nfl-app/.env` stays as it is, unless the checkout has a `.env` of its own, which replaces it. The rest of this section describes what the script sets up.
+
 ### Building for Production
 
 ```bash

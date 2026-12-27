@@ -1,7 +1,13 @@
 #!/bin/bash
 
 # NFL App Deployment Script
-# This script helps deploy the NFL Parlay Club application as a systemd service
+# Builds the NFL Parlay Club from this checkout, installs it as a systemd service
+# and restarts it. Run it from the checkout, with the site still running:
+#
+#   git pull && ./deploy.sh
+#
+# The site stays up on the old version until the restart at the end, so a build
+# that fails changes nothing. It exits 1 if the new version doesn't answer.
 
 set -e
 
@@ -34,14 +40,6 @@ log_warning() {
 
 log_error() {
     echo -e "${RED}[ERROR]${NC} $1"
-}
-
-# Check if running as root
-check_root() {
-    if [[ $EUID -ne 0 ]]; then
-        log_error "This script must be run as root (use sudo)"
-        exit 1
-    fi
 }
 
 # Create application user
@@ -113,21 +111,16 @@ create_directories() {
 copy_files() {
     log_info "Copying application files..."
 
-    # Copy main binary
-    cp "$BINARY_NAME" "$DEPLOY_DIR/"
-    chmod +x "$DEPLOY_DIR/$BINARY_NAME"
+    # Linux won't write to a program that is running, but will rename another
+    # file into its place. The running site keeps the old one until it restarts.
+    cp "$BINARY_NAME" "$DEPLOY_DIR/$BINARY_NAME.new"
+    chmod +x "$DEPLOY_DIR/$BINARY_NAME.new"
+    mv -f "$DEPLOY_DIR/$BINARY_NAME.new" "$DEPLOY_DIR/$BINARY_NAME"
 
-    # Copy static files
-    if [ -d "static" ]; then
-        cp -r static "$DEPLOY_DIR/"
-        log_success "Static files copied"
-    fi
-
-    # Copy templates
-    if [ -d "templates" ]; then
-        cp -r templates "$DEPLOY_DIR/"
-        log_success "Templates copied"
-    fi
+    # Mirror these, so a file deleted from the repo leaves the site too. The app
+    # loads every template it finds, and an old one can override a new one.
+    rsync -r --delete static templates "$DEPLOY_DIR/"
+    log_success "Static files and templates copied"
 
     # Copy built scripts
     if [ -d "scripts_built" ]; then
@@ -156,7 +149,7 @@ copy_files() {
         chmod 600 "$DEPLOY_DIR/.env"
         log_success ".env file deployed with production environment"
     else
-        log_warning ".env file not found - you'll need to create one in $DEPLOY_DIR"
+        log_info "No .env in this checkout, so $DEPLOY_DIR/.env stays as it is"
     fi
 
 
@@ -209,10 +202,34 @@ configure_service() {
     # Enable service
     systemctl enable "$APP_NAME"
     log_success "Service enabled for auto-start"
+}
 
-    # Don't start automatically - let user configure first
-    log_info "Service configured but not started"
-    log_info "Configure $DEPLOY_DIR/.env before starting"
+# Restart the site on the new version and wait until it answers
+restart_service() {
+    if [ ! -f "$DEPLOY_DIR/.env" ]; then
+        log_warning "Not started: create $DEPLOY_DIR/.env, then run: sudo systemctl start $APP_NAME"
+        return
+    fi
+
+    local port
+    port=$(sed -n 's/^SERVER_PORT=\([0-9]*\).*/\1/p' "$DEPLOY_DIR/.env" | tail -1)
+    port=${port:-8080}
+
+    log_info "Restarting the site..."
+    systemctl restart "$APP_NAME"
+
+    local i
+    for i in $(seq 1 60); do
+        if curl -fs -o /dev/null --max-time 5 "http://localhost:$port/login"; then
+            log_success "The new version is up on port $port"
+            return
+        fi
+        sleep 1
+    done
+
+    log_error "The new version isn't answering on port $port. Its last log lines:"
+    journalctl -u "$APP_NAME" -n 30 --no-pager || true
+    exit 1
 }
 
 # Setup log rotation
@@ -254,43 +271,6 @@ EOF
     fi
 }
 
-# Print post-deployment instructions
-print_instructions() {
-    echo ""
-    log_success "Deployment completed successfully!"
-    echo ""
-    echo "📋 Next Steps:"
-    echo "1. Configure the application:"
-    echo "   sudo nano $DEPLOY_DIR/.env"
-    echo ""
-    echo "2. Start the service:"
-    echo "   sudo systemctl start $APP_NAME"
-    echo ""
-    echo "3. Check service status:"
-    echo "   sudo systemctl status $APP_NAME"
-    echo ""
-    echo "4. View logs:"
-    echo "   sudo journalctl -u $APP_NAME -f"
-    echo ""
-    echo "📁 Deployment Structure:"
-    echo "   Application: $DEPLOY_DIR/$BINARY_NAME"
-    echo "   Configuration: $DEPLOY_DIR/.env"
-    echo "   Backups: $DEPLOY_DIR/backups"
-    echo "   Scripts: $DEPLOY_DIR/scripts"
-    echo ""
-    echo "🔧 Utility Commands:"
-    echo "   Manual backup: sudo -u $APP_USER $DEPLOY_DIR/scripts/manual_backup"
-    echo "   Restore backup: sudo systemctl stop $APP_NAME && sudo -u $APP_USER $DEPLOY_DIR/scripts/restore_backup && sudo systemctl start $APP_NAME"
-    echo ""
-    echo "⚠️  Important:"
-    echo "   - Update JWT_SECRET in .env file"
-    echo "   - Configure database credentials"
-    echo "   - Set up MongoDB authentication"
-    echo "   - Configure firewall rules"
-    echo "   - Application configured for Cloudflare proxy (USE_TLS=false, BEHIND_PROXY=true)"
-    echo ""
-}
-
 # Cleanup function
 cleanup() {
     log_info "Cleaning up build artifacts..."
@@ -300,10 +280,17 @@ cleanup() {
 
 # Main deployment process
 main() {
-    echo "🚀 NFL App Deployment Script"
-    echo "============================"
+    # Everything below needs root, so ask for it here rather than fail
+    if [[ $EUID -ne 0 ]]; then
+        exec sudo bash "$0" "$@"
+    fi
+    cd "$(dirname "$0")"
+    local tool
+    for tool in rsync curl; do
+        command -v "$tool" >/dev/null || { log_error "$tool is needed: sudo apt install $tool"; exit 1; }
+    done
+    trap cleanup EXIT
 
-    check_root
     create_user
     build_app
     build_scripts
@@ -312,12 +299,9 @@ main() {
     create_service
     configure_service
     setup_log_rotation
-    cleanup
-    print_instructions
+    restart_service
+    log_success "Deployed. Follow the log with: sudo journalctl -u $APP_NAME -f"
 }
-
-# Handle script interruption
-trap cleanup EXIT
 
 # Run main function
 main "$@"
