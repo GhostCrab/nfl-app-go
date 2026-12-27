@@ -1,0 +1,85 @@
+HOU @ PHI 01:34:42 Touchdown HOU
+HOU @ PHI 01:38:06 -
+HOU @ PHI 02:03:38 Touchdown PHI
+HOU @ PHI 02:07:14 -
+HOU @ PHI 02:10:30 Fumble recovery HOU
+HOU @ PHI 02:11:18 -
+HOU @ PHI 02:13:22 Missed field goal HOU
+HOU @ PHI 02:16:14 -
+HOU @ PHI 02:38:24 Field goal HOU
+HOU @ PHI 02:53:08 -
+HOU @ PHI 03:13:46 Field goal PHI
+HOU @ PHI 03:16:50 -
+HOU @ PHI 03:34:54 Missed field goal HOU
+HOU @ PHI 03:35:54 -
+HOU @ PHI 03:55:18 Field goal PHI
+HOU @ PHI 03:58:42 -
+HOU @ PHI 04:07:02 Touchdown HOU
+HOU @ PHI 04:08:54 -
+GB @ CHI 18:28:50 Touchdown CHI
+GB @ CHI 18:34:38 -
+GB @ CHI 18:46:34 Interception CHI
+GB @ CHI 18:47:34 -
+GB @ CHI 19:07:02 Fumble recovery GB
+GB @ CHI 19:07:44 -
+GB @ CHI 19:09:24 Touchdown GB
+GB @ CHI 19:13:52 -
+GB @ CHI 19:26:56 Field goal GB
+GB @ CHI 19:41:04 -
+GB @ CHI 19:46:52 Interception CHI
+GB @ CHI 19:50:04 -
+GB @ CHI 19:55:52 Field goal CHI
+GB @ CHI 19:56:56 Field goal wiped out
+GB @ CHI 19:58:36 -
+GB @ CHI 20:01:20 Touchdown CHI
+GB @ CHI 20:04:56 -
+GB @ CHI 20:28:14 Touchdown CHI
+GB @ CHI 20:31:58 -
+GB @ CHI 20:43:26 Field goal GB
+GB @ CHI 20:46:38 -
+GB @ CHI 21:04:20 Touchdown GB
+GB @ CHI 21:09:28 -
+BUF @ DEN 21:50:04 Field goal DEN
+BUF @ DEN 21:53:20 -
+BUF @ DEN 21:59:08 Field goal BUF
+BUF @ DEN 22:02:40 -
+BUF @ DEN 22:42:38 Touchdown BUF
+BUF @ DEN 22:46:27 -
+BUF @ DEN 22:59:55 Field goal DEN
+BUF @ DEN 23:01:03 -
+BUF @ DEN 23:27:27 Fumble recovery DEN
+BUF @ DEN 23:30:51 -
+BUF @ DEN 23:40:55 Field goal DEN
+BUF @ DEN 23:44:23 -
+BUF @ DEN 23:54:15 Missed field goal BUF
+BUF @ DEN 23:57:11 -
+BUF @ DEN 00:02:03 Touchdown DEN
+BUF @ DEN 00:06:09 -
+BUF @ DEN 00:17:09 Touchdown BUF
+BUF @ DEN 00:20:33 -
+BUF @ DEN 00:27:13 Fumble recovery DEN
+BUF @ DEN 00:27:33 -
+BUF @ DEN 00:39:37 Field goal DEN
+BUF @ DEN 00:41:41 -
+BUF @ DEN 00:44:23 Touchdown BUF
+BUF @ DEN 00:46:27 -
+BUF @ DEN 00:48:59 Fumble recovery BUF
+BUF @ DEN 00:49:31 -
+LAR @ SEA 01:26:39 Touchdown LAR
+LAR @ SEA 01:30:27 -
+LAR @ SEA 01:44:35 Field goal SEA
+LAR @ SEA 01:48:11 -
+LAR @ SEA 02:10:27 Interception SEA
+LAR @ SEA 02:13:23 -
+LAR @ SEA 02:23:23 Touchdown SEA
+LAR @ SEA 02:27:31 -
+LAR @ SEA 02:41:19 Field goal LAR
+LAR @ SEA 02:57:07 -
+LAR @ SEA 03:33:47 Touchdown SEA
+LAR @ SEA 03:37:23 -
+LAR @ SEA 03:52:40 Interception SEA
+LAR @ SEA 03:55:32 -
+LAR @ SEA 04:03:52 Field goal SEA
+LAR @ SEA 04:05:12 -
+LAR @ SEA 04:14:36 Field goal LAR
+LAR @ SEA 04:16:40 -

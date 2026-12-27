@@ -1,4 +1,5 @@
 # Rules of ticket 02. Run: scripts/mutate.sh -f <this file>
+# run: TestEachPlay|TestALabel|TestTheQuarter|TestTheStrip|TestWhatEnded|TestTheDown|TestOnlyALive|TestLabelText|TestOpenDash|TestTheWatcher
 updates label the plays	services/background_updater.go	\tlabelPlays(games, existingGameMap)\n		./services
 a label outlives a response with no last play	services/play_labels.go	now.Status.Label = before.PlayLabel()\n\t\t\tcontinue	continue	./services
 a timeout is a break	services/play_labels.go	"timeout"	"nothing like this"	./services

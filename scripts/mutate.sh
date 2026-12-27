@@ -33,7 +33,9 @@
 # A mutations file (<ticket>.mutations beside the ticket) holds one mutation per
 # line, fields separated by tabs: label, file, old, new, then optional packages
 # separated by spaces. In old and new, \n is a newline, \t a tab and \\ a
-# backslash. Blank lines and lines starting with # are skipped.
+# backslash. Blank lines and lines starting with # are skipped, except
+# "# run: TestA|TestB": the tests -f runs, when MUTATE_RUN isn't set. Name every
+# test that guards a rule in the file; the others only slow it down.
 #   -f         runs MUTATE_JOBS mutations at once (default 4), prints one verdict
 #              per label in file order, then a count of guarded rules, and exits
 #              1 unless every rule is guarded.
@@ -137,6 +139,11 @@ def mutations(path):
         found.append((fields[0], fields[1], unescape(fields[2]), unescape(fields[3]), pkgs))
     return found
 
+def named_tests(path):
+    """The tests a mutations file names on its "# run:" line, or None."""
+    found = re.search(r"^# run: *(\S+)", open(path, encoding="utf-8").read(), re.M)
+    return found and found.group(1)
+
 args = sys.argv[1:]
 if args[0] == "--applies":
     stale = 0
@@ -162,6 +169,8 @@ unstaged = [f for f in dict.fromkeys(m[1] for m in listed) if in_place(f) and os
 if unstaged:
     print("no tests run: these files are mutated in place, so stage them first: " + " ".join(unstaged))
     sys.exit(64)
+if named_tests(args[1]):
+    os.environ.setdefault("MUTATE_RUN", named_tests(args[1]))
 width = max((len(label) for label, *_ in listed), default=0)
 # .go mutations run in parallel through -overlay. In-place ones run afterwards,
 # one at a time, since every concurrent test run would read the edited file.

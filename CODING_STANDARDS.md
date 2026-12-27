@@ -20,6 +20,7 @@ Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, go
 - **Score changes go through `MemoryParlayScorer`**, so in-memory, broadcast, and stored scores stay aligned.
 - **Pick writes go through `UpdateUserPicksForScheduledGames`** (or a method built on it), so the change stream fans the write out to dashboards. The pick service enforces Kickoff itself: it reads the week's game states fresh, ignores incoming picks on games past Kickoff, leaves their stored picks as they were, and returns those games. Callers don't filter. An Admin Correction goes through `CorrectUserPicks`, and only the admin branch of the site's pick submission calls it.
 - **Kickoff is judged only through `models.Game.PastKickoff`**, the game's reported state. A `game.Date` comparison means the posted start time, which only Reveal Time, Game Day grouping and Pick Alert use. A pick lock, a disabled form control or an "unstarted games" count keyed off `game.Date` is a defect.
+- **Live display reports what ESPN reports.** A label or status comes from a field ESPN sent, and holds until ESPN sends something else. A play ESPN never reported is an accepted gap, so a finding about one asks for no code.
 
 ## Visibility and access
 

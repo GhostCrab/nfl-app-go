@@ -1,6 +1,12 @@
 package services
 
 import (
+	"bufio"
+	"compress/gzip"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -269,6 +275,67 @@ func TestTheQuarterThatJustEnded(t *testing.T) {
 		game := NewESPNService().convertToGames([]ESPNEvent{event})[0]
 		if got := game.QuarterBreak(); got != tc.want {
 			t.Errorf("Q%d %s after %s: %q; want %q", tc.period, tc.clock, tc.last, got, tc.want)
+		}
+	}
+}
+
+// Every label in the four recorded games, start to finish: four_games_labels.txt
+// lists when each game's label changed (UTC), "-" for none. The app often reads a
+// response more than once, which changes nothing.
+func TestALabelForEachPlayOfFourWholeGames(t *testing.T) {
+	folder := filepath.Join("testdata", "espn", "live")
+	file, err := os.Open(filepath.Join(folder, "four_games.jsonl.gz"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	unzipped, err := gzip.NewReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	espn, stored, shown := NewESPNService(), map[int]models.Game{}, map[int]string{}
+	var changes []string
+	for lines := bufio.NewScanner(unzipped); lines.Scan(); {
+		var response struct {
+			At    string
+			Event ESPNEvent
+		}
+		if err := json.Unmarshal(lines.Bytes(), &response); err != nil {
+			t.Fatal(err)
+		}
+		for reading := range 3 {
+			game := espn.convertToGames([]ESPNEvent{response.Event})
+			labelPlays(game, stored)
+			stored[game[0].ID] = game[0]
+			text := "-"
+			if label := game[0].PlayLabel(); label != nil {
+				text = label.Text()
+			}
+			if before, seen := shown[game[0].ID]; text == before || !seen && text == "-" {
+				continue
+			}
+			if reading > 0 {
+				t.Errorf("%s: reading a response again changed the label to %s", response.At, text)
+			}
+			shown[game[0].ID] = text
+			changes = append(changes, fmt.Sprintf("%s @ %s %s %s", game[0].Away, game[0].Home, response.At, text))
+		}
+	}
+	golden, err := os.ReadFile(filepath.Join(folder, "four_games_labels.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Split(strings.TrimSpace(strings.ReplaceAll(string(golden), "\r", "")), "\n")
+	for i := range max(len(changes), len(want)) {
+		got, expected := "nothing more", "nothing more"
+		if i < len(changes) {
+			got = changes[i]
+		}
+		if i < len(want) {
+			expected = want[i]
+		}
+		if got != expected {
+			t.Fatalf("change %d: got %s; want %s", i+1, got, expected)
 		}
 	}
 }

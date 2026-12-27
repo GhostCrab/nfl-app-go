@@ -120,3 +120,5 @@ A pick's strip has the same parts in its own order (clock before quarter, red zo
 - A score is "wiped out" only if it had been labelled. A touchdown nullified before that shows nothing, though ESPN reports it (about 1 game in 4).
 - A turnover on downs gets no label (about 1.2 a game). The glossary now says so.
 - A timeout never replaces the field position or a label. Confirmed as built: in the four recorded games 107 timeouts and warnings kept the down on show, and the other 18 followed a score and kept its label. The strip doesn't mention the timeout itself; the owner is fine with it being shown in addition, but doesn't need it.
+
+**Retro (2026-12-27):** four changes. Reviewers are told that live display reports only what ESPN reports. The workflow asks for a pass over every "Decided without asking" line before saying nothing is open. The four recorded games are a test (`services/testdata/espn/live/four_games.jsonl.gz`, with every label change listed beside it). A mutations file can name its own tests on a `# run:` line.
