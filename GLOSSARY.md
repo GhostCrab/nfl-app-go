@@ -66,7 +66,7 @@ A change the club's admin makes in **Admin Mode** to a **Club Member**'s picks, 
 ### Live games
 
 **Play Label**:
-The few words beside a live game, and beside each visible **Pick** on it, that say what just happened: a score, a turnover, a missed field goal, or a score taken back. It names the team that scored, gained the ball or missed the kick. A score's label stays until the kickoff that follows it has been played, and any other until the next play. Ordinary plays have none.
+The few words beside a live game, and beside each visible **Pick** on it, that say what just happened: a score, an interception, a lost fumble, a missed field goal, or a labelled score taken back. It names the team that scored, gained the ball or missed the kick. A score's label stays until the kickoff that follows it has been played, and any other until the next play. A timeout never replaces it. Ordinary plays have none, and neither does a turnover on downs.
 _Avoid_: Last play, big play, alert
 
 ### Reminders

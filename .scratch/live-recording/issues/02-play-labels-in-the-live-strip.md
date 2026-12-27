@@ -106,13 +106,17 @@ A pick's strip has the same parts in its own order (clock before quarter, red zo
 
 **Decided without asking:**
 
-- A score is "wiped out" only if it had been labelled. A touchdown nullified before that shows nothing.
 - While a score or a wiped-out score takes the down's place, "Red zone" doesn't show, as in the ticket's table.
 - "End of Q1" lasts the whole break, also once ESPN shows Q2 15:00. The fourth quarter reads "End of Q4" at 0:00.
 - A score just before halftime keeps its label through halftime, until the kickoff.
 - A penalty counts as the next play after a turnover or a miss, but not between a score and its kickoff.
 - Sack-fumbles, muffed punts and fumbled kickoffs read "Fumble recovery". ESPN has its own names for the first two, and reports the third as the drive's result.
-- A blocked field goal reads "Missed field goal". A blocked punt and a turnover on downs get no label.
+- A blocked field goal reads "Missed field goal". A blocked punt gets no label.
 - If ESPN left out a live game's details, its label would go with its clock and down, as those do today. It never did in the recordings.
 
-**Open decisions:** none that are club rules.
+**Settled with the owner (2026-12-27):**
+
+- A score, turnover or miss that ESPN reports only as the drive's result keeps its label. That is reporting, not inferring.
+- A score is "wiped out" only if it had been labelled. A touchdown nullified before that shows nothing, though ESPN reports it (about 1 game in 4).
+- A turnover on downs gets no label (about 1.2 a game). The glossary now says so.
+- A timeout never replaces the field position or a label. Confirmed as built: in the four recorded games 107 timeouts and warnings kept the down on show, and the other 18 followed a score and kept its label. The strip doesn't mention the timeout itself; the owner is fine with it being shown in addition, but doesn't need it.
