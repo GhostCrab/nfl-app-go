@@ -48,7 +48,7 @@ else
 fi
 if [[ -z "$recorder" ]]; then
   echo "unchanged"
-elif python -B -W ignore scripts/live_recorder/record_live_test.py; then
+elif python -B -W ignore -m unittest discover -s scripts/live_recorder -p '*_test.py'; then
   echo "ok"
 else
   fail=1

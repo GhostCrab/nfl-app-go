@@ -19,6 +19,8 @@ When a team scores, the dashboard shows a new number and little else. Before des
 - [record_live.py](../../scripts/live_recorder/record_live.py): the recorder, its source check and the summary. Its header describes the file format.
 - [install.sh](../../scripts/live_recorder/install.sh): installs it as the `nfl-live-recorder` service, or removes it with `--remove`.
 - [record_live_test.py](../../scripts/live_recorder/record_live_test.py): plays a made-up game to it. `scripts/check.sh` runs it when the recorder changes.
+- [analyze_live.py](../../scripts/live_recorder/analyze_live.py): reduces the recordings to one short page, with close-ups on request. Its header lists the commands.
+- [report.md](report.md): what the four games showed, and the dashboard changes it recommends.
 - Recordings: `/var/lib/nfl-live-recorder` on the Pi, readable only by the owner's account.
 
 After **Reveal Time** the `dashboard` files hold club members' names and picks. Keep them on the Pi and out of git, and use only hand-built data in fixtures.
@@ -48,7 +50,7 @@ Questions to answer from it:
 
 Recommend dashboard changes with real examples from the recording, and bring them to the owner before building.
 
-## Aggregating it (design, not built: [ticket 01](issues/01-aggregate-and-report-on-the-recordings.md))
+## Aggregating it (built in [ticket 01](issues/01-aggregate-and-report-on-the-recordings.md))
 
 The raw recording is far too big to read: a game is about 3,000 polls, and one copy of the game feed holds about 19,000 values, nearly all unchanged from the poll before. Build this script against the real recordings, once they exist. The owner chose not to rehearse on other games: the raw data is kept, so any analysis can be run later.
 
