@@ -5,7 +5,7 @@ Tickets under `.scratch/<feature>/issues/` are worked one per session in a fixed
 1. **Clear.** The owner runs `/clear`.
 2. **Implement.** The owner runs `/implement <ticket path>`. Build it test-first. The ticket's acceptance list is the agreed set of seams; name any seam you add beyond it in Comments. Get `scripts/check.sh` passing, stage everything, and run the `mattpocock-skills:code-review` skill against `git diff --cached HEAD` with the ticket as its spec. Give the Spec reviewer the "Open decisions settled" sections of the resolved tickets this one builds on, as decisions already made, and every claim you made that a case is unreachable or that a mutation doesn't change behaviour, for it to check. Tell both reviewers the ticket's Comments and Status are written after the review. Then append a `## Comments` entry to the ticket listing:
    - what was built
-   - the rules shown `guarded`, kept as the ticket's mutations file (`<ticket>.mutations` beside it) and run with `scripts/mutate.sh -f`
+   - the rules shown `guarded`, kept as the ticket's mutations file (`<ticket>.mutations` beside it) and run with `scripts/mutate.sh -f`. When every line mutates a `.go` file, run it alongside `scripts/check.sh`, since neither then changes the working tree. Rerun a test that fails there on its own before acting on it
    - **Deploy notes**: what reaching ops changes (new collections or indexes, startup steps that can stop the app, new public endpoints, `.env` or tunnel assumptions), and for each new failure whether it fails closed or exposes something
    - every **open decision** (judgement calls the ticket or spec left unsettled, deviations, follow-ups)
 
