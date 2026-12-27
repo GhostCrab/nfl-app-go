@@ -20,14 +20,27 @@ type AuthHandler struct {
 	templates    *template.Template
 	authService  *services.AuthService
 	emailService *services.EmailService
+	opts         AuthHandlerOptions
+}
+
+// AuthHandlerOptions is how the site is run, as the sign-in pages need it.
+type AuthHandlerOptions struct {
+	// BehindProxy trusts X-Forwarded-Proto, so an emailed link says https
+	// behind the tunnel.
+	BehindProxy bool
+	// LogResetLinks writes password reset links to the server log, so a local
+	// reset works without email. Never set on the live site: anyone who can
+	// read the log could then set a member's password.
+	LogResetLinks bool
 }
 
 // NewAuthHandler creates a new authentication handler
-func NewAuthHandler(templates *template.Template, authService *services.AuthService, emailService *services.EmailService) *AuthHandler {
+func NewAuthHandler(templates *template.Template, authService *services.AuthService, emailService *services.EmailService, opts AuthHandlerOptions) *AuthHandler {
 	return &AuthHandler{
 		templates:    templates,
 		authService:  authService,
 		emailService: emailService,
+		opts:         opts,
 	}
 }
 
@@ -169,27 +182,27 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
-// ForgotPasswordPage displays the forgot password form
+// What the forgot-password form answers, as the page's status parameter.
+const (
+	resetRequested    = "requested"
+	resetEmailMissing = "email-missing"
+)
+
+// ForgotPasswordPage displays the forgot password form. Its messages are a
+// fixed set the address picks from: it never shows text from the address.
 func (h *AuthHandler) ForgotPasswordPage(w http.ResponseWriter, r *http.Request) {
-	success := r.URL.Query().Get("success")
-	resetUrl := r.URL.Query().Get("resetUrl")
-
-	// Handle development reset URL display
-	var successHTML template.HTML
-	if success == "generated" && resetUrl != "" {
-		successHTML = template.HTML(fmt.Sprintf("Reset link generated! For development: <a href='%s'>Click here to reset password</a>", resetUrl))
-	} else if success != "" {
-		successHTML = template.HTML(success)
-	}
-
 	data := struct {
 		Title   string
 		Error   string
-		Success template.HTML
+		Success string
 	}{
-		Title:   "Forgot Password - NFL Games",
-		Error:   r.URL.Query().Get("error"),
-		Success: successHTML,
+		Title: "Forgot Password - NFL Games",
+	}
+	switch r.URL.Query().Get("status") {
+	case resetRequested:
+		data.Success = "If that address belongs to a club member, a reset link is on its way. If nothing arrives, contact the club's admin."
+	case resetEmailMissing:
+		data.Error = "Please enter your email address."
 	}
 
 	err := h.templates.ExecuteTemplate(w, "forgot-password.html", data)
@@ -200,61 +213,40 @@ func (h *AuthHandler) ForgotPasswordPage(w http.ResponseWriter, r *http.Request)
 	}
 }
 
-// ForgotPassword handles the forgot password form submission
+// ForgotPassword handles the forgot password form submission. Its answer is the
+// same whatever happens to the link, so it never tells who is a club member.
 func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
-	email := r.FormValue("email")
-	if email == "" {
-		http.Redirect(w, r, "/forgot-password?error=Please provide your email address", http.StatusSeeOther)
-		return
+	status := resetEmailMissing
+	if email := r.FormValue("email"); email != "" {
+		h.emailResetLink(r, email)
+		status = resetRequested
 	}
+	http.Redirect(w, r, "/forgot-password?status="+status, http.StatusSeeOther)
+}
 
-	// Request password reset
-	token, err := h.authService.RequestPasswordReset(email)
+// emailResetLink sends a club member a new password reset link. The link goes
+// to their inbox and, in development, to the log. A failure is only logged.
+func (h *AuthHandler) emailResetLink(r *http.Request, email string) {
+	user, err := h.authService.RequestPasswordReset(email)
 	if err != nil {
 		log.Printf("AuthHandler: Password reset request failed for %s: %v", email, err)
-		// Always show success message to avoid revealing which emails exist
-		http.Redirect(w, r, "/forgot-password?success=If the email exists, a reset link has been sent", http.StatusSeeOther)
 		return
 	}
 
-	// Try to get user for email sending
-	user, userErr := h.authService.GetUserByEmail(email)
-
-	// If email service is configured and user exists and token was generated, send email
-	if h.emailService.IsConfigured() && userErr == nil && token != "" {
-		baseURL := fmt.Sprintf("http://%s", r.Host)
-		err := h.emailService.SendPasswordResetEmail(user.Email, user.Name, token, baseURL)
-		if err != nil {
-			log.Printf("AuthHandler: Failed to send password reset email to %s: %v", email, err)
-			// Fall back to development mode
-			resetURL := fmt.Sprintf("%s/reset-password?token=%s", baseURL, token)
-			log.Printf("AuthHandler: Falling back to development mode. Reset URL: %s", resetURL)
-			http.Redirect(w, r, fmt.Sprintf("/forgot-password?success=generated&resetUrl=%s", resetURL), http.StatusSeeOther)
-			return
-		}
-
-		log.Printf("AuthHandler: Password reset email sent to %s", email)
-		http.Redirect(w, r, "/forgot-password?success=A password reset link has been sent to your email address", http.StatusSeeOther)
+	link := middleware.SiteOrigin(r, h.opts.BehindProxy) + "/reset-password?token=" + user.ResetToken
+	if h.opts.LogResetLinks {
+		log.Printf("AuthHandler: Password reset link for %s (logged in development only): %s", user.Email, link)
+	}
+	if err := h.emailService.SendPasswordResetEmail(user.Email, user.Name, link); err != nil {
+		log.Printf("AuthHandler: Password reset email to %s was not sent: %v", user.Email, err)
 		return
 	}
-
-	// Check if user exists and token was generated
-	if token == "" {
-		// User not found, but don't reveal this for security - show success message
-		log.Printf("AuthHandler: Password reset requested for non-existent email %s", email)
-		http.Redirect(w, r, "/forgot-password?success=If the email exists, a reset link has been sent", http.StatusSeeOther)
-		return
-	}
-
-	// Fall back to development mode (email not configured)
-	resetURL := fmt.Sprintf("http://%s/reset-password?token=%s", r.Host, token)
-	log.Printf("AuthHandler: Email service not configured. Reset URL: %s", resetURL)
-	http.Redirect(w, r, fmt.Sprintf("/forgot-password?success=generated&resetUrl=%s", resetURL), http.StatusSeeOther)
+	log.Printf("AuthHandler: Password reset email sent to %s", user.Email)
 }
 
 // ResetPasswordPage displays the reset password form
@@ -317,7 +309,7 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("AuthHandler: Password successfully reset using token %s", token[:8]+"...")
+	log.Printf("AuthHandler: Password successfully reset")
 	http.Redirect(w, r, "/login?success=Password reset successful! Please log in with your new password", http.StatusSeeOther)
 }
 

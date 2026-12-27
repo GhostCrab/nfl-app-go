@@ -1,0 +1,30 @@
+# Ticket 01 rules, each shown guarded. Run: scripts/mutate.sh -f <this file>
+# Fields are tab-separated: label, file, old, new, packages.
+# run: TestResetLinksAreLogged|TestForgotPassword|TestInProduction|TestInDevelopment|TestTheEmailedLink|TestAResetSigns|TestAskingFor|TestAMemberWhoNeverReset|TestASignedOutHTMX|TestAPasswordReset|TestASilentMail|TestTheStartupLog|TestAnAgentStaysConnected
+one answer for an unknown email	handlers/auth.go	\tif email := r.FormValue("email"); email != "" {\n\t\th.emailResetLink(r, email)\n	\tif email := r.FormValue("email"); email != "" {\n\t\th.emailResetLink(r, email)\n\t\tif u, _ := h.authService.RequestPasswordReset(email); u == nil {\n\t\t\temail = ""\n\t\t\thttp.Redirect(w, r, "/forgot-password?status=unknown", http.StatusSeeOther)\n\t\t\treturn\n\t\t}\n	./handlers
+the page's messages come only from its fixed set	handlers/auth.go	\tcase resetEmailMissing:\n	\tdefault:\n\t\tdata.Error = r.URL.Query().Get("status")\n\tcase resetEmailMissing:\n	./handlers
+the page ignores the old success parameter	handlers/auth.go	\tswitch r.URL.Query().Get("status") {\n	\tdata.Success = r.URL.Query().Get("success")\n\tswitch r.URL.Query().Get("status") {\n	./handlers
+the link is not in the redirect	handlers/auth.go	\t\th.emailResetLink(r, email)\n\t\tstatus = resetRequested\n	\t\th.emailResetLink(r, email)\n\t\tstatus = resetRequested\n\t\tif u, _ := h.authService.RequestPasswordReset(email); u != nil {\n\t\t\tstatus += "&token=" + u.ResetToken\n\t\t}\n	./handlers
+production never logs the link	handlers/auth.go	\tif h.opts.LogResetLinks {	\tif true {	./handlers
+development logs the link	handlers/auth.go	\tif h.opts.LogResetLinks {	\tif false {	./handlers
+a completed reset logs no token	handlers/auth.go	log.Printf("AuthHandler: Password successfully reset")	log.Printf("AuthHandler: Password successfully reset %s", token[:8])	./handlers
+a failed send logs no link	handlers/auth.go	was not sent: %v", user.Email, err)	was not sent: %v", user.Email, link)	./handlers
+a failed send is logged	handlers/auth.go	\t\tlog.Printf("AuthHandler: Password reset email to %s was not sent: %v", user.Email, err)\n		./handlers
+a refused message is a failed send	services/email_service.go	if err = writer.Close(); err != nil {	if err = writer.Close(); err != nil && false {	./handlers
+a silent mail server is a failed send	services/email_service.go	conn.SetDeadline(time.Now().Add(e.timeout))	conn.SetDeadline(time.Time{})	./services
+the emailed link is https through the proxy	handlers/auth.go	middleware.SiteOrigin(r, h.opts.BehindProxy)	"http://" + r.Host	./handlers
+a local run ignores a forwarded scheme	middleware/origin.go	(behindProxy && r.Header	(true && r.Header	./handlers
+a reset ends older sessions	services/auth_service.go	\tuser.SessionVersion++\n		./handlers ./services
+a session under another version is refused	services/auth_service.go	if claims.SessionVersion != user.SessionVersion {	if claims.SessionVersion != user.SessionVersion && false {	./handlers
+signing in after a reset works	services/auth_service.go	\t\tSessionVersion: user.SessionVersion,\n		./handlers
+a member who never reset stays signed in	services/auth_service.go	if claims.SessionVersion != user.SessionVersion {	if claims.SessionVersion != user.SessionVersion || claims.SessionVersion == 0 {	./handlers
+asking for a link signs nobody out	services/auth_service.go	\tif err := user.GenerateResetToken(); err != nil {	\tuser.SessionVersion++\n\tif err := user.GenerateResetToken(); err != nil {	./handlers
+a used link stops working	models/user.go	bson:"resetToken"`       // Password reset token. Never omitempty: clearing it must reach the database, or a used link works again\n\tResetTokenExpiry *time.Time `json:"-" bson:"resetTokenExpiry"	bson:"resetToken,omitempty"`       // Password reset token. Never omitempty: clearing it must reach the database, or a used link works again\n\tResetTokenExpiry *time.Time `json:"-" bson:"resetTokenExpiry,omitempty"	./services
+the session version is stored	models/user.go	bson:"sessionVersion"	bson:"-"	./services
+a signed-out HTMX request goes to the login page	middleware/auth.go	w.Header().Set("HX-Redirect", "/login")	w.Header().Set("HX-Redirect", "")	./handlers
+only HTMX is redirected that way	middleware/auth.go	if r.Header.Get("HX-Request") == "true" {	if true {	./handlers
+the startup log says links are logged only in development	services/email_service.go	"Password reset links can't reach members until email works"	"Password reset links are written to this log"	./services
+the startup log doesn't say links are shown	services/email_service.go	"Password reset links are written to this log, in development only"	"Password reset emails will use development mode (show link directly)"	./services
+a failed send gets the same answer	handlers/auth.go	\tstatus := resetEmailMissing\n\tif email := r.FormValue("email"); email != "" {	\tstatus := resetEmailMissing\n\tif email := r.FormValue("email"); email != "" && h.emailService.TestConnection() == nil {	./handlers
+the mail server's words are not logged	services/email_service.go	if errors.As(err, &refusal) {	if errors.As(err, &refusal) && false {	./handlers
+links are logged only when development is set explicitly	config/config.go	strings.EqualFold(os.Getenv("ENVIRONMENT"), "development")	isDevelopment	./config

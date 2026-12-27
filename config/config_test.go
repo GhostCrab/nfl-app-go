@@ -143,3 +143,21 @@ func TestAgentRefreshTokensMustLiveAtLeastADay(t *testing.T) {
 		}
 	}
 }
+
+// A deployed .env that lost its ENVIRONMENT line falls back to development, and
+// a reset link in the live log would let its reader set a member's password.
+func TestResetLinksAreLoggedOnlyWhenDevelopmentIsSetExplicitly(t *testing.T) {
+	for environment, want := range map[string]bool{"development": true, "Development": true, "production": false, "": false} {
+		t.Setenv("ENVIRONMENT", environment)
+		t.Setenv("USE_TLS", "false")
+		t.Setenv("MCP_DEV_ACCESS", "false")
+		t.Setenv("JWT_SECRET", "test-jwt-secret")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("ENVIRONMENT=%q: %v", environment, err)
+		}
+		if cfg.App.LogResetLinks != want {
+			t.Errorf("ENVIRONMENT=%q: links logged %v; want %v", environment, cfg.App.LogResetLinks, want)
+		}
+	}
+}

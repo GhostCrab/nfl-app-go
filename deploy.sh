@@ -148,7 +148,8 @@ copy_files() {
             log_success "Updated ENVIRONMENT=production in deployed .env (local .env unchanged)"
         else
             # Add ENVIRONMENT=production if not present in deployed copy
-            echo "ENVIRONMENT=production" >> "$DEPLOY_DIR/.env"
+            # (newline first: a .env without a final one would join this to its last setting)
+            printf '\nENVIRONMENT=production\n' >> "$DEPLOY_DIR/.env"
             log_success "Added ENVIRONMENT=production to deployed .env (local .env unchanged)"
         fi
 

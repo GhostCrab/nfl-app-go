@@ -35,6 +35,10 @@ func (m *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 				http.Redirect(w, r, "/login", http.StatusSeeOther)
 				return
 			}
+			// HTMX shows nothing for a 401, so send the whole page to sign in
+			if r.Header.Get("HX-Request") == "true" {
+				w.Header().Set("HX-Redirect", "/login")
+			}
 			// Return 401 for API requests
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			return

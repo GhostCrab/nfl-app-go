@@ -2,6 +2,7 @@ package services
 
 import (
 	"errors"
+	"fmt"
 	"nfl-app-go/models"
 	"time"
 
@@ -29,6 +30,10 @@ type JWTClaims struct {
 	UserID int    `json:"user_id"`
 	Email  string `json:"email"`
 	Name   string `json:"name"`
+	// SessionVersion is the member's when they signed in. A session from before
+	// the field existed has none, which reads as 0, like a member who never
+	// reset their password.
+	SessionVersion int `json:"session_version,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -72,6 +77,8 @@ func (a *AuthService) GenerateToken(user *models.User) (string, error) {
 		UserID: user.ID,
 		Email:  user.Email,
 		Name:   user.Name,
+
+		SessionVersion: user.SessionVersion,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(a.tokenExpiry)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -105,7 +112,8 @@ func (a *AuthService) ValidateToken(tokenString string) (*JWTClaims, error) {
 	return nil, errors.New("invalid token")
 }
 
-// GetUserFromToken validates token and returns the user
+// GetUserFromToken validates token and returns the user. It refuses a session
+// that a password reset has ended.
 func (a *AuthService) GetUserFromToken(tokenString string) (*models.User, error) {
 	claims, err := a.ValidateToken(tokenString)
 	if err != nil {
@@ -116,37 +124,36 @@ func (a *AuthService) GetUserFromToken(tokenString string) (*models.User, error)
 	if err != nil {
 		return nil, errors.New("user not found")
 	}
+	if claims.SessionVersion != user.SessionVersion {
+		return nil, errors.New("signed out by a password reset")
+	}
 
 	return user, nil
 }
 
-// GetUserByEmail returns a user by email address
-func (a *AuthService) GetUserByEmail(email string) (*models.User, error) {
-	return a.userRepo.GetUserByEmail(email)
-}
-
-// RequestPasswordReset generates a password reset token for the user
-func (a *AuthService) RequestPasswordReset(email string) (string, error) {
+// RequestPasswordReset gives the club member with this email a new reset token
+// and returns them. An email that is nobody's is an error, for the log only.
+func (a *AuthService) RequestPasswordReset(email string) (*models.User, error) {
 	user, err := a.userRepo.GetUserByEmail(email)
 	if err != nil {
-		// User not found - return empty token but no error (security)
-		return "", nil
+		return nil, fmt.Errorf("find the member: %w", err)
 	}
 
 	// Generate reset token
 	if err := user.GenerateResetToken(); err != nil {
-		return "", errors.New("failed to generate reset token")
+		return nil, errors.New("failed to generate reset token")
 	}
 
 	// Save user with reset token
 	if err := a.userRepo.UpdateUser(user); err != nil {
-		return "", errors.New("failed to save reset token")
+		return nil, errors.New("failed to save reset token")
 	}
 
-	return user.ResetToken, nil
+	return user, nil
 }
 
-// ResetPassword resets the user's password using a valid reset token
+// ResetPassword resets the user's password using a valid reset token, and ends
+// every session signed in before it. Agent connections are left alone.
 func (a *AuthService) ResetPassword(token, newPassword string) error {
 	if newPassword == "" {
 		return errors.New("password cannot be empty")
@@ -171,6 +178,8 @@ func (a *AuthService) ResetPassword(token, newPassword string) error {
 	if err := user.HashPassword(newPassword); err != nil {
 		return errors.New("failed to hash password")
 	}
+
+	user.SessionVersion++
 
 	// Clear reset token
 	user.ClearResetToken()

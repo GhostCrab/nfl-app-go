@@ -165,11 +165,7 @@ func (s *Server) Register(r *mux.Router, siteAuth *middleware.AuthMiddleware) {
 // issuer is the site's public origin as this request reached it, which is
 // also the authorization server's issuer identifier.
 func (s *Server) issuer(r *http.Request) string {
-	scheme := "http"
-	if r.TLS != nil || (s.opts.BehindProxy && r.Header.Get("X-Forwarded-Proto") == "https") {
-		scheme = "https"
-	}
-	return scheme + "://" + r.Host
+	return middleware.SiteOrigin(r, s.opts.BehindProxy)
 }
 
 // resource is /mcp's resource identifier, the audience every token is bound to.

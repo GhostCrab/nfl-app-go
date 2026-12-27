@@ -94,8 +94,12 @@ type AuthConfig struct {
 
 // AppConfig holds application-specific configuration
 type AppConfig struct {
-	CurrentSeason            int  `json:"current_season"`
-	IsDevelopment            bool `json:"is_development"`
+	CurrentSeason int  `json:"current_season"`
+	IsDevelopment bool `json:"is_development"`
+	// LogResetLinks writes password reset links to the log. It takes an explicit
+	// ENVIRONMENT=development, since development is also the default: a live site
+	// that lost the setting must not start logging links that set passwords.
+	LogResetLinks            bool `json:"log_reset_links"`
 	BackgroundUpdaterEnabled bool `json:"background_updater_enabled"`
 	MockUpdaterEnabled       bool `json:"mock_updater_enabled"`
 	DisplayIDTooltips        bool `json:"display_id_tooltips"`
@@ -192,6 +196,7 @@ func Load() (*Config, error) {
 		App: AppConfig{
 			CurrentSeason:            getIntEnv("CURRENT_SEASON", 2026),
 			IsDevelopment:            isDevelopment,
+			LogResetLinks:            strings.EqualFold(os.Getenv("ENVIRONMENT"), "development"),
 			BackgroundUpdaterEnabled: getBoolEnv("BACKGROUND_UPDATER_ENABLED", true),
 			MockUpdaterEnabled:       getBoolEnv("MOCK_UPDATER_ENABLED", false),
 			DisplayIDTooltips:        getBoolEnv("DISPLAY_ID_TOOLTIPS", false),

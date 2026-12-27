@@ -3,12 +3,15 @@ package services
 import (
 	"bytes"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"html/template"
 	"log"
 	"net"
 	"net/smtp"
+	"net/textproto"
 	texttemplate "text/template"
+	"time"
 )
 
 // EmailConfig holds SMTP configuration
@@ -23,24 +26,39 @@ type EmailConfig struct {
 
 // EmailService handles sending emails
 type EmailService struct {
-	config EmailConfig
+	config  EmailConfig
+	timeout time.Duration // for one whole conversation with the mail server
 }
+
+var errEmailNotConfigured = errors.New("email service not configured")
 
 // NewEmailService creates a new email service
 func NewEmailService(config EmailConfig) *EmailService {
 	return &EmailService{
-		config: config,
+		config:  config,
+		timeout: 20 * time.Second,
 	}
 }
 
 // SendPasswordResetEmail sends a password reset email
-func (e *EmailService) SendPasswordResetEmail(toEmail, toName, resetToken, baseURL string) error {
-	resetURL := fmt.Sprintf("%s/reset-password?token=%s", baseURL, resetToken)
+func (e *EmailService) SendPasswordResetEmail(toEmail, toName, resetURL string) error {
+	if !e.IsConfigured() {
+		return errEmailNotConfigured
+	}
 	subject, textBody, htmlBody, err := renderPasswordReset(toName, toEmail, resetURL)
 	if err != nil {
 		return err
 	}
 	return e.sendEmail(toEmail, subject, textBody, htmlBody)
+}
+
+// ResetLinkNotice is what the startup log says about password reset links when
+// email isn't working.
+func ResetLinkNotice(linksLogged bool) string {
+	if linksLogged {
+		return "Password reset links are written to this log, in development only"
+	}
+	return "Password reset links can't reach members until email works"
 }
 
 // renderPasswordReset builds the subject, plain text and HTML of a password reset email.
@@ -156,41 +174,52 @@ NFL Parlay Club
 	return subject, textBuf.String(), htmlBuf.String(), nil
 }
 
-// sendEmail sends an email using SMTP with TLS support
-func (e *EmailService) sendEmail(to, subject, textBody, htmlBody string) error {
-	// SMTP server configuration
+// connect signs in to the mail server, over TLS where it is offered. The
+// connection fails after the timeout, so a silent mail server can't hold up the
+// page that is waiting on it.
+func (e *EmailService) connect() (*smtp.Client, error) {
 	smtpAddr := fmt.Sprintf("%s:%s", e.config.SMTPHost, e.config.SMTPPort)
-
-	// Connect to the SMTP server
-	conn, err := net.Dial("tcp", smtpAddr)
+	conn, err := net.DialTimeout("tcp", smtpAddr, e.timeout)
 	if err != nil {
-		return fmt.Errorf("failed to connect to SMTP server: %v", err)
+		return nil, fmt.Errorf("failed to connect to SMTP server: %v", err)
 	}
-	defer conn.Close()
+	if err := conn.SetDeadline(time.Now().Add(e.timeout)); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("failed to set a deadline on the SMTP connection: %v", err)
+	}
 
-	// Create SMTP client
 	client, err := smtp.NewClient(conn, e.config.SMTPHost)
 	if err != nil {
-		return fmt.Errorf("failed to create SMTP client: %v", err)
+		conn.Close()
+		return nil, fmt.Errorf("failed to create SMTP client: %v", err)
 	}
-	defer client.Close()
 
-	// Start TLS if supported
 	if ok, _ := client.Extension("STARTTLS"); ok {
 		tlsConfig := &tls.Config{
 			ServerName:         e.config.SMTPHost,
 			InsecureSkipVerify: false,
 		}
 		if err = client.StartTLS(tlsConfig); err != nil {
-			return fmt.Errorf("failed to start TLS: %v", err)
+			client.Close()
+			return nil, fmt.Errorf("failed to start TLS: %v", err)
 		}
 	}
 
-	// Authentication
 	auth := smtp.PlainAuth("", e.config.SMTPUsername, e.config.SMTPPassword, e.config.SMTPHost)
 	if err = client.Auth(auth); err != nil {
-		return fmt.Errorf("SMTP authentication failed: %v", err)
+		client.Close()
+		return nil, fmt.Errorf("SMTP authentication failed: %v", err)
 	}
+	return client, nil
+}
+
+// sendEmail sends an email using SMTP with TLS support
+func (e *EmailService) sendEmail(to, subject, textBody, htmlBody string) error {
+	client, err := e.connect()
+	if err != nil {
+		return err
+	}
+	defer client.Close()
 
 	// Set sender
 	if err = client.Mail(e.config.FromEmail); err != nil {
@@ -207,7 +236,6 @@ func (e *EmailService) sendEmail(to, subject, textBody, htmlBody string) error {
 	if err != nil {
 		return fmt.Errorf("failed to get data writer: %v", err)
 	}
-	defer writer.Close()
 
 	// Email headers and body
 	from := fmt.Sprintf("%s <%s>", e.config.FromName, e.config.FromEmail)
@@ -238,6 +266,15 @@ Content-Type: text/html; charset=UTF-8
 	if err != nil {
 		return fmt.Errorf("failed to write email body: %v", err)
 	}
+	// The mail server accepts or refuses the message here. Its words may quote
+	// the message, such as a reset link it blocked, so only its code is kept.
+	if err = writer.Close(); err != nil {
+		var refusal *textproto.Error
+		if errors.As(err, &refusal) {
+			return fmt.Errorf("mail server refused the email with code %d", refusal.Code)
+		}
+		return fmt.Errorf("failed to finish the email: %v", err)
+	}
 
 	log.Printf("Email sent to %s: %s", to, subject)
 	return nil
@@ -255,41 +292,12 @@ func (e *EmailService) IsConfigured() bool {
 // TestConnection tests the SMTP connection
 func (e *EmailService) TestConnection() error {
 	if !e.IsConfigured() {
-		return fmt.Errorf("email service not configured")
+		return errEmailNotConfigured
 	}
-
-	smtpAddr := fmt.Sprintf("%s:%s", e.config.SMTPHost, e.config.SMTPPort)
-
-	// Connect to the SMTP server
-	conn, err := net.Dial("tcp", smtpAddr)
+	client, err := e.connect()
 	if err != nil {
-		return fmt.Errorf("failed to connect to SMTP server: %v", err)
-	}
-	defer conn.Close()
-
-	// Create SMTP client
-	client, err := smtp.NewClient(conn, e.config.SMTPHost)
-	if err != nil {
-		return fmt.Errorf("failed to create SMTP client: %v", err)
+		return err
 	}
 	defer client.Close()
-
-	// Start TLS if supported
-	if ok, _ := client.Extension("STARTTLS"); ok {
-		tlsConfig := &tls.Config{
-			ServerName:         e.config.SMTPHost,
-			InsecureSkipVerify: false,
-		}
-		if err = client.StartTLS(tlsConfig); err != nil {
-			return fmt.Errorf("failed to start TLS: %v", err)
-		}
-	}
-
-	// Test authentication
-	auth := smtp.PlainAuth("", e.config.SMTPUsername, e.config.SMTPPassword, e.config.SMTPHost)
-	if err := client.Auth(auth); err != nil {
-		return fmt.Errorf("SMTP authentication failed: %v", err)
-	}
-
 	return nil
 }

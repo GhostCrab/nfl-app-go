@@ -26,7 +26,7 @@ store only the hash	agentauth/token.go	AccessTokenHash:  hashToken(accessToken),
 verify revoked	agentauth/token.go	conn == nil || conn.Revoked || !now.Before(conn.AccessExpiresAt)	conn == nil || !now.Before(conn.AccessExpiresAt)	./mcpserver/
 verify expiry	agentauth/token.go	|| !now.Before(conn.AccessExpiresAt) ||	||	./mcpserver/
 verify audience	agentauth/token.go	|| conn.Resource != s.resource(r) {	{	./mcpserver/
-https behind proxy	agentauth/agentauth.go	s.opts.BehindProxy && r.Header	false && r.Header	./mcpserver/
+https behind proxy	middleware/origin.go	behindProxy && r.Header	false && r.Header	./mcpserver/
 rebinding off behind proxy	mcpserver/handler.go	DisableLocalhostProtection: opts.BehindProxy	DisableLocalhostProtection: false	./mcpserver/
 rebinding on locally	mcpserver/handler.go	DisableLocalhostProtection: opts.BehindProxy	DisableLocalhostProtection: true	./mcpserver/
 challenge names metadata	mcpserver/handler.go	if opts.ResourceMetadataURL != nil {	if false {	./mcpserver/

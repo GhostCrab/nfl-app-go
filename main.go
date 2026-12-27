@@ -159,12 +159,13 @@ func main() {
 		logging.Info("Email service configured, testing connection...")
 		if err := emailService.TestConnection(); err != nil {
 			logging.Errorf("Email service test failed: %v", err)
-			logging.Info("Password reset emails will use development mode (show link directly)")
+			logging.Info(services.ResetLinkNotice(cfg.App.LogResetLinks))
 		} else {
 			logging.Info("Email service test successful")
 		}
 	} else {
-		logging.Info("Email service not configured - using development mode for password resets")
+		logging.Info("Email service not configured")
+		logging.Info(services.ResetLinkNotice(cfg.App.LogResetLinks))
 	}
 
 	// Create services using centralized config
@@ -217,7 +218,10 @@ func main() {
 	dashboardHandler := handlers.NewDashboardHandler(templates, gameService, pickService, authService, dataLoader)
 
 	// Create auth handler
-	authHandler := handlers.NewAuthHandler(templates, authService, emailService)
+	authHandler := handlers.NewAuthHandler(templates, authService, emailService, handlers.AuthHandlerOptions{
+		BehindProxy:   cfg.Server.BehindProxy,
+		LogResetLinks: cfg.App.LogResetLinks,
+	})
 
 	// Set up SSE broadcasting for pick service and parlay service
 	pickService.SetBroadcaster(sseHandler)

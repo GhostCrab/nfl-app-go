@@ -116,6 +116,8 @@ All started from `main` and all optional via env flags:
 
 JWT in an `auth_token` cookie, verified by [middleware/auth.go](middleware/auth.go). Routes are `gorilla/mux`, and the distinction matters: `OptionalAuth` wraps public pages that merely personalize when signed in (`/`, `/games`, `/events`, `/analytics`, `/odds-details`), while `RequireAuth` guards `/pick-picker`, `/submit-picks`, and the `/api` subrouter. Users are seeded on first run by `UserSeeder`.
 
+A password reset raises the member's `SessionVersion`, which each session token carries, so sessions from before it are refused. Agent connections are untouched. The reset link goes only to the member's inbox, and to the log when `ENVIRONMENT=development` is set explicitly, as the smoke script does. A failed send is only logged: the page gives the same answer either way.
+
 `/mcp` ([mcpserver/](mcpserver/)) serves club members' agents and authenticates separately: an OAuth access token rather than the cookie, with each MCP session acting as one club member. The app issues those tokens itself ([agentauth/](agentauth/)) through the site's login page and a consent screen at `/authorize`, which bounces through the site to reach the Strict cookie ([ADR 0002](docs/adr/0002-strict-session-cookie-with-same-site-bounce-for-agent-sign-in.md)). `agentauth` also serves the member's account page, `/account`, where they see and revoke their agent connections. `MCP_DEV_ACCESS` stands in for sign-in locally. Design and remaining tickets: [.scratch/mcp-server/spec.md](.scratch/mcp-server/spec.md).
 
 ## Season rollover

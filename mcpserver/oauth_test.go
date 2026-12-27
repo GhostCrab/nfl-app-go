@@ -44,6 +44,7 @@ type oauthSite struct {
 	srv         *httptest.Server
 	connections *fakeConnections
 	clock       *testClock
+	members     *fakeMembers
 }
 
 type siteOptions struct {
@@ -62,10 +63,10 @@ func newOAuthSite(t *testing.T, club mcpserver.ClubData, opts ...siteOptions) *o
 	if len(opts) > 0 {
 		o = opts[0]
 	}
-	site := &oauthSite{connections: &fakeConnections{}, clock: &testClock{now: time.Now()}}
+	site := &oauthSite{connections: &fakeConnections{}, clock: &testClock{now: time.Now()}, members: newFakeMembers(t)}
 
-	authService := services.NewAuthService(newFakeMembers(t), "test-jwt-secret")
-	authHandler := handlers.NewAuthHandler(parseTemplates(t), authService, nil)
+	authService := services.NewAuthService(site.members, "test-jwt-secret")
+	authHandler := handlers.NewAuthHandler(parseTemplates(t), authService, services.NewEmailService(services.EmailConfig{}), handlers.AuthHandlerOptions{BehindProxy: o.behindProxy})
 	var clients agentauth.ClientStore = &fakeClients{}
 	var connections agentauth.ConnectionStore = site.connections
 	if o.store != nil {
@@ -83,6 +84,8 @@ func newOAuthSite(t *testing.T, club mcpserver.ClubData, opts ...siteOptions) *o
 	r := mux.NewRouter()
 	r.HandleFunc("/login", authHandler.LoginPage).Methods("GET")
 	r.HandleFunc("/login", authHandler.Login).Methods("POST")
+	r.HandleFunc("/forgot-password", authHandler.ForgotPassword).Methods("POST")
+	r.HandleFunc("/reset-password", authHandler.ResetPassword).Methods("POST")
 	signIn.Register(r, middleware.NewAuthMiddleware(authService))
 	r.Handle("/mcp", mcpserver.NewHandler(mcpserver.HandlerOptions{
 		Club:                club,
@@ -131,7 +134,10 @@ var (
 )
 
 // fakeMembers is the members collection behind the real AuthService.
-type fakeMembers struct{ byID map[int]*models.User }
+type fakeMembers struct {
+	mu   sync.Mutex
+	byID map[int]*models.User
+}
 
 func newFakeMembers(t *testing.T) *fakeMembers {
 	t.Helper()
@@ -146,27 +152,41 @@ func newFakeMembers(t *testing.T) *fakeMembers {
 	return m
 }
 
-func (m *fakeMembers) GetUserByEmail(email string) (*models.User, error) {
+// find returns a copy, as a database does, so a change that was never saved is
+// never seen.
+func (m *fakeMembers) find(match func(*models.User) bool) (*models.User, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	for _, u := range m.byID {
-		if strings.EqualFold(u.Email, email) {
-			return u, nil
+		if match(u) {
+			found := *u
+			return &found, nil
 		}
 	}
 	return nil, errors.New("user not found")
 }
 
-func (m *fakeMembers) GetUserByID(id int) (*models.User, error) {
-	if u, ok := m.byID[id]; ok {
-		return u, nil
-	}
-	return nil, errors.New("user not found")
+func (m *fakeMembers) GetUserByEmail(email string) (*models.User, error) {
+	return m.find(func(u *models.User) bool { return strings.EqualFold(u.Email, email) })
 }
 
-func (m *fakeMembers) GetUserByResetToken(string) (*models.User, error) {
-	return nil, errors.New("user not found")
+func (m *fakeMembers) GetUserByID(id int) (*models.User, error) {
+	return m.find(func(u *models.User) bool { return u.ID == id })
 }
+
+func (m *fakeMembers) GetUserByResetToken(token string) (*models.User, error) {
+	return m.find(func(u *models.User) bool { return u.ResetToken == token })
+}
+
 func (m *fakeMembers) CreateUser(*models.User) error { return errors.New("not supported") }
-func (m *fakeMembers) UpdateUser(*models.User) error { return errors.New("not supported") }
+
+func (m *fakeMembers) UpdateUser(u *models.User) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	stored := *u
+	m.byID[u.ID] = &stored
+	return nil
+}
 
 // fakeClients is the OAuth clients collection.
 type fakeClients struct {

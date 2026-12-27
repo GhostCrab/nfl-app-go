@@ -12,9 +12,10 @@ type User struct {
 	ID               int        `json:"id" bson:"_id"`
 	Name             string     `json:"name" bson:"name"`
 	Email            string     `json:"email" bson:"email"`
-	Password         string     `json:"-" bson:"password"`                   // Never serialize password in JSON
-	ResetToken       string     `json:"-" bson:"resetToken,omitempty"`       // Password reset token
-	ResetTokenExpiry *time.Time `json:"-" bson:"resetTokenExpiry,omitempty"` // Token expiry
+	Password         string     `json:"-" bson:"password"`         // Never serialize password in JSON
+	ResetToken       string     `json:"-" bson:"resetToken"`       // Password reset token. Never omitempty: clearing it must reach the database, or a used link works again
+	ResetTokenExpiry *time.Time `json:"-" bson:"resetTokenExpiry"` // Token expiry
+	SessionVersion   int        `json:"-" bson:"sessionVersion"`   // Raised by a password reset; a session signed in under another version has ended
 	CreatedAt        time.Time  `json:"createdAt" bson:"createdAt"`
 	UpdatedAt        time.Time  `json:"updatedAt" bson:"updatedAt"`
 }
@@ -76,7 +77,7 @@ func (u *User) ToSafeUser() User {
 		Email:     u.Email,
 		CreatedAt: u.CreatedAt,
 		UpdatedAt: u.UpdatedAt,
-		// Password, ResetToken, ResetTokenExpiry intentionally omitted
+		// Password, ResetToken, ResetTokenExpiry, SessionVersion intentionally omitted
 	}
 }
 
