@@ -39,8 +39,6 @@ func NewMongoConnection(config Config) (*MongoDB, error) {
 		logger.Info("Connecting without authentication")
 	}
 
-	logger.Debugf("Connection URI: %s", uri)
-
 	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uri))
 	if err != nil {
 		logger.Errorf("Failed to connect: %v", err)
