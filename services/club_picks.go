@@ -16,8 +16,9 @@ import (
 // Reveal Time. If picks can't be judged it returns an error and no picks.
 // NewPickServices builds it.
 //
-// A member's own picks for the pick form, reminders and scoring are a different
-// question, answered by PickService.
+// A member's own picks are a different question: PickService.GetUserPicksForWeek
+// answers it for the pick form and reminders. ParlayService, for scoring, and /mcp,
+// for the agent's own member, read them from the repository.
 type ClubPicks struct {
 	weeklyPicks *database.MongoWeeklyPicksRepository
 	games       *database.MongoGameRepository

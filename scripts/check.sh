@@ -86,8 +86,8 @@ step "paths named in agent docs exist"
 # A backticked path (ending in / or a source extension) resolves from the repo root,
 # from the doc's folder, or as the tail of a tracked file's path (`partials/games.html`).
 all_files=$(git ls-files --cached --others --exclude-standard)
-# Named but not expected to exist: a multi-context repo's map and a feature's issue map.
-named_only='^(GLOSSARY-MAP\.md|map\.md)$'
+# Named but not expected to exist: a feature's issue map.
+named_only='^map\.md$'
 stale=""
 while IFS= read -r doc; do
   dir=$(dirname "$doc")
@@ -106,6 +106,20 @@ else
   echo "ok"
 fi
 
+step "CLAUDE.md stays small"
+# It loads into every session. docs/agents/ticket-workflow.md says who raises this limit.
+claude_md_limit=7000
+if [[ "${1:-}" == "--staged" ]]; then
+  claude_md_size=$(git cat-file -s :CLAUDE.md)
+else
+  claude_md_size=$(wc -c <CLAUDE.md)
+fi
+if ((claude_md_size > claude_md_limit)); then
+  echo "CLAUDE.md is $claude_md_size bytes, over its limit of $claude_md_limit: put facts about the code in comments where the code is (docs/agents/ticket-workflow.md)"; fail=1
+else
+  echo "ok ($claude_md_size of $claude_md_limit bytes)"
+fi
+
 step "the test Mongo's docker command matches in the README and the harness's skip message"
 docker_cmd() { grep -o 'docker run -d --name nfl-test-mongo.*--bind_ip_all' "$1" | sort -u; }
 if [[ "$(docker_cmd README.md)" == "$(docker_cmd database/mongotest/mongotest.go)" && -n "$(docker_cmd README.md)" ]]; then
@@ -121,7 +135,7 @@ else
   echo "fix the README.md row (or config/config.go) so each variable's documented default is the code's"; fail=1
 fi
 
-step "added lines leave under/over IDs, Washington's alias and logo URLs to models"
+step "added lines leave under/over IDs, team lists, Washington's alias and logo URLs to models"
 if [[ "${1:-}" == "--staged" ]]; then
   added_diff=$(git diff --cached -U0 --diff-filter=ACMR -- '*.go' '*.html')
 else

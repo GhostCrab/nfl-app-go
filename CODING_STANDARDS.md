@@ -6,7 +6,6 @@ Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, go
 
 - **HTMX first.** Interactivity is server-rendered HTML plus HTMX attributes (`hx-get`, `hx-swap`, `hx-swap-oob`, `sse-swap`), following htmx.org/docs and its SSE extension. Custom JavaScript appears only where no HTMX attribute can do the job, and the diff should say why.
 - **`UseOOBSwap` comes only from SSE.** Shared templates rendered by both page handlers and the SSE handler emit `hx-swap-oob` only when the data sets `UseOOBSwap`, and only the SSE path sets it. A page handler that sets it empties the picks container on week switches.
-- **SSE event names are a two-sided contract.** A renamed or new event changes the broadcaster and every `sse-swap` consumer in the same diff.
 
 ## Domain and services
 
@@ -17,8 +16,8 @@ Judgement calls a reviewer applies to a diff. Mechanical rules (build, tests, go
 - **Prefactors fit their consumers.** A function built for a later ticket takes the types that ticket's package already holds (its ports, such as `mcpserver.ClubData`), and not only what today's caller has.
 - **Club member IDs start at 0.** The seeded members are 0–6, so 0 is a real member. Represent "no member" with its own flag or -1, and validate an ID with `>= 0`.
 - **Weeks come from the schedule index** (`models.CurrentWeek`, `GetNFLWeekForDate`). Game Days are Pacific-time dates. Calendar arithmetic for weeks is a defect.
-- **Score changes go through `MemoryParlayScorer`**, so in-memory, broadcast, and stored scores stay aligned.
-- **Pick writes go through `UpdateUserPicksForScheduledGames`** (or a method built on it), so the change stream fans the write out to dashboards. The pick service enforces Kickoff itself: it reads the week's game states fresh, ignores incoming picks on games past Kickoff, leaves their stored picks as they were, and returns those games. Callers don't filter. An Admin Correction goes through `CorrectUserPicks`, and only the admin branch of the site's pick submission calls it.
+- **Score changes go through `MemoryParlayScorer`**, so in-memory and broadcast scores stay aligned. Scores aren't stored.
+- **Pick writes go through `UpdateUserPicksForScheduledGames`** (or a method built on it), so the change stream fans the write out to dashboards. The pick service enforces Kickoff itself: it reads the week's game states fresh, ignores incoming picks on games past Kickoff or Off the board, leaves their stored picks as they were, and returns those games. Callers don't filter. An Admin Correction goes through `CorrectUserPicks`, and only the admin branch of the site's pick submission calls it.
 - **Kickoff is judged only through `models.Game.PastKickoff`**, the game's reported state. A `game.Date` comparison means the posted start time, which only Reveal Time, Game Day grouping and Pick Alert use. A pick lock, a disabled form control or an "unstarted games" count keyed off `game.Date` is a defect.
 - **Live display reports what ESPN reports.** A label or status comes from a field ESPN sent, and holds until ESPN sends something else. A play ESPN never reported is an accepted gap, so a finding about one asks for no code.
 

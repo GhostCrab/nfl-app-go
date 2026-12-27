@@ -87,7 +87,10 @@ func (s *ParlayService) CalculateUserParlayScore(ctx context.Context, userID, se
 }
 
 // calculateModernSeasonParlayScore calculates parlay scores for modern seasons (2025+)
-// Maps daily scores to category format for compatibility with existing interfaces
+// Maps daily scores to category format for compatibility with existing interfaces.
+//
+// It scores by Pacific weekday name, where pages and MCP group picks by Pacific
+// date, and it drops Tuesday games (ticket 16 in .scratch/mcp-server/issues/).
 func (s *ParlayService) calculateModernSeasonParlayScore(ctx context.Context, userID, season, week int) (map[models.ParlayCategory]int, error) {
 	// Get all games for the week
 	games, err := s.gameRepo.GetGamesByWeekSeason(week, season)

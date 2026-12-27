@@ -1,10 +1,10 @@
 # What CLAUDE.md should carry
 
-Report for [ticket 01](issues/01-investigate-what-claude-md-should-carry.md), 2026-12-27, against commit `038b894`. Nothing has been changed yet.
+Report for [ticket 01](issues/01-investigate-what-claude-md-should-carry.md), 2026-12-27, against commit `038b894`. The owner accepted all of it the same day, and it was applied in tickets [02](issues/02-limit-claude-md-size.md), [03](issues/03-replace-claude-md.md) and [04](issues/04-tidy-the-other-agent-docs.md). Line numbers and sizes below are the old file's.
 
 ## Recommendation
 
-**Cut CLAUDE.md from 19.3 KB to about 5.4 KB, and let `scripts/check.sh` keep it there.** The full replacement is written: [draft-claude-md.md](draft-claude-md.md).
+**Cut CLAUDE.md from 19.3 KB to about 5.4 KB, and let `scripts/check.sh` keep it there.** The full replacement is written, and is now [CLAUDE.md](../../CLAUDE.md).
 
 - **Most of the file repeats something an agent reads anyway.** The "Pick visibility", "Real-time" and "Auth" sections restate comments in the code they describe. An agent changing that code opens those files first.
 - **Thirteen of its lines say something wrong or misleading today** ([list](#statements-that-are-wrong)). All of them describe how the code is built. None of your working rules has gone stale.
@@ -249,7 +249,7 @@ Subagents load it too, so the 31 sessions loaded it up to 92 times.
 
 ## Seen on the way
 
-Not part of this work, and nothing was changed:
+Not part of this investigation. Ticket 04 corrected the README, and [ticket 05](issues/05-stop-logging-the-default-password.md) covers the password:
 
 - **The app writes "Default password for all users: password123" to its log at every start**, on the live site too (`main.go`, three places). That breaks the rule that logs carry no secret, and it matters if any member still has the password they started with.
 - **The README has three problems.** Its development set-up says `go run main.go` without warning that a `.env` like yours points that at the live database. It asks for Go 1.21, and it lists a `picks` collection where the app uses `weekly_picks`.

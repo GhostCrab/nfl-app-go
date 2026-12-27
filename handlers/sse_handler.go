@@ -448,6 +448,8 @@ func (h *SSEHandler) gradeGame(game *models.Game) {
 	h.BroadcastParlayScoreUpdate(game.Season, game.Week)
 }
 
+// compactHTMLForSSE puts HTML on one line. A line break ends an SSE data field, so
+// a message with one would reach the page cut short.
 func compactHTMLForSSE(data string) string {
 	// Remove newlines and extra spaces between tags, but preserve content spaces
 	lines := strings.Split(data, "\n")

@@ -38,7 +38,7 @@ CLAUDE.md loads into every session, so each line costs tokens and attention whet
 **What was built**
 
 - [report.md](../report.md): a verdict on every line of CLAUDE.md with its evidence, the thirteen lines that are wrong or misleading, the repeated facts, what moves, four ways to stop regrowth, and three follow-on tickets.
-- [draft-claude-md.md](../draft-claude-md.md): the replacement the report recommends, 5,382 bytes against 19,335. CLAUDE.md itself is unchanged.
+- `draft-claude-md.md` (since moved to CLAUDE.md by ticket 03): the replacement the report recommends, 5,382 bytes against 19,335. CLAUDE.md itself is unchanged.
 
 **Correction to this ticket.** It blames retros for the growth. Since the 14.0 KB baseline, retros added 0.5 KB net and other commits 4.9 KB.
 

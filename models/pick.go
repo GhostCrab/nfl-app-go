@@ -49,26 +49,6 @@ type Pick struct {
 	PickDescription string `bson:"-" json:"pick_description"` // "DET @ KC - Detroit Lions (spread)"
 }
 
-// LEGACY: Individual pick document structure (kept for backward compatibility during transition)
-// This will be removed once migration is complete
-type LegacyPick struct {
-	ID        primitive.ObjectID `bson:"_id,omitempty" json:"id"`
-	UserID    int                `bson:"user_id" json:"user_id"`       // Maps to legacy "user" field
-	GameID    int                `bson:"game_id" json:"game_id"`       // Maps to legacy "game" field (ESPN game ID)
-	TeamID    int                `bson:"team_id" json:"team_id"`       // Maps to legacy "team" field
-	PickType  PickType           `bson:"pick_type" json:"pick_type"`   // Derived from team_id (98/99 = over/under, others = spread)
-	Season    int                `bson:"season" json:"season"`         // NEW: Season tracking for multi-year storage
-	Week      int                `bson:"week" json:"week"`             // Derived from game data during import
-	Result    PickResult         `bson:"result" json:"result"`         // Calculated after game completion
-	CreatedAt time.Time          `bson:"created_at" json:"created_at"` // Import timestamp for legacy data
-	UpdatedAt time.Time          `bson:"updated_at" json:"updated_at"` // Last result update
-
-	// Display fields (populated by service layer for UI)
-	GameDescription string `bson:"-" json:"game_description"` // "DET @ KC"
-	TeamName        string `bson:"-" json:"team_name"`        // "Detroit Lions" or "Over 45.5"
-	PickDescription string `bson:"-" json:"pick_description"` // "DET @ KC - Detroit Lions (spread)"
-}
-
 // PickType represents the type of pick (spread, over/under, etc.)
 type PickType string
 
@@ -405,13 +385,14 @@ func (up *UserPicks) PopulateDailyPickGroups(games []Game, season int) {
 	up.DailyPickGroups = GroupPicksByDay(up.Picks, games)
 }
 
-// ParlayCategory represents different parlay scoring categories
+// ParlayCategory represents different parlay scoring categories. In the seasons
+// before 2025 they decide the scoring, by CategorizeGameByDate.
 type ParlayCategory string
 
 const (
-	ParlayRegular       ParlayCategory = "regular"        // Weekend games (Sat/Sun/Mon)
-	ParlayBonusThursday ParlayCategory = "bonus_thursday" // Thursday games
-	ParlayBonusFriday   ParlayCategory = "bonus_friday"   // Friday games (2024+)
+	ParlayRegular       ParlayCategory = "regular"        // Every game that isn't on a bonus day
+	ParlayBonusThursday ParlayCategory = "bonus_thursday" // Thursday of week 1 and Thanksgiving week
+	ParlayBonusFriday   ParlayCategory = "bonus_friday"   // Friday of Thanksgiving week, and of week 1 from 2025
 )
 
 // GameDayInfo contains information about when a game is played

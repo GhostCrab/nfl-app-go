@@ -8,6 +8,9 @@
 #   SMOKE_WRITES=1 scripts/smoke.sh   also sets and restores one real pick in dev
 #   SMOKE_SERVE=1 scripts/smoke.sh    after the checks, leave the app up for a
 #                                     browser or agent test until stopped (Ctrl-C).
+#                                     Send requests once it prints "serving http://...".
+#                                     Templates are read at start, so rerun it after
+#                                     editing one: that restarts the app.
 #                                     Pages may be framed by the site itself, so an
 #                                     agent can view one in a 390px-wide iframe
 #   SMOKE_STOP=1 scripts/smoke.sh     stop this checkout's served app, then exit

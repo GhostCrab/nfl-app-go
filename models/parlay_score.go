@@ -11,9 +11,9 @@ type ParlayScore struct {
 	UserID              int                `bson:"user_id" json:"user_id"`
 	Season              int                `bson:"season" json:"season"`
 	Week                int                `bson:"week" json:"week"`
-	RegularPoints       int                `bson:"regular_points" json:"regular_points"`               // Points from weekend games
-	BonusThursdayPoints int                `bson:"bonus_thursday_points" json:"bonus_thursday_points"` // Points from Thursday games
-	BonusFridayPoints   int                `bson:"bonus_friday_points" json:"bonus_friday_points"`     // Points from Friday games (2024+)
+	RegularPoints       int                `bson:"regular_points" json:"regular_points"`               // From ParlayRegular; from 2025, Wednesday, Saturday, Sunday and Monday
+	BonusThursdayPoints int                `bson:"bonus_thursday_points" json:"bonus_thursday_points"` // From ParlayBonusThursday, or any Thursday from 2025
+	BonusFridayPoints   int                `bson:"bonus_friday_points" json:"bonus_friday_points"`     // From ParlayBonusFriday, or any Friday from 2025
 	TotalPoints         int                `bson:"total_points" json:"total_points"`                   // Sum of all points for the week
 	CreatedAt           time.Time          `bson:"created_at" json:"created_at"`
 	UpdatedAt           time.Time          `bson:"updated_at" json:"updated_at"`

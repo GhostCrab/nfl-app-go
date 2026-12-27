@@ -16,7 +16,7 @@ The application features **intelligent pick visibility rules** that reveal oppon
 
 ## 🛠️ Technology Stack
 
-- **Backend**: Go 1.21+
+- **Backend**: Go 1.25+
 - **Database**: MongoDB with authentication
 - **Frontend**: Server-side rendered HTML with HTMX
 - **Real-time**: Server-Sent Events (SSE)
@@ -26,7 +26,7 @@ The application features **intelligent pick visibility rules** that reveal oppon
 
 ## 📋 Prerequisites
 
-- Go 1.21 or later
+- Go 1.25 or later
 - MongoDB 4.4+ (with authentication configured)
 - Access to ESPN API (automatic)
 - Optional: SMTP server for email functionality
@@ -296,7 +296,7 @@ The application expects a MongoDB instance with:
 - Authentication enabled
 - Database named according to `DB_NAME`
 - User with read/write permissions
-- Collections: `users`, `games`, `picks`
+- Collections: `users`, `games`, `weekly_picks`, and `oauth_clients` and `agent_connections` for connected agents
 
 Default users are automatically seeded on first run.
 
@@ -418,12 +418,14 @@ sudo -u nfl-app ls -la /opt/nfl-app/backups
 # Install dependencies
 go mod download
 
-# Run in development mode
-ENVIRONMENT=development go run main.go
+# Run in development mode, against the database .env names
+ENVIRONMENT=development go run .
 
-# Run with hot reload (requires air)
+# Run with hot reload (requires air), against the same database
 air
 ```
+
+**If `.env` names the live database, both of these change live data.** `SMOKE_SERVE=1 scripts/smoke.sh` runs the app against the dev database instead: port 27018 on the host `.env` names.
 
 ### Running tests
 

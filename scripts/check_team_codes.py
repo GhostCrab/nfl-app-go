@@ -2,9 +2,11 @@
 
 Reads a unified diff (-U0) on stdin and fails on any added line, outside the
 home file, that:
-  - compares a TeamID to 98 or 99 (under/over): models/pick.go decodes these
-    (DeterminePickTypeFromLegacyTeamID, OverUnderSideFromLegacyTeamID)
+  - puts a team ID (TeamID, teamID, team_id, team-id) beside 98 or 99 (under/over):
+    models/pick.go decodes these (DeterminePickTypeFromLegacyTeamID, OverUnderSideFromLegacyTeamID)
+    and encodes them (OverUnderLegacyTeamID)
   - spells "WAS": models/team_id.go maps WAS and WSH (ESPNTeamID, TeamAbbreviation)
+  - calls an older private copy of the team list: models/team_id.go has the list
   - builds an ESPN team logo URL: models/game.go has TeamLogoURL
 
 Only added lines count, so legacy copies stay until someone moves them.
@@ -14,8 +16,10 @@ import re
 import sys
 
 RULES = [
-    (re.compile(r"TeamID\D{0,30}\b(98|99)\b|\b(98|99)\b\D{0,30}TeamID"),
-     "models/pick.go", "decode under/over with models.DeterminePickTypeFromLegacyTeamID or OverUnderSideFromLegacyTeamID"),
+    (re.compile(r"team[-_ ]?id\D{0,30}\b(98|99)\b(?!%)|\b(98|99)\b(?!%)\D{0,30}team[-_ ]?id", re.IGNORECASE),
+     "models/pick.go", "use models.DeterminePickTypeFromLegacyTeamID, OverUnderSideFromLegacyTeamID or OverUnderLegacyTeamID"),
+    (re.compile(r"\b(getTeamIDFromAbbreviation|getTeamNameFromID|getTeamAbbrFromID|GetESPNTeamID)\("),
+     "models/team_id.go", "map teams through models.ESPNTeamID / TeamAbbreviation"),
     (re.compile(r'"WAS"'),
      "models/team_id.go", "map Washington through models.ESPNTeamID / TeamAbbreviation"),
     (re.compile(r"teamlogos"),
