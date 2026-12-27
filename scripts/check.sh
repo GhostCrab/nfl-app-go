@@ -25,11 +25,10 @@ out_dir=$(mktemp -d)
 trap 'rm -rf "$out_dir"' EXIT
 go build -o "$out_dir/nfl-app" . || fail=1
 
-step "test (every package with tests; cmd/ and scripts/ are permanently broken and skipped)"
+step "test (every package with tests)"
 # Database-backed tests run against the local test Mongo (README "Running tests")
 # and skip themselves when it is down.
-test_pkgs=$(echo "$test_files" | xargs -r -n1 dirname | sort -u \
-  | grep -v -E '^(cmd|scripts)(/|$)' | sed 's|^|./|')
+test_pkgs=$(echo "$test_files" | xargs -r -n1 dirname | sort -u | sed 's|^|./|')
 if [[ -n "$test_pkgs" ]]; then
   # shellcheck disable=SC2086
   go test $test_pkgs || fail=1

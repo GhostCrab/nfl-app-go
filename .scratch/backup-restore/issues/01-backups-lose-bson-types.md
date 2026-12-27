@@ -6,7 +6,7 @@
 - ObjectIDs become hex strings (`"_id":"68dc75d4c9b3c091763c8371"`)
 - integers become JSON numbers
 
-`restoreCollection` reads the file back with plain `encoding/json` into `bson.M` and inserts it after clearing the collection. So a restore writes string dates, string `_id`s and doubles in place of ints. `models.Game.Date` (`time.Time`) can't decode from a BSON string, so after a restore the app can't load games, and `scripts/restore_backup.go` has deleted the good data first.
+`restoreCollection` reads the file back with plain `encoding/json` into `bson.M` and inserts it after clearing the collection. So a restore writes string dates, string `_id`s and doubles in place of ints. `models.Game.Date` (`time.Time`) can't decode from a BSON string, so after a restore the app can't load games, and `cmd/restore_backup/main.go` has deleted the good data first.
 
 Found 2026-12-16 while seeding the dev database. It was confirmed by reading the code and a current backup file (`/opt/nfl-app/backups/backup_2026-12-16_02-00-03/games.json`). No restore was run.
 

@@ -31,9 +31,9 @@ go test ./models/ -run TestCurrentWeekRollsForwardWhenAWeekFinishes -v   # singl
 
 `scripts/check.sh` is the source of truth for what "passing" means. The pre-commit hook runs it on staged files once a clone has `git config core.hooksPath .githooks`. Review standards live in [CODING_STANDARDS.md](CODING_STANDARDS.md).
 
-**`go build ./...` and `go vet ./...` fail repo-wide, and not because of your change.** `cmd/` and `scripts/` each hold several standalone `package main` tools in one directory, so `main`/`getEnv` collide. Build or run them one file at a time: `go run scripts/manual_backup.go`, `go build -o scripts/restore_backup scripts/restore_backup.go`.
+**Each CLI tool is its own package under `cmd/`**, built and run by path: `go run ./cmd/manual_backup`, `go build -o scripts/restore_backup ./cmd/restore_backup`. Build them to check them, and leave running them to the owner: `.env` points them at the ops database, and most write to it without asking (`clear_database` and `full_database_refresh` delete every game and pick). `scripts/` holds only shell and Python.
 
-Always scope builds and vets to `.` plus the packages you touched. `go vet` also emits pre-existing warnings (unkeyed `primitive.E` literals, IPv6 address formats in `email_service.go`) — don't read those as regressions.
+`go build ./...` succeeds, so a failure is yours. `scripts/check.sh` doesn't compile `cmd/` yet (codebase-cleanup ticket 05), so run `go build ./...` yourself after changing a tool or anything a tool calls. `go vet ./...` emits pre-existing warnings (unkeyed `primitive.E` literals, IPv6 address formats in `email_service.go`); don't read those as regressions.
 
 ## Architecture
 

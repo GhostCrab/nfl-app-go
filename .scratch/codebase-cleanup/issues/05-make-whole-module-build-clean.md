@@ -13,5 +13,5 @@ Replace the caveat with the now-true commands. Separately, the pre-existing vet 
 - [ ] A whole-module build succeeds from a clean checkout
 - [ ] A whole-module vet is either clean or its remaining findings are documented as accepted
 - [ ] `CLAUDE.md`'s Commands section recommends the whole-module build
-- [ ] `scripts/check.sh` builds and vets the whole module, so a change to a CLI tool under `cmd/` or `scripts/` is compiled by the check (today it builds only the root package and skips them)
-- [ ] The "fails repo-wide" caveat is removed from `CLAUDE.md`
+- [ ] `scripts/check.sh` builds and vets the whole module, so a change to a CLI tool under `cmd/` is compiled by the check (today it builds only the root package)
+- [x] The "fails repo-wide" caveat is removed from `CLAUDE.md` (done in ticket 03, which made it false; its replacement says `check.sh` doesn't compile `cmd/` yet, so update that sentence here)

@@ -80,22 +80,15 @@ build_app() {
 build_scripts() {
     log_info "Building utility scripts..."
 
-    if [ -d "scripts" ]; then
-        # Create scripts directory in build
-        mkdir -p scripts_built
+    mkdir -p scripts_built
 
-        # Build restore script
-        if [ -f "scripts/restore_backup.go" ]; then
-            CGO_ENABLED=0 GOARCH=arm64 /home/ryanp/.local/share/go/bin/go build -ldflags="-w -s" -o scripts_built/restore_backup scripts/restore_backup.go
-            log_success "Restore backup script built"
-        fi
-
-        # Build manual backup script
-        if [ -f "scripts/manual_backup.go" ]; then
-            CGO_ENABLED=0 GOARCH=arm64 /home/ryanp/.local/share/go/bin/go build -ldflags="-w -s" -o scripts_built/manual_backup scripts/manual_backup.go
-            log_success "Manual backup script built"
-        fi
-    fi
+    # A tool that is missing or won't build stops the deploy here (set -e),
+    # before anything is copied, so ops never keeps a stale tool unnoticed.
+    local tool
+    for tool in restore_backup manual_backup; do
+        CGO_ENABLED=0 GOARCH=arm64 /home/ryanp/.local/share/go/bin/go build -ldflags="-w -s" -o "scripts_built/$tool" "./cmd/$tool"
+        log_success "$tool built"
+    done
 }
 
 # Create deployment directory structure

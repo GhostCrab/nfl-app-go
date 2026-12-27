@@ -190,8 +190,8 @@ Automated backups run nightly at the configured time (default: 2:00 AM) and incl
 
 **Create Manual Backup:**
 ```bash
-# From deployment directory
-go run scripts/manual_backup.go
+# From a checkout of the repo
+go run ./cmd/manual_backup
 
 # Or if deployed as service
 sudo -u nfl-app /opt/nfl-app/scripts/manual_backup
@@ -199,8 +199,8 @@ sudo -u nfl-app /opt/nfl-app/scripts/manual_backup
 
 **Restore from Backup:**
 ```bash
-# Interactive restore tool
-go run scripts/restore_backup.go
+# Interactive restore tool, from a checkout of the repo
+go run ./cmd/restore_backup
 
 # Or if deployed as service (STOP SERVICE FIRST!)
 sudo systemctl stop nfl-app
@@ -228,8 +228,8 @@ When deployed as a systemd service:
 3. **Script Compilation**: Pre-compile scripts for production
    ```bash
    # Build utility scripts
-   go build -o scripts/restore_backup scripts/restore_backup.go
-   go build -o scripts/manual_backup scripts/manual_backup.go
+   go build -o scripts/restore_backup ./cmd/restore_backup
+   go build -o scripts/manual_backup ./cmd/manual_backup
    ```
 
 ## 🔧 Configuration Reference
@@ -461,9 +461,9 @@ Then ask Claude Code to call `get_today`, `list_games`, `get_my_picks`, `get_clu
 ### Building Scripts
 
 ```bash
-# Build all utility scripts
-go build -o scripts/restore_backup scripts/restore_backup.go
-go build -o scripts/manual_backup scripts/manual_backup.go
+# Build the backup and restore tools (every CLI tool has its own directory under cmd/)
+go build -o scripts/restore_backup ./cmd/restore_backup
+go build -o scripts/manual_backup ./cmd/manual_backup
 ```
 
 ## 🔄 Annual Season Updates
@@ -489,7 +489,7 @@ When transitioning to a new NFL season (e.g., 2026 → 2027), follow these steps
 The following components will automatically use the new season from `CURRENT_SEASON`:
 - Analytics season dropdown, and the arrow-key and swipe season navigation on the dashboard and analytics pages
 - Club score initialization at startup (every season with data, through the new one)
-- Legacy imports (`scripts/full_database_refresh.go`, `cmd/import_legacy.go`), which skip any season without a legacy-dbs file
+- Legacy imports (`cmd/full_database_refresh`, `cmd/import_legacy`), which skip any season without a legacy-dbs file
 - Game display and odds details pages
 - Background game updates and odds enrichment
 - Pick reminder emails

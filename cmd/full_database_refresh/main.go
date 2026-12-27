@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"nfl-app-go/config"
 	"nfl-app-go/database"
 	"nfl-app-go/services"
 	"os"
@@ -10,35 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/joho/godotenv"
 	"go.mongodb.org/mongo-driver/bson"
 )
-
-func getEnv(key, defaultValue string) string {
-	if value := os.Getenv(key); value != "" {
-		return value
-	}
-	return defaultValue
-}
-
-// getEnvWithDevelOverride gets environment variable with development port override
-func getEnvWithDevelOverride(key, develKey, defaultValue string) string {
-	// Check if we're in development mode
-	environment := getEnv("ENVIRONMENT", "development")
-	isDevelopment := strings.ToLower(environment) == "development"
-
-	// Get the base value
-	value := getEnv(key, defaultValue)
-
-	// Override with development value if in development mode
-	if isDevelopment {
-		if develValue := getEnv(develKey, ""); develValue != "" {
-			value = develValue
-		}
-	}
-
-	return value
-}
 
 func main() {
 	log.Println("=== FULL DATABASE REFRESH ===")
@@ -50,19 +24,12 @@ func main() {
 	log.Println("  5. Verify the final results")
 	log.Println()
 
-	// Load .env file
-	if err := godotenv.Load(); err != nil {
-		log.Printf("Warning: Could not load .env file: %v", err)
+	// Load configuration
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("Failed to load configuration: %v", err)
 	}
-
-	// Initialize MongoDB connection
-	dbConfig := database.Config{
-		Host:     getEnv("DB_HOST", "p5server"),
-		Port:     getEnvWithDevelOverride("DB_PORT", "DEVEL_DB_PORT", "27017"),
-		Username: getEnv("DB_USERNAME", "nflapp"),
-		Password: getEnv("DB_PASSWORD", ""),
-		Database: getEnv("DB_NAME", "nfl_app"),
-	}
+	dbConfig := cfg.ToDatabaseConfig()
 
 	log.Printf("Connecting to MongoDB: %s:%s/%s", dbConfig.Host, dbConfig.Port, dbConfig.Database)
 
@@ -93,7 +60,9 @@ func main() {
 		log.Fatalf("Legacy-dbs directory not found at: %s", legacyDbsPath)
 	}
 
-	// Legacy files are imported for every season with data through CURRENT_SEASON
+	// Legacy files are imported for every season with data through CURRENT_SEASON.
+	// It is read here, not from cfg, which falls back to a default season: this
+	// tool must stop when it is unset.
 	currentSeason, err := strconv.Atoi(os.Getenv("CURRENT_SEASON"))
 	if err != nil {
 		log.Fatalf("CURRENT_SEASON must name the current season (set it in .env): %v", err)

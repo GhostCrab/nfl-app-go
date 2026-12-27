@@ -8,9 +8,9 @@
 // that users have already picked will re-grade those picks against lines they
 // never saw. It runs as a dry run unless -apply is passed.
 //
-//	go run scripts/force_update_odds.go -season 2026 -week 2
-//	go run scripts/force_update_odds.go -season 2026 -week 2 -skip-weekday Thursday
-//	go run scripts/force_update_odds.go -season 2026 -week 2 -skip-weekday Thursday -apply
+//	go run ./cmd/force_update_odds -season 2026 -week 2
+//	go run ./cmd/force_update_odds -season 2026 -week 2 -skip-weekday Thursday
+//	go run ./cmd/force_update_odds -season 2026 -week 2 -skip-weekday Thursday -apply
 package main
 
 import (
