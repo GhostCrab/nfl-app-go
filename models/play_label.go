@@ -111,13 +111,17 @@ func (g *Game) PlayLabel() *PlayLabel {
 	return g.Status.Label
 }
 
-// QuarterBreak is "End of Q1" during the break after a quarter, and "" at any
-// other time. Halftime has its own wording (GetGameClock).
+// QuarterBreak is "End of Q1" during the break after a quarter, "Halftime" at
+// halftime, and "" at any other time. The strips show it in place of the quarter
+// and clock.
 func (g *Game) QuarterBreak() string {
-	if !g.HasStatus() || g.Status.EndedQuarter == 0 {
-		return ""
+	if g.HasStatus() && g.Status.EndedQuarter != 0 {
+		return fmt.Sprintf("End of Q%d", g.Status.EndedQuarter)
 	}
-	return fmt.Sprintf("End of Q%d", g.Status.EndedQuarter)
+	if clock := g.GetGameClock(); clock == "Halftime" {
+		return clock
+	}
+	return ""
 }
 
 // DownAndDistance is the down to play, like "NYG 1st & 10 at NYG 25". It leaves

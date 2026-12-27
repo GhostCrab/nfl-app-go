@@ -265,7 +265,7 @@ func TestTheQuarterThatJustEnded(t *testing.T) {
 		{4, "14:22", "End Period", ""}, // the clock moved before the last play did
 		{5, "10:00", "End Period", "End of Q4"},
 		{5, "10:00", "End of Regulation", "End of Q4"},
-		{2, "0:00", "End of Half", ""}, // halftime
+		{2, "0:00", "End of Half", "Halftime"},
 		{3, "15:00", "End of Half", ""},
 		{1, "15:00", "Coin Toss", ""},
 		{3, "10:00", "Rush", ""},

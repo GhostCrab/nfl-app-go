@@ -232,12 +232,12 @@ func TestTheStripSaysWhatJustHappenedThroughRecordedPlays(t *testing.T) {
 		{"field_goal_then_halftime_glitch", `
 02:37:36 Q2 0:02 || HOU 1st & 10 at PHI 24 || trending under (28)
 02:38:24 Q2 0:02 || Field goal HOU || trending under (28)
-02:38:36 Q2 Halftime || Field goal HOU || trending under (34)
-02:38:44 Q2 Halftime || Field goal HOU || trending under (34)
-02:39:48 Q2 Halftime || Field goal HOU || trending under (34)
-02:40:20 Q2 Halftime || Field goal HOU || trending under (28)
-02:40:28 Q2 Halftime || Field goal HOU || trending under (34)
-02:51:56 Q2 Halftime || Field goal HOU || trending under (34)
+02:38:36 Halftime || Field goal HOU || trending under (34)
+02:38:44 Halftime || Field goal HOU || trending under (34)
+02:39:48 Halftime || Field goal HOU || trending under (34)
+02:40:20 Halftime || Field goal HOU || trending under (28)
+02:40:28 Halftime || Field goal HOU || trending under (34)
+02:51:56 Halftime || Field goal HOU || trending under (34)
 02:53:08 Q3 15:00 || trending under (34)
 `},
 		{"interception", `

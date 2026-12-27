@@ -578,7 +578,7 @@ def disagreements(g):
 def page_lag(g):
     """Seconds until our page showed each new score and clock, and how many it never did."""
     lag, never, last = [], 0, None
-    # Our page writes "Q2 Halftime" as soon as the second quarter's clock reads 0:00.
+    # In these recordings our page wrote "Q2 Halftime" as soon as the second quarter's clock read 0:00.
     page = [(t, (r["score"], (r["clock"] or "").replace("Halftime", "0:00"))) for t, r in g.page]
     for at, v in g.views:
         want = (v["score"], f"{ {5: 'OT', 6: '2OT'}.get(v['period'], 'Q' + str(v['period'])) } {v['clock']}")

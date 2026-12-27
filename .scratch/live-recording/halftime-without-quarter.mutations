@@ -1,0 +1,2 @@
+# run: TestTheStripSaysWhatJustHappenedThroughRecordedPlays|TestTheQuarterThatJustEnded
+halftime replaces the quarter in the strips	models/play_label.go	clock == "Halftime"	clock == "Halftime" && false	./services

@@ -75,6 +75,10 @@ Checked with mocked-up pages at phone width, using the site's own styles: the ga
 
 An ordinary play shows no text. Not building for now: play descriptions, drive summaries, chance of winning, timeouts left, or labels for agents. The polling rate and the per-game feed stay as they are.
 
+## Added after the spec (owner request, 2026-12-27)
+
+- **Halftime reads "Halftime".** The quarter is gone from beside it, in the game's strip and in each pick's.
+
 ## Looking closer
 
 On the Pi, from the repo folder. The first command takes about 45 seconds:
