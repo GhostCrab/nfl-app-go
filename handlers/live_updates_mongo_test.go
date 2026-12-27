@@ -147,10 +147,15 @@ func targets(html string) []string {
 
 // checkMatchesPage fails unless what a viewer was sent fits the dashboard they
 // would load now: every element it swaps in is on the page once, and each picks
-// section and the Club Scores read exactly as the page's own.
+// section, pick row, game row and the Club Scores read exactly as the page's own.
+// The page itself swaps nothing in out of band.
 func checkMatchesPage(t *testing.T, l listener, sent []message, page string) {
 	t.Helper()
 	page = handlers.CompactHTML(page)
+	if strings.Contains(page, `hx-swap-oob="true"`) {
+		t.Errorf("%s: their dashboard marks elements to swap in out of band", l.who)
+	}
+	startOf := map[string]string{section: `<div class="user-picks-section"`, pickRows: `<div class="pick-item `, gameRow: `<div class="game-row `, scores: `<div class="club-scores"`}
 	for _, m := range sent {
 		if len(targets(m.data)) == 0 {
 			t.Errorf("%s: %s swaps nothing in: %.200s", l.who, m.event, m.data)
@@ -160,13 +165,9 @@ func checkMatchesPage(t *testing.T, l listener, sent []message, page string) {
 				t.Errorf("%s: %s targets %s, which is on their dashboard %d times; want once", l.who, m.event, id, n)
 			}
 		}
-		if m.event != "user-section-updated" && m.event != "parlay-scores-updated" {
-			continue
-		}
 		plain := strings.ReplaceAll(m.data, ` hx-swap-oob="true"`, "")
-		const section = `<div class="user-picks-section"`
-		for _, part := range strings.Split(plain, section) {
-			if part != "" && !strings.Contains(page, part) {
+		for _, part := range strings.Split(plain, startOf[m.event]) {
+			if part != "" && !strings.Contains(page, startOf[m.event]+part) {
 				t.Errorf("%s: %s differs from their dashboard: %.300s", l.who, m.event, part)
 			}
 		}

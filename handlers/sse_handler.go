@@ -282,15 +282,12 @@ func (h *SSEHandler) handleGameChange(event services.ChangeEvent) {
 // carries no picks.
 func (h *SSEHandler) broadcastGameRow(game *models.Game) {
 	html := &strings.Builder{}
-	templateData := struct {
-		*models.Game
-		DisplayIDTooltips bool
-	}{
-		Game:              game,
-		DisplayIDTooltips: h.config != nil && h.config.App.DisplayIDTooltips,
-	}
-	if err := h.templates.ExecuteTemplate(html, "game-row-update", templateData); err != nil {
-		logging.WithPrefix("SSE").Errorf("Error rendering game-row-update template for game %d: %v", game.ID, err)
+	if err := h.templates.ExecuteTemplate(html, "game-row", map[string]interface{}{
+		"Game":              game,
+		"DisplayIDTooltips": h.config != nil && h.config.App.DisplayIDTooltips,
+		"UseOOBSwap":        true,
+	}); err != nil {
+		logging.WithPrefix("SSE").Errorf("Error rendering the row of game %d: %v", game.ID, err)
 		return
 	}
 	h.BroadcastToAllClients("game-state-update", html.String())
@@ -394,10 +391,10 @@ func (h *SSEHandler) broadcastPickItems(game *models.Game) {
 				if pick.GameID != game.ID {
 					continue
 				}
-				if err := h.templates.ExecuteTemplate(html, "pick-item-update", map[string]interface{}{
-					"Pick":          pick,
-					"Games":         club.Games,
-					"IsCurrentUser": false, // the template shows everyone's rows alike
+				if err := h.templates.ExecuteTemplate(html, "unified-pick-item", map[string]interface{}{
+					"Pick":       pick,
+					"Games":      club.Games,
+					"UseOOBSwap": true,
 				}); err != nil {
 					return "", err
 				}

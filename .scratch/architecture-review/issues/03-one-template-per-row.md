@@ -6,8 +6,8 @@
 
 **Blocked by:** [live-recording 02](../../live-recording/issues/02-play-labels-in-the-live-strip.md), which builds this and closes it. Don't pick it up on its own
 
-**Status:** ready-for-agent
+**Status:** resolved, by [live-recording 02](../../live-recording/issues/02-play-labels-in-the-live-strip.md)
 
-- [ ] Each row has one template
-- [ ] Void rendering is still tested on the page and in live updates
-- [ ] Only live updates set `UseOOBSwap`
+- [x] Each row has one template
+- [x] Void rendering is still tested on the page and in live updates
+- [x] Only live updates set `UseOOBSwap`

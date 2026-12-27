@@ -26,11 +26,11 @@ func TestAVoidPickReadsVoid(t *testing.T) {
 		{UserID: memberID, GameID: game.ID, TeamID: 98, TeamName: "Under 44.5", PickType: models.PickTypeOverUnder, Result: models.PickResultVoid},
 	}
 	templates := parseTemplates(t)
-	for _, name := range []string{"unified-pick-item", "pick-item-update"} {
+	for name, live := range map[string]bool{"the page's row": false, "a live update's row": true} {
 		for _, pick := range picks {
 			var out strings.Builder
-			data := map[string]interface{}{"Pick": pick, "Games": []models.Game{game}, "IsCurrentUser": true}
-			if err := templates.ExecuteTemplate(&out, name, data); err != nil {
+			data := map[string]interface{}{"Pick": pick, "Games": []models.Game{game}, "UseOOBSwap": live}
+			if err := templates.ExecuteTemplate(&out, "unified-pick-item", data); err != nil {
 				t.Fatalf("render %s: %v", name, err)
 			}
 			html := out.String()
@@ -51,10 +51,7 @@ func TestACalledOffGameReadsPostponedOrCancelled(t *testing.T) {
 		game.State = state
 		// The SSE handler's single-row update, and the page's game grid.
 		rendered := map[string]interface{}{
-			"game-row-update": struct {
-				*models.Game
-				DisplayIDTooltips bool
-			}{Game: &game},
+			"game-row":  map[string]interface{}{"Game": &game, "DisplayIDTooltips": false, "UseOOBSwap": true},
 			"game-grid": map[string]interface{}{"Games": []models.Game{game}, "DisplayIDTooltips": false},
 		}
 		for name, data := range rendered {

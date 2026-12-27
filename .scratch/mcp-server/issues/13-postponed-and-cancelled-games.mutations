@@ -29,9 +29,6 @@ MCP daily parlay counts a void like a push	mcpserver/get_today.go	case models.Pi
 a void pick has its own class	models/pick.go	return "void-pick-class"	return "yellow-pick-class"	./handlers
 # "analytics leave void picks out" retired: the analytics page rebuild (.scratch/analytics-page) removed that code; its scope keeps a Void pick only after its game's posted start (analytics/scope.go).
 game list sorts cancelled games last	services/database_game_service.go	models.GameStateCancelled: 4,	models.GameStateCancelled: 0,	./services
-a void pick reads Void on a live update	templates/dashboard.html	{{define "pick-item-update"}}\n        {{$pick := .Pick}}\n        {{$void := eq $pick.Result "void"}}	{{define "pick-item-update"}}\n        {{$pick := .Pick}}\n        {{$void := false}}	./handlers
-a void pick reads Void on the page	templates/dashboard.html	{{define "unified-pick-item"}}\n        {{$pick := .Pick}}\n        {{$void := eq $pick.Result "void"}}	{{define "unified-pick-item"}}\n        {{$pick := .Pick}}\n        {{$void := false}}	./handlers
-a postponed game reads Postponed in the game grid	templates/partials/games.html	\n                    {{else if eq .State "postponed"}}	\n                    {{else if false}}	./handlers
-a cancelled game reads Cancelled in the game grid	templates/partials/games.html	\n                    {{else if eq .State "cancelled"}}	\n                    {{else if false}}	./handlers
-a postponed game reads Postponed on a live update	templates/partials/games.html	\n        {{else if eq .State "postponed"}}	\n        {{else if false}}	./handlers
-a cancelled game reads Cancelled on a live update	templates/partials/games.html	\n        {{else if eq .State "cancelled"}}	\n        {{else if false}}	./handlers
+a void pick reads Void, on the page and in live updates	templates/dashboard.html	{{define "unified-pick-item"}}\n        {{$pick := .Pick}}\n        {{$void := eq $pick.Result "void"}}	{{define "unified-pick-item"}}\n        {{$pick := .Pick}}\n        {{$void := false}}	./handlers
+a postponed game reads Postponed, on the page and in live updates	templates/partials/games.html	\n        {{else if eq .State "postponed"}}	\n        {{else if false}}	./handlers
+a cancelled game reads Cancelled, on the page and in live updates	templates/partials/games.html	\n        {{else if eq .State "cancelled"}}	\n        {{else if false}}	./handlers

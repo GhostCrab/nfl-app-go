@@ -2,97 +2,16 @@
 {{define "game-grid"}}
     <div class="games-list-container" id="games-container">
         {{range .Games}}
-            <div class="game-row inline-game {{if eq .State "in_play"}}in-progress{{else}}{{.State}}{{end}}" id="game-{{.ID}}"{{if $.DisplayIDTooltips}} title="Game ID: {{.ID}}"{{end}}>
-                <div class="game-matchup">
-                    <div class="matchup-team">
-                        <img class="team-img" src="{{.GetAwayTeamIconURL}}" alt="{{.Away}}" onerror="this.style.display='none'"{{if $.DisplayIDTooltips}} title="Away Team: {{.Away}}"{{end}}/>
-                        <div class="team-name-spread">
-                            <span class="team-name-container">
-                                <span class="team-abbr">{{.Away}}</span>
-                            </span>
-                            {{if .HasOdds}}<span class="team-spread">{{.FormatAwaySpread}}</span>{{end}}
-                        </div>
-                        {{if ne .State "scheduled"}}
-                            <span class="team-score" id="away-score-{{.ID}}-{{.Season}}-{{.Week}}">{{.AwayScore}}</span>
-                        {{else}}
-                            <span class="team-score" id="away-score-{{.ID}}-{{.Season}}-{{.Week}}"></span>
-                        {{end}}
-                    </div>
-                    <div class="matchup-team">
-                        <img class="team-img" src="{{.GetHomeTeamIconURL}}" alt="{{.Home}}" onerror="this.style.display='none'"{{if $.DisplayIDTooltips}} title="Home Team: {{.Home}}"{{end}}/>
-                        <div class="team-name-spread">
-                            <span class="team-name-container">
-                                <span class="team-abbr">{{.Home}}</span>
-                            </span>
-                            {{if .HasOdds}}<span class="team-spread">{{.FormatHomeSpread}}</span>{{end}}
-                        </div>
-                        {{if ne .State "scheduled"}}
-                            <span class="team-score" id="home-score-{{.ID}}-{{.Season}}-{{.Week}}">{{.HomeScore}}</span>
-                        {{else}}
-                            <span class="team-score" id="home-score-{{.ID}}-{{.Season}}-{{.Week}}"></span>
-                        {{end}}
-                    </div>
-                </div>
-                <div class="game-details">
-                    {{if .HasOdds}}
-                        <span class="ou-value">+{{.Odds.OU}}</span>
-                    {{else}}
-                        <span class="ou-value">-</span>
-                    {{end}}
-                </div>
-                <div class="game-status-section" id="game-status-{{.ID}}-{{.Season}}-{{.Week}}">
-                    {{if eq .State "scheduled"}}
-                        <div class="game-time">{{.FormatGameTime}}</div>
-                    {{else if eq .State "in_play"}}
-                        {{template "game-results-display" .}}
-                    {{else if eq .State "completed"}}
-                        {{template "game-results-display" .}}
-                    {{else if eq .State "postponed"}}
-                        <div class="game-time">Postponed</div>
-                    {{else if eq .State "cancelled"}}
-                        <div class="game-time">Cancelled</div>
-                    {{end}}
-                </div>
-            </div>
-            <!-- Always present game expansion, visibility controlled by state -->
-            <div class="live-game-expansion {{if ne .State "in_play"}}hidden{{end}}" id="game-expansion-{{.ID}}">
-                <!-- Game Clock and Quarter -->
-                <span class="status-item game-clock" id="game-time-{{.ID}}">
-                    {{if eq .Quarter 5}}OT{{else if eq .Quarter 6}}2OT{{else}}Q{{.Quarter}}{{end}}
-                    {{if .HasStatus}}{{if ne .GetGameClock ""}} {{.GetGameClock}}{{end}}{{end}}
-                </span>
-
-                <!-- Game Status and Possession -->
-                {{if .HasStatus}}
-                    {{$possessionStr := .GetPossessionString}}
-                    {{if ne $possessionStr ""}}
-                        <span class="status-divider"> || </span>
-                        <span class="status-item" id="possession-{{.ID}}">{{$possessionStr}}</span>
-                    {{end}}
-                {{end}}
-
-                {{if or (.HasOdds) (.HasStatus)}}
-                    <span class="status-divider"> || </span>
-                {{end}}
-
-                <!-- O/U Status with tracking -->
-                {{template "ou-projection-status" .}}
-
-                <!-- Red Zone Indicator -->
-                {{if .HasStatus}}
-                    {{if .Status.IsRedZone}}
-                        <span class="status-divider"> || </span>
-                        <span class="status-item" style="color: #e74c3c; font-weight: bold;">RED ZONE</span>
-                    {{end}}
-                {{end}}
-            </div>
+            {{template "game-row" dict "Game" (findGameByID $.Games .ID) "DisplayIDTooltips" $.DisplayIDTooltips "UseOOBSwap" false}}
         {{end}}
     </div>
 {{end}}
 
-{{/* Single Game Row Template - For SSE updates that need to handle state transitions */}}
-{{define "game-row-update"}}
-<div class="game-row inline-game {{if eq .State "in_play"}}in-progress{{else}}{{.State}}{{end}}" id="game-{{.ID}}" hx-swap-oob="true"{{if $.DisplayIDTooltips}} title="Game ID: {{.ID}}"{{end}}>
+{{/* A game's row and the strip under it, for the page and for live updates.
+     UseOOBSwap, set only by the SSE handler, swaps both in out of band. */}}
+{{define "game-row"}}
+{{with .Game}}
+<div class="game-row inline-game {{if eq .State "in_play"}}in-progress{{else}}{{.State}}{{end}}" id="game-{{.ID}}"{{if $.UseOOBSwap}} hx-swap-oob="true"{{end}}{{if $.DisplayIDTooltips}} title="Game ID: {{.ID}}"{{end}}>
     <div class="game-matchup">
         <div class="matchup-team">
             <img class="team-img" src="{{.GetAwayTeamIconURL}}" alt="{{.Away}}" onerror="this.style.display='none'"{{if $.DisplayIDTooltips}} title="Away Team: {{.Away}}"{{end}}/>
@@ -145,7 +64,7 @@
     </div>
 </div>
 <!-- Always present game expansion, visibility controlled by state -->
-<div class="live-game-expansion {{if ne .State "in_play"}}hidden{{end}}" id="game-expansion-{{.ID}}" hx-swap-oob="true">
+<div class="live-game-expansion {{if ne .State "in_play"}}hidden{{end}}" id="game-expansion-{{.ID}}"{{if $.UseOOBSwap}} hx-swap-oob="true"{{end}}>
     <!-- Game Clock and Quarter -->
     <span class="status-item game-clock" id="game-time-{{.ID}}">
         {{if eq .Quarter 5}}OT{{else if eq .Quarter 6}}2OT{{else}}Q{{.Quarter}}{{end}}
@@ -176,6 +95,7 @@
         {{end}}
     {{end}}
 </div>
+{{end}}
 {{end}}
 
 {{/* Game Results Display Template - Shows spread/over-under results for completed/in-progress games */}}

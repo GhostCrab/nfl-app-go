@@ -207,14 +207,14 @@ This prevents the picks-container from becoming empty during week switching.
 {{if ge $season 2025}}
     {{/* MODERN: 2025+ Daily Grouping Display */}}
     {{if hasDailyGroups $userPicks}}
-        {{template "modern-daily-picks" dict "DailyPickGroups" $userPicks.DailyPickGroups "Games" $games "IsCurrentUser" $isCurrentUser}}
+        {{template "modern-daily-picks" dict "DailyPickGroups" $userPicks.DailyPickGroups "Games" $games}}
     {{else}}
         {{/* Fallback: if DailyPickGroups not populated, show all picks in one section */}}
         {{if $userPicks.Picks}}
         <div class="regular-picks-section">
         <div class="picks-list">
         {{range sortPicksByGameTime $userPicks.Picks $games -}}
-        {{template "unified-pick-item" dict "Pick" . "Games" $games "IsCurrentUser" $isCurrentUser -}}
+        {{template "unified-pick-item" dict "Pick" . "Games" $games "UseOOBSwap" false -}}
         {{end -}}
         </div>
         </div>
@@ -227,7 +227,7 @@ This prevents the picks-container from becoming empty during week switching.
     <div class="picks-category-header">BONUS THURSDAY</div>
     <div class="picks-list">
     {{range sortPicksByGameTime $userPicks.BonusThursdayPicks $games -}}
-    {{template "unified-pick-item" dict "Pick" . "Games" $games "IsCurrentUser" $isCurrentUser -}}
+    {{template "unified-pick-item" dict "Pick" . "Games" $games "UseOOBSwap" false -}}
     {{end -}}
     </div>
     </div>
@@ -237,7 +237,7 @@ This prevents the picks-container from becoming empty during week switching.
     <div class="picks-category-header">BONUS FRIDAY</div>
     <div class="picks-list">
     {{range sortPicksByGameTime $userPicks.BonusFridayPicks $games -}}
-    {{template "unified-pick-item" dict "Pick" . "Games" $games "IsCurrentUser" $isCurrentUser -}}
+    {{template "unified-pick-item" dict "Pick" . "Games" $games "UseOOBSwap" false -}}
     {{end -}}
     </div>
     </div>
@@ -254,7 +254,7 @@ This prevents the picks-container from becoming empty during week switching.
     {{range $userPicks.BonusThursdayPicks}}{{if eq .GameID $currentPick.GameID}}{{$isBonus = true}}{{end}}{{end -}}
     {{range $userPicks.BonusFridayPicks}}{{if eq .GameID $currentPick.GameID}}{{$isBonus = true}}{{end}}{{end -}}
     {{if not $isBonus -}}
-    {{template "unified-pick-item" dict "Pick" . "Games" $games "IsCurrentUser" $isCurrentUser -}}
+    {{template "unified-pick-item" dict "Pick" . "Games" $games "UseOOBSwap" false -}}
     {{end -}}
     {{end -}}
     </div>
@@ -263,7 +263,7 @@ This prevents the picks-container from becoming empty during week switching.
     <div class="regular-picks-section">
     <div class="picks-list">
     {{range sortPicksByGameTime $userPicks.Picks $games -}}
-    {{template "unified-pick-item" dict "Pick" . "Games" $games "IsCurrentUser" $isCurrentUser -}}
+    {{template "unified-pick-item" dict "Pick" . "Games" $games "UseOOBSwap" false -}}
     {{end -}}
     </div>
     </div>
@@ -296,211 +296,14 @@ This prevents the picks-container from becoming empty during week switching.
 
 
 
-    <!-- Pick Item Update Template - For SSE updates that handle pick state transitions -->
-    <!-- CRITICAL: Matches game-row-update pattern - updates BOTH pick-item AND live-expansion with OOB -->
-    {{define "pick-item-update"}}
-        {{$pick := .Pick}}
-        {{$void := eq $pick.Result "void"}}
-        {{$games := .Games}}
-        {{$isCurrentUser := .IsCurrentUser}}
-        {{$game := findGameByID $games $pick.GameID}}
-        <div class="pick-item {{getResultClass $pick $game}}" id="pick-item-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}" hx-swap-oob="true">
-            <div class="pick-matchup">
-                {{if $game}}
-                    <!-- Away team -->
-                    <img class="team-img" src="{{$game.GetAwayTeamIconURL}}" alt="{{$game.Away}}" onerror="this.style.display='none'"/>
-                    <div class="team-info{{if and (or (contains $pick.TeamName $game.Away) (eq $pick.TeamName $game.Away)) (ne $pick.PickType "over_under")}} picked{{end}}">
-                        <span class="team-abbr">{{$game.Away}}</span>
-                        {{if ne $game.State "scheduled"}}
-                            <span class="team-score" id="away-score-{{$game.ID}}-{{$game.Season}}-{{$game.Week}}">{{$game.AwayScore}}</span>
-                        {{else}}
-                            <span class="team-score" id="away-score-{{$game.ID}}-{{$game.Season}}-{{$game.Week}}">-</span>
-                        {{end}}
-                    </div>
-
-                    <!-- Home team -->
-                    <img class="team-img" src="{{$game.GetHomeTeamIconURL}}" alt="{{$game.Home}}" onerror="this.style.display='none'"/>
-                    <div class="team-info{{if and (or (contains $pick.TeamName $game.Home) (eq $pick.TeamName $game.Home)) (ne $pick.PickType "over_under")}} picked{{end}}">
-                        <span class="team-abbr">{{$game.Home}}</span>
-                        {{if ne $game.State "scheduled"}}
-                            <span class="team-score" id="home-score-{{$game.ID}}-{{$game.Season}}-{{$game.Week}}">{{$game.HomeScore}}</span>
-                        {{else}}
-                            <span class="team-score" id="home-score-{{$game.ID}}-{{$game.Season}}-{{$game.Week}}">-</span>
-                        {{end}}
-                    </div>
-                {{end}}
-            </div>
-            <div class="pick-details">
-                {{if $pick.TeamName}}
-                    {{if eq $pick.PickType "over_under"}}
-                        <!-- Over/Under pick display -->
-                        {{if eq $pick.TeamID 99}}
-                            <img class="team-img" src="https://api.iconify.design/mdi/chevron-double-up.svg" alt="OVR"/>
-                            {{if and $game $game.HasOdds}}
-                                <div class="pick-value">
-                                    {{if $void}}
-                                        <span class="target-value void-label">Void</span>
-                                    {{else if ne $game.State "scheduled"}}
-                                        {{$currentTotal := add $game.AwayScore $game.HomeScore}}
-                                        {{$currentTotalFloat := float64 $currentTotal}}
-                                        {{$overUnder := $game.Odds.OU}}
-                                        {{$colorClass := ""}}
-                                        {{if eq $game.State "in_play"}}
-                                            {{if ge $currentTotalFloat $overUnder}}
-                                                {{$colorClass = "pick-status-winning"}}
-                                            {{else if $game.HasStatus}}
-                                                {{$projectedTotal := projectFinalScore $game.HomeScore $game.AwayScore $game.Quarter $game.GetGameClock}}
-                                                {{if ge $projectedTotal $overUnder}}
-                                                    {{$colorClass = "pick-status-pace"}}
-                                                {{else}}
-                                                    {{$colorClass = "pick-status-failing"}}
-                                                {{end}}
-                                            {{else}}
-                                                {{$colorClass = "pick-status-pace"}}
-                                            {{end}}
-                                        {{end}}
-                                        <span class="current-value {{$colorClass}}" id="pick-status-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}">{{$currentTotal}}</span>
-                                        <span class="separator">/</span>
-                                        <span class="target-value">{{$overUnder}}</span>
-                                    {{else}}
-                                        <span class="target-value">+{{$game.Odds.OU}}</span>
-                                    {{end}}
-                                </div>
-                            {{end}}
-                        {{else}}
-                            <img class="team-img" src="https://api.iconify.design/mdi/chevron-double-down.svg" alt="UND"/>
-                            {{if and $game $game.HasOdds}}
-                                <div class="pick-value">
-                                    {{if $void}}
-                                        <span class="target-value void-label">Void</span>
-                                    {{else if ne $game.State "scheduled"}}
-                                        {{$currentTotal := add $game.AwayScore $game.HomeScore}}
-                                        {{$currentTotalFloat := float64 $currentTotal}}
-                                        {{$overUnder := $game.Odds.OU}}
-                                        {{$colorClass := ""}}
-                                        {{if eq $game.State "in_play"}}
-                                            {{if ge $currentTotalFloat $overUnder}}
-                                                {{$colorClass = "pick-status-losing"}}
-                                            {{else if $game.HasStatus}}
-                                                {{$projectedTotal := projectFinalScore $game.HomeScore $game.AwayScore $game.Quarter $game.GetGameClock}}
-                                                {{if lt $projectedTotal $overUnder}}
-                                                    {{$colorClass = "pick-status-pace"}}
-                                                {{else}}
-                                                    {{$colorClass = "pick-status-failing"}}
-                                                {{end}}
-                                            {{else}}
-                                                {{$colorClass = "pick-status-pace"}}
-                                            {{end}}
-                                        {{end}}
-                                        <span class="current-value {{$colorClass}}" id="pick-status-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}">{{$currentTotal}}</span>
-                                        <span class="separator">/</span>
-                                        <span class="target-value">{{$overUnder}}</span>
-                                    {{else}}
-                                        <span class="target-value">+{{$game.Odds.OU}}</span>
-                                    {{end}}
-                                </div>
-                            {{end}}
-                        {{end}}
-                    {{else}}
-                        <!-- Spread pick display - show team icon and spread data -->
-                        {{if and $game (or (contains $pick.TeamName $game.Away) (eq $pick.TeamName $game.Away))}}
-                            <img class="team-img" src="{{$game.GetAwayTeamIconURL}}" alt="{{$game.Away}}" onerror="this.style.display='none'"/>
-                            <div class="pick-value">
-                                {{if $void}}
-                                    <span class="target-value void-label">Void</span>
-                                {{else if ne $game.State "scheduled"}}
-                                    {{$differential := minus $game.HomeScore $game.AwayScore}}
-                                    {{$colorClass := ""}}
-                                    {{if eq $game.State "in_play"}}
-                                        {{$coverStatus := isPickedTeamCovering $pick $game}}
-                                        {{if eq $coverStatus "covering"}}
-                                            {{$colorClass = "pick-status-winning"}}
-                                        {{else if eq $coverStatus "push"}}
-                                            {{$colorClass = "pick-status-push"}}
-                                        {{else}}
-                                            {{$colorClass = "pick-status-losing"}}
-                                        {{end}}
-                                    {{end}}
-                                    <span class="current-value {{$colorClass}}" id="pick-status-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}">{{if eq $differential 0}}TIE{{else if gt $differential 0}}+{{$differential}}{{else}}{{$differential}}{{end}}</span>
-                                    <span class="separator">/</span>
-                                    <span class="target-value">{{$game.FormatAwaySpread}}</span>
-                                {{else}}
-                                    <span class="target-value">{{$game.FormatAwaySpread}}</span>
-                                {{end}}
-                            </div>
-                        {{else if and $game (or (contains $pick.TeamName $game.Home) (eq $pick.TeamName $game.Home))}}
-                            <img class="team-img" src="{{$game.GetHomeTeamIconURL}}" alt="{{$game.Home}}" onerror="this.style.display='none'"/>
-                            <div class="pick-value">
-                                {{if $void}}
-                                    <span class="target-value void-label">Void</span>
-                                {{else if ne $game.State "scheduled"}}
-                                    {{$differential := minus $game.AwayScore $game.HomeScore}}
-                                    {{$colorClass := ""}}
-                                    {{if eq $game.State "in_play"}}
-                                        {{$coverStatus := isPickedTeamCovering $pick $game}}
-                                        {{if eq $coverStatus "covering"}}
-                                            {{$colorClass = "pick-status-winning"}}
-                                        {{else if eq $coverStatus "push"}}
-                                            {{$colorClass = "pick-status-push"}}
-                                        {{else}}
-                                            {{$colorClass = "pick-status-losing"}}
-                                        {{end}}
-                                    {{end}}
-                                    <span class="current-value {{$colorClass}}" id="pick-status-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}">{{if eq $differential 0}}TIE{{else if gt $differential 0}}+{{$differential}}{{else}}{{$differential}}{{end}}</span>
-                                    <span class="separator">/</span>
-                                    <span class="target-value">{{$game.FormatHomeSpread}}</span>
-                                {{else}}
-                                    <span class="target-value">{{$game.FormatHomeSpread}}</span>
-                                {{end}}
-                            </div>
-                        {{else}}
-                            <!-- Fallback for unknown team -->
-                            <img class="team-img" src="https://api.iconify.design/mdi/help.svg" alt="?"/>
-                            <div class="pick-value">
-                                <span class="target-value">{{$pick.TeamName}}</span>
-                            </div>
-                        {{end}}
-                    {{end}}
-                {{else}}
-                    <img class="team-img" src="https://api.iconify.design/mdi/help.svg" alt="?"/>
-                    <div class="pick-value">
-                        <span class="target-value">-</span>
-                    </div>
-                {{end}}
-            </div>
-        </div>
-        <!-- CRITICAL FIX: Always present pick expansion with OOB swap, visibility controlled by state -->
-        <div class="live-pick-expansion {{if ne $game.State "in_play"}}hidden{{end}}" id="live-expansion-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}" hx-swap-oob="true">
-            <span class="game-clock" id="game-time-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}">{{$game.GetGameClock}} {{if eq $game.Quarter 5}}OT{{else if eq $game.Quarter 6}}2OT{{else}}Q{{$game.Quarter}}{{end}}</span>
-
-            {{if $game.HasStatus}}
-                {{$possessionStr := $game.GetPossessionString}}
-                {{if ne $possessionStr ""}}
-                    <span class="status-divider"> || </span>
-                    <span class="game-possession" id="possession-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}">{{$possessionStr}}</span>
-                {{end}}
-                {{if and $game.HasStatus $game.Status.IsRedZone}}
-                    <span class="status-divider"> || </span>
-                    <span class="red-zone-indicator">RED ZONE</span>
-                {{end}}
-            {{end}}
-
-            {{/* Show O/U projection for O/U picks only */}}
-            {{if isOverUnder $pick}}
-                <span class="status-divider"> || </span>
-                {{template "ou-projection-status" $game}}
-            {{end}}
-        </div>
-    {{end}}
-
-    <!-- Unified Pick Item Template -->
+    {{/* A pick's row and the strip under it, for the page and for live updates.
+         UseOOBSwap, set only by the SSE handler, swaps both in out of band. */}}
     {{define "unified-pick-item"}}
         {{$pick := .Pick}}
         {{$void := eq $pick.Result "void"}}
         {{$games := .Games}}
-        {{$isCurrentUser := .IsCurrentUser}}
         {{$game := findGameByID $games $pick.GameID}}
-        <div class="pick-item {{getResultClass $pick $game}}" id="pick-item-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}">
+        <div class="pick-item {{getResultClass $pick $game}}" id="pick-item-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}"{{if .UseOOBSwap}} hx-swap-oob="true"{{end}}>
             <div class="pick-matchup">
                 {{if $game}}
                     <!-- Away team -->
@@ -666,7 +469,7 @@ This prevents the picks-container from becoming empty during week switching.
             </div>
         </div>
         <!-- Always present pick expansion, visibility controlled by state -->
-        <div class="live-pick-expansion {{if ne $game.State "in_play"}}hidden{{end}}" id="live-expansion-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}">
+        <div class="live-pick-expansion {{if ne $game.State "in_play"}}hidden{{end}}" id="live-expansion-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}"{{if .UseOOBSwap}} hx-swap-oob="true"{{end}}>
             <span class="game-clock" id="game-time-{{$pick.UserID}}-{{$pick.GameID}}-{{$pick.TeamID}}">{{$game.GetGameClock}} {{if eq $game.Quarter 5}}OT{{else if eq $game.Quarter 6}}2OT{{else}}Q{{$game.Quarter}}{{end}}</span>
 
             {{if $game.HasStatus}}
@@ -1190,7 +993,6 @@ This prevents the picks-container from becoming empty during week switching.
 {{define "modern-daily-picks"}}
 {{$dailyPickGroups := .DailyPickGroups}}
 {{$games := .Games}}
-{{$isCurrentUser := .IsCurrentUser}}
 {{/* Iterate through each day's picks - they'll be ordered by game time within each day */}}
 {{range $date, $dayPicks := $dailyPickGroups}}
 {{if $dayPicks}}
@@ -1200,7 +1002,7 @@ This prevents the picks-container from becoming empty during week switching.
 <div class="daily-pick-header">{{$dayName}}</div>
 <div class="daily-picks-list">
 {{range sortPicksByGameTime $dayPicks $games}}
-{{template "unified-pick-item" dict "Pick" . "Games" $games "IsCurrentUser" $isCurrentUser}}
+{{template "unified-pick-item" dict "Pick" . "Games" $games "UseOOBSwap" false}}
 {{end}}
 </div>
 </div>
