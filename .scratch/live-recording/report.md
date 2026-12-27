@@ -54,11 +54,12 @@ Not seen in these games: overtime, a delay, a postponement, a safety, or a defen
 I'd build the first two now.
 
 1. **Show what just happened.** Add a line to each live game with ESPN's last play, and make scores and turnovers stand out:
-   > **TOUCHDOWN GB** · J.Love pass deep right to M.Golden for 22 yards · extra point next
+   > **Touchdown GB** · J.Love pass deep right to M.Golden for 22 yards · extra point next
 
-   - With no description, it falls back on the drive's result: "FIELD GOAL PHI".
+   - With no description, it falls back on the drive's result: "Field goal PHI".
    - A score taken back says so: "Field goal wiped out by a penalty".
    - Corrected text replaces the old text without announcing the play again.
+   - Labels are bold, never all caps (owner, 2026-12-26).
 2. **Fix RED ZONE.** Show it only when there is a down to play and the drive hasn't already ended in a score. On these games that removes all 73 wrong minutes and another 3½ where ESPN sent a made-up down.
 3. **Label quarter breaks.** "End of Q1" in place of "Q1 0:00".
 4. **Extras, already in the same response:** the drive so far ("8 plays, 47 yards, 4:43"), each team's chance of winning, and timeouts left. I'd wait and see whether the last-play line is enough.
