@@ -425,7 +425,7 @@ ENVIRONMENT=development go run .
 air
 ```
 
-**If `.env` names the live database, both of these change live data.** `SMOKE_SERVE=1 scripts/smoke.sh` runs the app against the dev database instead: port 27018 on the host `.env` names.
+**Set `DEVEL_DB_PORT` in a local `.env` to the dev database's port (27018).** Without it, both of these, and the tools under `cmd/`, use `DB_PORT`, and change live data if that is the live database. To use the live database on purpose, put `DEVEL_DB_PORT=27017` before the command. `SMOKE_SERVE=1 scripts/smoke.sh` always uses port 27018.
 
 ### Running tests
 
