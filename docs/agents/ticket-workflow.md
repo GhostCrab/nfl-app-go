@@ -20,6 +20,8 @@ Commit directly on `main`, one commit per step, unless the owner names another b
 
 **Push `main` once a task is complete**: a ticket when its step 3 has no open decisions left, the retro after its commit, and a change with no ticket after its commit. Push before saying anything is ready to deploy, since the Pi deploys what is on GitHub. If the push is refused because `main` moved, stop and tell the owner what is there, and leave the remote's history as it is.
 
+**The GitHub repo is public**, `.scratch/` included. Tell the owner about an open weakness in the live site in the conversation, and commit only the fix.
+
 ## Deploying
 
 The owner decides when to deploy, and either runs it or tells you to in that conversation. `ssh p5s` reaches the Pi from the PowerShell tool.

@@ -206,7 +206,7 @@ Automated backups run nightly at the configured time (default: 2:00 AM) and incl
 go run ./cmd/manual_backup
 
 # Or if deployed as service
-sudo -u nfl-app /opt/nfl-app/scripts/manual_backup
+sudo -u nfl-app sh -c 'cd /opt/nfl-app && ./scripts/manual_backup'
 ```
 
 **Restore from Backup:**
@@ -216,9 +216,11 @@ go run ./cmd/restore_backup
 
 # Or if deployed as service (STOP SERVICE FIRST!)
 sudo systemctl stop nfl-app
-sudo -u nfl-app /opt/nfl-app/scripts/restore_backup
+sudo -u nfl-app sh -c 'cd /opt/nfl-app && ./scripts/restore_backup'
 sudo systemctl start nfl-app
 ```
+
+The tools read `.env` from the folder they run in, so on the Pi they run from `/opt/nfl-app`.
 
 ### Service Deployment Backup Considerations
 
@@ -425,7 +427,15 @@ ENVIRONMENT=development go run .
 air
 ```
 
-**Set `DEVEL_DB_PORT` in a local `.env` to the dev database's port (27018).** Without it, both of these, and the tools under `cmd/`, use `DB_PORT`, and change live data if that is the live database. To use the live database on purpose, put `DEVEL_DB_PORT=27017` before the command. `SMOKE_SERVE=1 scripts/smoke.sh` always uses port 27018.
+**Set `DEVEL_DB_PORT` in a local `.env` to the dev database's port (27018).** Without it, both of these, and the tools under `cmd/`, use `DB_PORT`, and change live data if that is the live database. `SMOKE_SERVE=1 scripts/smoke.sh` always uses port 27018. To use the live database on purpose, for one command:
+
+```bash
+# Bash
+DEVEL_DB_PORT=27017 go run ./cmd/<tool>
+
+# PowerShell. Without the last part, later commands in that window use the live database too
+$env:DEVEL_DB_PORT='27017'; go run ./cmd/<tool>; Remove-Item Env:DEVEL_DB_PORT
+```
 
 **To sign in locally**, use a seeded member's email from [services/user_seeder.go](services/user_seeder.go) and the password `password123`. Every seeded member starts with it.
 
