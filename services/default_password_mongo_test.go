@@ -12,14 +12,21 @@ import (
 	"nfl-app-go/services"
 )
 
-// The seeder runs at every start, so what it logs reaches the live site's log.
-func TestSeededMembersAreListedUntilTheyChangeTheDefaultPassword(t *testing.T) {
-	members := database.NewMongoUserRepository(mongotest.New(t))
+// captureLog collects what the app logs until the test ends.
+func captureLog(t *testing.T) *bytes.Buffer {
+	t.Helper()
 	var logged bytes.Buffer
 	logging.Configure(logging.Config{Level: "debug", Output: &logged})
 	t.Cleanup(func() { logging.Configure(logging.DefaultConfig()) })
+	return &logged
+}
 
-	if err := services.NewUserSeeder(members).SeedUsers(); err != nil {
+// The seeder runs at every start, so what it logs reaches the live site's log.
+func TestSeededMembersAreListedUntilTheyChangeTheDefaultPassword(t *testing.T) {
+	members := database.NewMongoUserRepository(mongotest.New(t))
+	logged := captureLog(t)
+
+	if err := services.NewUserSeeder(members, services.UserSeederOptions{SeedDefaultPassword: true}).SeedUsers(); err != nil {
 		t.Fatal(err)
 	}
 

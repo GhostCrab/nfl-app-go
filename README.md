@@ -29,7 +29,7 @@ The application features **intelligent pick visibility rules** that reveal oppon
 - Go 1.25 or later
 - MongoDB 4.4+ (with authentication configured)
 - Access to ESPN API (automatic)
-- Optional: SMTP server for email functionality
+- SMTP server for password-reset and pick-reminder emails. Optional in development. In production, a new database needs it before anyone can sign in ([Database Setup](#database-setup))
 
 ## 🚀 Quick Start
 
@@ -64,7 +64,7 @@ ENVIRONMENT=production
 # JWT Secret (CHANGE THIS!)
 JWT_SECRET=your-unique-jwt-secret-here
 
-# Email Configuration (Optional)
+# Email Configuration (in production, needed for the first sign-in to a new database)
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USERNAME=your-email@gmail.com
@@ -267,7 +267,7 @@ When deployed as a systemd service:
 | `TLS_KEY_FILE` | `server.key` | TLS key, with `USE_TLS=true` |
 | `BEHIND_PROXY` | `true` | Running behind reverse proxy. Set `false` for local runs |
 | `DEV_SAME_ORIGIN_FRAMES` | `false` | Dev only: pages may be framed by the site itself, so an agent can view one at phone width. `SMOKE_SERVE=1` turns it on. Refused with `BEHIND_PROXY=true` or `USE_TLS=true` |
-| `ENVIRONMENT` | `development` | Environment mode. Without a database, `production` exits so systemd restarts it; `development` serves demo mode. Set to `development` explicitly, it also writes password reset links to the log |
+| `ENVIRONMENT` | `development` | Environment mode. Without a database, `production` exits so systemd restarts it; `development` serves demo mode. Set to `development` explicitly, it also writes password reset links to the log and gives newly seeded members the default password |
 | `JWT_SECRET` | *(required)* | JWT signing secret |
 | `CURRENT_SEASON` | `2026` | NFL season year |
 | `BACKGROUND_UPDATER_ENABLED` | `true` | Poll ESPN for scores and odds |
@@ -300,7 +300,10 @@ The application expects a MongoDB instance with:
 - User with read/write permissions
 - Collections: `users`, `games`, `weekly_picks`, and `oauth_clients` and `agent_connections` for connected agents
 
-Default users are automatically seeded on first run.
+At every start, the app creates any of the club's members missing from `users` (the list is in [services/user_seeder.go](services/user_seeder.go)). Members already there are left alone. The password a new member gets depends on `ENVIRONMENT`:
+
+- **Set to `development`**: `password123`, the same for everyone.
+- **Anything else, or not set**: a random password of their own, which is not shown or logged. They set their own through "forgot password" on the login page, which emails them a link. **Without email set up (the `SMTP_*` settings and `FROM_EMAIL`), nobody can sign in to a newly seeded production database.**
 
 ## 🔍 Monitoring and Log Management
 
@@ -374,7 +377,7 @@ sudo logrotate -f /etc/logrotate.d/nfl-app
 
 ## 🚨 Security Considerations
 
-1. **Change Default Passwords**: Update all default passwords and JWT secrets. `go run ./cmd/default_passwords` lists the members who still have the password they were seeded with
+1. **Change Default Passwords**: Update all default passwords and JWT secrets. `go run ./cmd/default_passwords` lists the members who still have the default password (`password123`)
 2. **TLS Configuration**: Use HTTPS in production with valid certificates
 3. **Database Security**: Ensure MongoDB authentication is properly configured
 4. **File Permissions**: Restrict access to .env file and backup directory
@@ -424,7 +427,7 @@ go mod download
 ENVIRONMENT=development go run .
 
 # Run with hot reload (requires air), against the same database
-air
+ENVIRONMENT=development air
 ```
 
 **Set `DEVEL_DB_PORT` in a local `.env` to the dev database's port (27018).** Without it, both of these, and the tools under `cmd/`, use `DB_PORT`, and change live data if that is the live database. `SMOKE_SERVE=1 scripts/smoke.sh` always uses port 27018. To use the live database on purpose, for one command:
@@ -437,7 +440,7 @@ DEVEL_DB_PORT=27017 go run ./cmd/<tool>
 $env:DEVEL_DB_PORT='27017'; go run ./cmd/<tool>; Remove-Item Env:DEVEL_DB_PORT
 ```
 
-**To sign in locally**, use a seeded member's email from [services/user_seeder.go](services/user_seeder.go) and the password `password123`. Every seeded member starts with it.
+**To sign in locally**, use a seeded member's email from [services/user_seeder.go](services/user_seeder.go) and the password `password123`. A member gets it when the app creates them with `ENVIRONMENT=development` set, as the `go run .` and `air` commands above and `scripts/smoke.sh` do. In PowerShell, where those two commands don't work as written, put `ENVIRONMENT=development` in the local `.env` instead. A member created without it has a random password: run the app with it set, use "forgot password", and the reset link is printed in the terminal.
 
 ### Running tests
 

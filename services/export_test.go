@@ -21,6 +21,19 @@ func RunScoreUpdate(bu *BackgroundUpdater) {
 	bu.updateGames()
 }
 
+// RecordSeedPasswords keeps the passwords the seeder gives out from here on,
+// which nothing else reveals.
+func RecordSeedPasswords(s *UserSeeder) *[]string {
+	var given []string
+	next := s.newPassword
+	s.newPassword = func() string {
+		password := next()
+		given = append(given, password)
+		return password
+	}
+	return &given
+}
+
 // ChangeInfo is what the change stream watcher passes on about one change.
 func ChangeInfo(change bson.M, collection, operation string) ChangeEvent {
 	return (&ChangeStreamWatcher{}).extractChangeInfo(change, collection, operation)

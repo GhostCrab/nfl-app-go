@@ -1,5 +1,5 @@
 // default_passwords lists, by name only, the members who still have the
-// password they were seeded with. It only reads the database.
+// default password (services.DefaultPassword). It only reads the database.
 //
 // Stored passwords are bcrypt hashes, so no database query can answer this. A
 // member it lists needs a password reset.

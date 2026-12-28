@@ -133,7 +133,9 @@ func main() {
 	}
 
 	// Seed users if needed
-	userSeeder := services.NewUserSeeder(userRepo)
+	userSeeder := services.NewUserSeeder(userRepo, services.UserSeederOptions{
+		SeedDefaultPassword: cfg.App.SeedDefaultPassword,
+	})
 	if err := userSeeder.SeedUsers(); err != nil {
 		logging.Errorf("Failed to seed users: %v", err)
 	}

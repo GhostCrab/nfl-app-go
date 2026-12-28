@@ -7,8 +7,8 @@
 # Reads ops with mongodump and replaces dev's copies with mongorestore --drop,
 # which runs inside the mongodb-dev container and so can only write to dev.
 # The users collection is left out: dev keeps the app's seeded club members
-# (password123), never ops password hashes. Credentials are read on the Pi and
-# never leave it.
+# (password123, when a development start created them), never ops password
+# hashes. Credentials are read on the Pi and never leave it.
 set -euo pipefail
 
 ssh_bin=ssh

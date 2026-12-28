@@ -150,6 +150,17 @@ func TestAgentRefreshTokensMustLiveAtLeastADay(t *testing.T) {
 // A deployed .env that lost its ENVIRONMENT line falls back to development, and
 // a reset link in the live log would let its reader set a member's password.
 func TestResetLinksAreLoggedOnlyWhenDevelopmentIsSetExplicitly(t *testing.T) {
+	onlyWhenDevelopmentIsSetExplicitly(t, "links logged", func(app AppConfig) bool { return app.LogResetLinks })
+}
+
+// The default password is in the public repo, so a live site that lost the
+// setting must not give it to a member it creates.
+func TestTheDefaultPasswordIsSeededOnlyWhenDevelopmentIsSetExplicitly(t *testing.T) {
+	onlyWhenDevelopmentIsSetExplicitly(t, "default password seeded", func(app AppConfig) bool { return app.SeedDefaultPassword })
+}
+
+func onlyWhenDevelopmentIsSetExplicitly(t *testing.T, name string, setting func(AppConfig) bool) {
+	t.Helper()
 	for environment, want := range map[string]bool{"development": true, "Development": true, "production": false, "": false} {
 		t.Setenv("ENVIRONMENT", environment)
 		t.Setenv("USE_TLS", "false")
@@ -159,8 +170,8 @@ func TestResetLinksAreLoggedOnlyWhenDevelopmentIsSetExplicitly(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ENVIRONMENT=%q: %v", environment, err)
 		}
-		if cfg.App.LogResetLinks != want {
-			t.Errorf("ENVIRONMENT=%q: links logged %v; want %v", environment, cfg.App.LogResetLinks, want)
+		if got := setting(cfg.App); got != want {
+			t.Errorf("ENVIRONMENT=%q: %s %v; want %v", environment, name, got, want)
 		}
 	}
 }

@@ -101,7 +101,10 @@ type AppConfig struct {
 	// LogResetLinks writes password reset links to the log. It takes an explicit
 	// ENVIRONMENT=development, since development is also the default: a live site
 	// that lost the setting must not start logging links that set passwords.
-	LogResetLinks            bool `json:"log_reset_links"`
+	LogResetLinks bool `json:"log_reset_links"`
+	// SeedDefaultPassword gives members the seeder creates the default password,
+	// which is public. It takes an explicit ENVIRONMENT=development too.
+	SeedDefaultPassword      bool `json:"seed_default_password"`
 	BackgroundUpdaterEnabled bool `json:"background_updater_enabled"`
 	MockUpdaterEnabled       bool `json:"mock_updater_enabled"`
 	DisplayIDTooltips        bool `json:"display_id_tooltips"`
@@ -146,6 +149,9 @@ func Load() (*Config, error) {
 	// Determine if we're in development mode first
 	environment := getEnv("ENVIRONMENT", "development")
 	isDevelopment := strings.ToLower(environment) == "development"
+	// Unlike isDevelopment, false when ENVIRONMENT is missing. For what a live
+	// site that lost the setting must not start doing.
+	setToDevelopment := strings.EqualFold(os.Getenv("ENVIRONMENT"), "development")
 
 	// Get server port with development override
 	serverPort := getEnv("SERVER_PORT", "8080")
@@ -204,7 +210,8 @@ func Load() (*Config, error) {
 		App: AppConfig{
 			CurrentSeason:            getIntEnv("CURRENT_SEASON", 2026),
 			IsDevelopment:            isDevelopment,
-			LogResetLinks:            strings.EqualFold(os.Getenv("ENVIRONMENT"), "development"),
+			LogResetLinks:            setToDevelopment,
+			SeedDefaultPassword:      setToDevelopment,
 			BackgroundUpdaterEnabled: getBoolEnv("BACKGROUND_UPDATER_ENABLED", true),
 			MockUpdaterEnabled:       getBoolEnv("MOCK_UPDATER_ENABLED", false),
 			DisplayIDTooltips:        getBoolEnv("DISPLAY_ID_TOOLTIPS", false),

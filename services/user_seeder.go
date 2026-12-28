@@ -1,17 +1,18 @@
 package services
 
 import (
+	"crypto/rand"
 	"nfl-app-go/logging"
 	"nfl-app-go/models"
 	"time"
 )
 
-// DefaultPassword is the one every seeded member starts with. A member of the
-// live club who still has it needs a reset (cmd/default_passwords lists them).
+// DefaultPassword is the one members seeded in development start with. A member
+// of the live club who still has it needs a reset (cmd/default_passwords lists
+// them).
 const DefaultPassword = "password123"
 
-// MembersWithDefaultPassword names the members who never changed the password
-// they were seeded with.
+// MembersWithDefaultPassword names the members whose password is the default one.
 func MembersWithDefaultPassword(members []models.User) []string {
 	var names []string
 	for _, member := range members {
@@ -24,14 +25,26 @@ func MembersWithDefaultPassword(members []models.User) []string {
 
 // UserSeeder handles seeding the database with initial users
 type UserSeeder struct {
-	userRepo UserRepository
+	userRepo    UserRepository
+	newPassword func() string // called once for each member created
 }
 
-// NewUserSeeder creates a new user seeder
-func NewUserSeeder(userRepo UserRepository) *UserSeeder {
-	return &UserSeeder{
-		userRepo: userRepo,
+// UserSeederOptions is how the site is run, as the seeder needs it.
+type UserSeederOptions struct {
+	// SeedDefaultPassword gives new members DefaultPassword, so local sign-in
+	// works. Never set on the live site: the password is in the public repo.
+	SeedDefaultPassword bool
+}
+
+// NewUserSeeder creates a new user seeder. Without SeedDefaultPassword, each new
+// member gets a random password that nobody is told: they set their own through
+// "forgot password".
+func NewUserSeeder(userRepo UserRepository, opts UserSeederOptions) *UserSeeder {
+	seeder := &UserSeeder{userRepo: userRepo, newPassword: rand.Text}
+	if opts.SeedDefaultPassword {
+		seeder.newPassword = func() string { return DefaultPassword }
 	}
+	return seeder
 }
 
 // SeedUsers creates the initial users in the database
@@ -71,7 +84,7 @@ func (s *UserSeeder) SeedUsers() error {
 		}
 
 		// Hash the password
-		if err := user.HashPassword(DefaultPassword); err != nil {
+		if err := user.HashPassword(s.newPassword()); err != nil {
 			logging.Errorf("Failed to hash password for %s: %v", userData.Email, err)
 			continue
 		}
