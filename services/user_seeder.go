@@ -6,6 +6,22 @@ import (
 	"time"
 )
 
+// DefaultPassword is the one every seeded member starts with. A member of the
+// live club who still has it needs a reset (cmd/default_passwords lists them).
+const DefaultPassword = "password123"
+
+// MembersWithDefaultPassword names the members who never changed the password
+// they were seeded with.
+func MembersWithDefaultPassword(members []models.User) []string {
+	var names []string
+	for _, member := range members {
+		if member.CheckPassword(DefaultPassword) {
+			names = append(names, member.Name)
+		}
+	}
+	return names
+}
+
 // UserSeeder handles seeding the database with initial users
 type UserSeeder struct {
 	userRepo UserRepository
@@ -22,18 +38,17 @@ func NewUserSeeder(userRepo UserRepository) *UserSeeder {
 func (s *UserSeeder) SeedUsers() error {
 	// Initial users from the legacy application
 	users := []struct {
-		ID       int
-		Name     string
-		Email    string
-		Password string // Default password for all users
+		ID    int
+		Name  string
+		Email string
 	}{
-		{0, "ANDREW", "ackilpatrick@gmail.com", "password123"},
-		{1, "BARDIA", "bbakhtari@gmail.com", "password123"},
-		{2, "COOPER", "cooper.kocsis@mattel.com", "password123"},
-		{3, "MICAH", "micahgoldman@gmail.com", "password123"},
-		{4, "RYAN", "ryan.pielow@gmail.com", "password123"},
-		{5, "TJ", "tyerke@yahoo.com", "password123"},
-		{6, "BRAD", "bradvassar@gmail.com", "password123"},
+		{0, "ANDREW", "ackilpatrick@gmail.com"},
+		{1, "BARDIA", "bbakhtari@gmail.com"},
+		{2, "COOPER", "cooper.kocsis@mattel.com"},
+		{3, "MICAH", "micahgoldman@gmail.com"},
+		{4, "RYAN", "ryan.pielow@gmail.com"},
+		{5, "TJ", "tyerke@yahoo.com"},
+		{6, "BRAD", "bradvassar@gmail.com"},
 	}
 
 	var existingCount, createdCount int
@@ -56,7 +71,7 @@ func (s *UserSeeder) SeedUsers() error {
 		}
 
 		// Hash the password
-		if err := user.HashPassword(userData.Password); err != nil {
+		if err := user.HashPassword(DefaultPassword); err != nil {
 			logging.Errorf("Failed to hash password for %s: %v", userData.Email, err)
 			continue
 		}

@@ -1,10 +1,13 @@
 package config
 
 import (
+	"bytes"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
 
+	"nfl-app-go/logging"
 	"nfl-app-go/models"
 )
 
@@ -159,5 +162,39 @@ func TestResetLinksAreLoggedOnlyWhenDevelopmentIsSetExplicitly(t *testing.T) {
 		if cfg.App.LogResetLinks != want {
 			t.Errorf("ENVIRONMENT=%q: links logged %v; want %v", environment, cfg.App.LogResetLinks, want)
 		}
+	}
+}
+
+// The parser's error quotes the file, and the file holds every secret.
+func TestAnEnvFileThatCannotBeUsedLogsNoneOfItsContents(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		file string // empty: no file
+		want string
+	}{
+		{"an unclosed quote", "DB_PASSWORD=\"hunter2\n", "not valid"},
+		{"a bad name above the secrets", "BAD-NAME=1\nDB_PASSWORD=hunter2\nJWT_SECRET=hunter2\n", "not valid"},
+		{"no file", "", "open .env"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			if tc.file != "" {
+				if err := os.WriteFile(".env", []byte(tc.file), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var logged bytes.Buffer
+			logging.Configure(logging.Config{Level: "debug", Output: &logged})
+			t.Cleanup(func() { logging.Configure(logging.DefaultConfig()) })
+
+			_, err := Load()
+
+			if strings.Contains(logged.String(), "hunter2") || (err != nil && strings.Contains(err.Error(), "hunter2")) {
+				t.Errorf("a secret got out: logged %q, returned %v", logged.String(), err)
+			}
+			if !strings.Contains(logged.String(), tc.want) {
+				t.Errorf("logged %q; want it to say %q", logged.String(), tc.want)
+			}
+		})
 	}
 }

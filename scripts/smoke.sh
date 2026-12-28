@@ -253,6 +253,12 @@ fi
 echo "== sign-in log"
 grep "agentauth:" "$log" || echo "none"
 
+# None of the three starts above logs the seeded members' password (DefaultPassword
+# in services/user_seeder.go). Starts behind the proxy or with TLS aren't run here.
+if grep -h "password123" "$log" "$work"/no-db-*.log; then
+  unanswered+="the log shows the seeded members' default password"$'\n'
+fi
+
 problems=$(grep -E "ERROR|FATAL|panic" "$log" || true)
 echo "== warnings"
 grep "WARN" "$log" || echo "none"

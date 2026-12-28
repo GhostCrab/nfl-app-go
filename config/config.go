@@ -1,7 +1,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"strconv"
 	"strings"
@@ -132,7 +134,13 @@ func Load() (*Config, error) {
 	// Load .env file if it exists
 	if err := godotenv.Load(); err != nil {
 		// Don't treat missing .env as an error
-		logging.Warnf("Could not load .env file: %v", err)
+		var fileErr *fs.PathError
+		if errors.As(err, &fileErr) {
+			logging.Warnf("Could not load .env file: %v", err)
+		} else {
+			// The parser's error quotes the file, passwords included.
+			logging.Warn("Could not load .env file: it is not valid, so none of its settings are used. Look for an unclosed quote or a bad variable name")
+		}
 	}
 
 	// Determine if we're in development mode first

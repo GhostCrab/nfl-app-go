@@ -399,13 +399,11 @@ func main() {
 	if behindProxy {
 		logging.Infof("Server starting on %s (HTTP - behind proxy/tunnel)", serverAddr)
 		logging.Info("⚡ Configured for Cloudflare Tunnel or reverse proxy")
-		logging.Info("Default password for all users: password123")
 		logging.Fatal(http.ListenAndServe(serverAddr, r))
 	} else if useTLS {
 		logging.Infof("Server starting on %s (HTTPS - available on LAN)", serverAddr)
 		logging.Infof("Visit: https://localhost:%s or https://[your-pi-ip]:%s", serverPort, serverPort)
 		logging.Infof("Login page: https://localhost:%s/login or https://[your-pi-ip]:%s/login", serverPort, serverPort)
-		logging.Info("Default password for all users: password123")
 		logging.Info("⚠️  Using self-signed certificate - browser will show security warning")
 
 		// Check if certificate files exist
@@ -421,7 +419,6 @@ func main() {
 		logging.Infof("Server starting on %s (HTTP - available on LAN)", serverAddr)
 		logging.Infof("Visit: http://localhost:%s or http://[your-pi-ip]:%s", serverPort, serverPort)
 		logging.Infof("Login page: http://localhost:%s/login or http://[your-pi-ip]:%s/login", serverPort, serverPort)
-		logging.Info("Default password for all users: password123")
 		logging.Info("⚠️  HTTP mode - use only behind HTTPS proxy/tunnel")
 		logging.Fatal(http.ListenAndServe(serverAddr, r))
 	}

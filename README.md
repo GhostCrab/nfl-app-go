@@ -372,7 +372,7 @@ sudo logrotate -f /etc/logrotate.d/nfl-app
 
 ## 🚨 Security Considerations
 
-1. **Change Default Passwords**: Update all default passwords and JWT secrets
+1. **Change Default Passwords**: Update all default passwords and JWT secrets. `go run ./cmd/default_passwords` lists the members who still have the password they were seeded with
 2. **TLS Configuration**: Use HTTPS in production with valid certificates
 3. **Database Security**: Ensure MongoDB authentication is properly configured
 4. **File Permissions**: Restrict access to .env file and backup directory
@@ -426,6 +426,8 @@ air
 ```
 
 **Set `DEVEL_DB_PORT` in a local `.env` to the dev database's port (27018).** Without it, both of these, and the tools under `cmd/`, use `DB_PORT`, and change live data if that is the live database. To use the live database on purpose, put `DEVEL_DB_PORT=27017` before the command. `SMOKE_SERVE=1 scripts/smoke.sh` always uses port 27018.
+
+**To sign in locally**, use a seeded member's email from [services/user_seeder.go](services/user_seeder.go) and the password `password123`. Every seeded member starts with it.
 
 ### Running tests
 
