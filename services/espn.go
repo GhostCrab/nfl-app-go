@@ -2,6 +2,7 @@ package services
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"nfl-app-go/logging"
@@ -519,6 +520,10 @@ func (e *ESPNService) HealthCheck() bool {
 	return resp.StatusCode == http.StatusOK
 }
 
+// errNoOddsYet means ESPN answered with an empty list: no line is posted for the
+// game yet.
+var errNoOddsYet = errors.New("no odds available")
+
 // https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/401772941/competitions/401772941/odds
 // GetOdds fetches betting odds for a specific game from ESPN
 func (e *ESPNService) GetOdds(gameID int) (*models.Odds, error) {
@@ -541,7 +546,7 @@ func (e *ESPNService) GetOdds(gameID int) (*models.Odds, error) {
 
 	// Use the first available odds provider
 	if len(oddsResp.Items) == 0 {
-		return nil, fmt.Errorf("no odds available for game %d", gameID)
+		return nil, errNoOddsYet
 	}
 
 	item := oddsResp.Items[0]
@@ -565,6 +570,7 @@ func (e *ESPNService) EnrichGamesWithOddsLimited(games []models.Game, maxGames i
 
 	count := 0
 	successCount := 0
+	notPostedCount := 0
 	failedCount := 0
 
 	// First pass: prioritize scheduled games without odds
@@ -582,6 +588,9 @@ func (e *ESPNService) EnrichGamesWithOddsLimited(games []models.Game, maxGames i
 					enrichedGames[i].ID, odds.Spread, odds.OU)
 				enrichedGames[i].Odds = odds
 				successCount++
+			} else if errors.Is(err, errNoOddsYet) {
+				e.logger.Infof("Game %d has no odds yet", enrichedGames[i].ID)
+				notPostedCount++
 			} else {
 				e.logger.Errorf("FAILED - Game %d odds fetch error: %v", enrichedGames[i].ID, err)
 				failedCount++
@@ -590,8 +599,8 @@ func (e *ESPNService) EnrichGamesWithOddsLimited(games []models.Game, maxGames i
 		}
 	}
 
-	e.logger.Infof("Enrichment complete - %d attempts, %d successful, %d failed",
-		count, successCount, failedCount)
+	e.logger.Infof("Enrichment complete - %d attempts, %d successful, %d with no odds yet, %d failed",
+		count, successCount, notPostedCount, failedCount)
 	return enrichedGames
 }
 

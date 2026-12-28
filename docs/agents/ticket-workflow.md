@@ -18,7 +18,16 @@ Tickets under `.scratch/<feature>/issues/` are worked one per session in a fixed
 
 Commit directly on `main`, one commit per step, unless the owner names another branch. The pre-commit hook runs `scripts/check.sh --staged`; fix what it reports rather than bypassing it. 
 
-**Push `main` once a task is complete**: a ticket when its step 3 has no open decisions left, the retro after its commit, and a change with no ticket after its commit. Push before saying anything is ready to deploy, since the Pi deploys what is on GitHub. If the push is refused because `main` moved, stop and tell the owner what is there, and leave the remote's history as it is. Deploying belongs to the owner.
+**Push `main` once a task is complete**: a ticket when its step 3 has no open decisions left, the retro after its commit, and a change with no ticket after its commit. Push before saying anything is ready to deploy, since the Pi deploys what is on GitHub. If the push is refused because `main` moved, stop and tell the owner what is there, and leave the remote's history as it is.
+
+## Deploying
+
+The owner decides when to deploy, and either runs it or tells you to in that conversation. `ssh p5s` reaches the Pi from the PowerShell tool.
+
+1. **Read what ships.** In `~/workspace/nfl-app-go` on the Pi, `git fetch`, then read the code changes in `HEAD..origin/main`: it can hold more than the work just finished.
+2. **Check for live games.** The restart briefly drops every member's live connection. When a game is on, tell the owner and wait until the games end, unless they say the change is urgent.
+3. **Deploy.** Run `git pull --ff-only && ./deploy.sh` there. There is no automatic rollback: when it exits 1, report the log lines it printed and ask.
+4. **Check the live site.** The public login page answers 200, and every kind of error in the `nfl-app` log since the restart was also there before it. Report any new kind.
 
 ## Several tickets at once
 
